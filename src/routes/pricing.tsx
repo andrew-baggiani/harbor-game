@@ -112,7 +112,7 @@ function Pricing() {
                 <h2 className="text-xl font-semibold">{p.name}</h2>
                 <p className="mt-1 text-[15px] text-site-dim">{p.who}</p>
                 <p className="mt-7">
-                  <span className="display text-[56px] leading-none lg:text-[64px]">{p.price}</span>
+                  <span className={`display leading-none ${/\d/.test(p.price) ? "text-[56px] lg:text-[64px]" : "text-[44px] lg:text-[48px]"}`}>{p.price}</span>
                 </p>
                 <p className="mt-3 text-[15px] text-site-mist">{p.unit}</p>
                 {p.note ? <p className="mt-3 text-[15px] font-semibold text-site-mint">{p.note}</p> : null}
