@@ -392,8 +392,9 @@ function Night() {
 
 const LATER = [
   { now: "You plug in the drive to see whose it is.", gap: "75 seconds later", later: "The printer by the hot desks wakes up on its own and starts spitting out garbage. Then IT calls about strange traffic from your floor." },
-  { now: "You send the manifest to the Mark that autocomplete offered.", gap: "60 seconds later", later: "A stranger calls the desk. He doesn't work for you, and he's holding a file full of your customers' names and addresses." },
+  { now: "You send the manifest to the Mark that autocomplete picked. Wrong Mark.", gap: "60 seconds later", later: "A stranger calls the desk. He doesn't work for you, and he's holding a file full of your customers' names and addresses." },
   { now: "You hold the door for the courier.", gap: "End of shift", later: "There's a parcel on a desk that wasn't there before." },
+  { now: "On Monday you read a sign-in code to \"IT\" over the phone.", gap: "Friday", later: "Every screen on the floor says your files are unavailable, unless you called it in earlier in the week." },
 ];
 
 function Later() {
@@ -408,10 +409,10 @@ function Later() {
           {LATER.map((r) => (
             <li
               key={r.now}
-              className="grid gap-3 border-t border-site-rule py-7 md:grid-cols-[minmax(0,1fr)_minmax(0,17rem)_minmax(0,1.15fr)] md:items-baseline md:gap-10 md:py-9"
+              className="grid gap-3 border-t border-site-rule py-7 lg:grid-cols-[minmax(0,1fr)_21rem_minmax(0,1.15fr)] lg:items-baseline lg:gap-10 lg:py-9"
             >
               <p className="text-lg font-semibold leading-snug md:text-xl">{r.now}</p>
-              <p className="display whitespace-nowrap text-[22px] uppercase !leading-none text-site-alarm md:text-[26px]">{r.gap}</p>
+              <p className="display whitespace-nowrap text-[22px] uppercase !leading-none text-site-alarm lg:text-[26px]">{r.gap}</p>
               <p className="max-w-[34rem] text-[17px] leading-relaxed text-site-mist">{r.later}</p>
             </li>
           ))}
