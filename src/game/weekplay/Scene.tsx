@@ -6,6 +6,7 @@ import type { CastSlot, Prop, WeekBeat } from "@/content/week/types";
 import type { Find } from "@/content/week/play";
 import { Figure } from "@/game/draw";
 import { CastActor } from "@/game/cast";
+import { Human } from "@/game/human";
 import { blocked, walker } from "@/game/layout";
 import { roomBlocked } from "@/game/weekplay/BakedRoom";
 import { blockedIn, type RoomSet, type Spot } from "@/game/weekplay/sets";
@@ -27,7 +28,15 @@ export const player = {
   paused: false,
   /** Camera lean toward a screen (k 0..1 blends from the walking camera to this pose). */
   lean: { k: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+  /** Which way the player's body faces (it turns toward where they walk), and how fast they're going. */
+  face: 0,
+  speed: 0,
+  /** How far the over-the-shoulder camera sits right now (pulled in near walls). */
+  camDist: 2.6,
 };
+
+/** Over-the-shoulder camera, like Monday: behind the player, a little to the right, at head height. */
+const CAM = { dist: 2.6, shoulder: 0.38, pivot: 1.68, min: 0.45 };
 
 /** Greybox cast colours. A MetaHuman swap keys off the same slot name. */
 const CAST_LOOK: Record<CastSlot, { color: string; accent: string }> = {
@@ -292,7 +301,24 @@ export function CastFigure({ slot, x, z, y = 0, talking = false }: { slot: CastS
   );
 }
 
-/** First-person walker. W forward, S back, A strafe left, D strafe right, drag to look. */
+/** The player's own body, as on Monday. Hidden when the camera is pulled in tight or leaning into a screen. */
+export function PlayerBody({ floor = 0 }: { floor?: number }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const g = ref.current;
+    if (!g) return;
+    g.position.set(player.x, floor, player.z);
+    g.rotation.y = player.face;
+    g.visible = player.camDist > 0.9 && player.lean.k < 0.5;
+  });
+  return (
+    <group ref={ref}>
+      <Human gait="idle" tint="#1e3a6e" hair="#8a5a32" speedOf={() => player.speed} />
+    </group>
+  );
+}
+
+/** Over-the-shoulder walker. W forward, S back, A strafe left, D strafe right, drag to look. */
 /** Something optional the player can use when standing within r of (x, z). */
 export type Nearby = { id: string; x: number; z: number; r: number };
 
@@ -360,11 +386,36 @@ export function Walker({
     const hit = (x: number, z: number) => (set.harbor ? blocked(x, z, floor, 0.26) : set.baked ? roomBlocked(x, z, floor, 0.26) : blockedIn(set, x, z));
     if (!hit(player.x + dx, player.z)) player.x += dx;
     if (!hit(player.x, player.z + dz)) player.z += dz;
-    const bob = len > 0.1 ? Math.sin(performance.now() / 140) * 0.025 : 0;
-    camera.position.set(player.x, floor + 1.62 + bob, player.z);
+    // The body turns toward where it's walking; standing still, it keeps facing the way it was.
+    player.speed = len > 0.1 ? speed * len : 0;
+    if (len > 0.1) {
+      const want = Math.atan2(dx, dz);
+      let d = want - player.face;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      player.face += d * (1 - Math.exp(-10 * dt));
+    }
     walker.x = player.x;
     walker.y = floor;
     walker.z = player.z;
+    // Orbit a point at head height over the right shoulder, looking where the player looks. Pull in when a wall
+    // or desk is between the player and the camera (marching the floor plan, cheaper than a raycast every frame),
+    // and ease back out so grazing a wall doesn't flicker.
+    const cp = Math.cos(player.pitch);
+    const fx = -sin * cp, fy = Math.sin(player.pitch), fz = -cos * cp;
+    const px = player.x + cos * CAM.shoulder, pz = player.z - sin * CAM.shoulder, py = floor + CAM.pivot;
+    let room = CAM.dist;
+    for (let i = 1; i <= 12; i++) {
+      const t = (CAM.dist * i) / 12;
+      if (hit(px - fx * t, pz - fz * t)) {
+        room = Math.max(CAM.min, t - 0.3);
+        break;
+      }
+    }
+    const ceiling = set.h ? floor + set.h - 0.15 : Infinity;
+    if (fy < 0) room = Math.min(room, Math.max(CAM.min, (ceiling - py) / -fy));
+    player.camDist = room < player.camDist ? room : player.camDist + (room - player.camDist) * (1 - Math.exp(-4 * dt));
+    camera.position.set(px - fx * player.camDist, py - fy * player.camDist, pz - fz * player.camDist);
     camera.rotation.set(player.pitch, player.yaw, 0);
     const lean = player.lean;
     if (lean.k > 0.001) {

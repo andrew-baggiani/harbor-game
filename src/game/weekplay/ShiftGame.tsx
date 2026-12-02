@@ -26,7 +26,7 @@ import {
 } from "@/content/week/play";
 import { AppScreen } from "@/game/apps/AppScreen";
 import { screenFor } from "@/content/week/screens";
-import { Alarm, BeatProp, CastFigure, Decor, FindProp, Inspect, Papers, Poke, Puff, Room, ToyDots, Walker, approach, heldKind, player, propVerb, type Nearby } from "@/game/weekplay/Scene";
+import { Alarm, BeatProp, CastFigure, PlayerBody, Decor, FindProp, Inspect, Papers, Poke, Puff, Room, ToyDots, Walker, approach, heldKind, player, propVerb, type Nearby } from "@/game/weekplay/Scene";
 import { HarborStage, MonitorArt, NightStage } from "@/game/weekplay/HarborStage";
 import { EMPTY_WORLD, WEEK_DAYS, changedSince, planted, seedStory, stageFor, type WorldState } from "@/content/week/world";
 import { reportToIt } from "@/game/world";
@@ -200,6 +200,8 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
     player.x = s.spawn.x;
     player.z = s.spawn.z;
     player.yaw = s.spawn.yaw;
+    player.face = s.spawn.yaw + Math.PI;
+    player.camDist = 0.5;
     player.pitch = -0.08;
   }, []);
 
@@ -594,6 +596,9 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
               <Papers key={f.key} x={f.x} y={f.y} z={f.z} floor={f.floor} />
             ),
           )}
+        <Suspense fallback={null}>
+          <PlayerBody floor={set.harbor?.y ?? 0} />
+        </Suspense>
         <Walker
           set={set}
           target={spot ? { ...approach(spot), lx: spot.x, ly: spot.py, lz: spot.z } : null}
