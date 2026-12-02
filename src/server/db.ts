@@ -5,6 +5,7 @@ import { newId, newToken, sha256 } from "@/server/crypto";
 import { partnerPaid, pilotProblem, seatProblem, startClientPilot, startTrial } from "@/server/billing";
 import { choiceOf } from "@/game/scenarios";
 import { SHIFT_IDS, weekChoiceOf } from "@/content/week";
+import { ensurePilot, isBusinessEmail } from "@/server/pilot";
 
 const now = () => Date.now();
 const MAGIC_TTL = 15 * 60 * 1000;
@@ -165,6 +166,13 @@ export async function createOrg(db: D1Database, a: Access, input: { name: string
   const pilot = input.partnerId ? await pilotProblem(db, input.partnerId) : null;
   if (pilot) throw new Forbidden(pilot);
   const pilotNeeded = !!input.partnerId && !(await partnerPaid(db, input.partnerId));
+  // Pilot invites only go to the client's own company addresses, so the domain is needed up front.
+  if (pilotNeeded) {
+    const domain = (input.domain ?? "").toLowerCase();
+    if (!domain || !domain.includes(".") || !isBusinessEmail(`x@${domain}`))
+      throw new Forbidden("Add the client's email domain (like acmefreight.com). During the pilot, invites go only to addresses at that domain.");
+    input = { ...input, domain };
+  }
   const id = newId("o_");
   const stmts = [
     db
@@ -401,9 +409,39 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
   };
 }
 
+/** New invites a not-yet-paying MSP can add across all its workspaces in 24 hours. */
+const UNPAID_INVITES_PER_DAY = 40;
+
+/**
+ * Free seats under a Founding Partner Pilot MSP that isn't paying yet (its own team's seats and client pilots) only go to addresses at the
+ * workspace's own email domain, and only so many a day. It keeps the free tier from being a way to email strangers.
+ */
+async function unpaidPartnerInviteCheck(db: D1Database, orgId: string, emails: string[]) {
+  const org = await db.prepare("SELECT partner_id, domain FROM orgs WHERE id = ?").bind(orgId).first<{ partner_id: string | null; domain: string | null }>();
+  if (!org?.partner_id || (await partnerPaid(db, org.partner_id))) return;
+  // Only Founding Partner Pilot MSPs; partners set up by hand before the pilot (and paying ones) are untouched.
+  await ensurePilot(db);
+  if (!(await db.prepare("SELECT 1 AS ok FROM founding_partners WHERE partner_id = ?").bind(org.partner_id).first())) return;
+  const domain = (org.domain ?? "").toLowerCase();
+  if (!domain) throw new Forbidden("Set this workspace's email domain first. Until your partner plan starts, invites go only to addresses at that domain.");
+  const outside = emails.filter((e) => {
+    const d = e.split("@")[1]?.toLowerCase() ?? "";
+    return d !== domain && !d.endsWith(`.${domain}`);
+  });
+  if (outside.length)
+    throw new Forbidden(`Until your partner plan starts, invites here go only to @${domain} addresses. Not sent: ${outside.slice(0, 3).join(", ")}${outside.length > 3 ? ` and ${outside.length - 3} more` : ""}.`);
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM memberships m JOIN orgs o ON o.id = m.org_id WHERE o.partner_id = ? AND m.role = 'learner' AND m.created_at > ?")
+    .bind(org.partner_id, now() - 86_400_000)
+    .first<{ n: number }>();
+  if ((row?.n ?? 0) + emails.length > UNPAID_INVITES_PER_DAY)
+    throw new Forbidden(`During the pilot you can invite up to ${UNPAID_INVITES_PER_DAY} people a day. Try the rest tomorrow, or reply to your welcome email and I'll lift it.`);
+}
+
 /** Adds learners (creating user records as needed). Returns the users that are new to this org. */
 export async function addLearners(db: D1Database, a: Access, orgId: string, emails: string[]) {
   await assertOrgAdmin(db, a, orgId);
+  await unpaidPartnerInviteCheck(db, orgId, emails);
   let fresh = 0;
   for (const email of emails) {
     const hit = await db

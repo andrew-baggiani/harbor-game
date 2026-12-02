@@ -29,7 +29,8 @@ export async function ensurePilot(db: D1Database) {
   await db
     .prepare(
       `CREATE TABLE IF NOT EXISTS founding_partners (
-        partner_id TEXT PRIMARY KEY, email TEXT NOT NULL, nfr_org_id TEXT, approved_by TEXT NOT NULL, started_at INTEGER NOT NULL)`,
+        partner_id TEXT PRIMARY KEY, email TEXT NOT NULL, nfr_org_id TEXT, approved_by TEXT NOT NULL, started_at INTEGER NOT NULL,
+        vetted_at INTEGER)`,
     )
     .run();
   await db
@@ -38,34 +39,73 @@ export async function ensurePilot(db: D1Database) {
         partner_id TEXT NOT NULL, step TEXT NOT NULL, sent_at INTEGER NOT NULL, PRIMARY KEY (partner_id, step))`,
     )
     .run();
+  // Tables made before vetting existed lack the column. Adding it twice throws, which is fine.
+  await db.prepare("ALTER TABLE founding_partners ADD COLUMN vetted_at INTEGER").run().catch(() => {});
   ready = true;
 }
 
+/** Unconfirmed instant approvals allowed at once. Past this, applications wait for the owner like personal emails. */
+const MAX_UNCONFIRMED = 10;
+
+/** Founding spots go to MSPs the owner has confirmed; an instant approval holds a place until then. */
 export async function foundingSpotsLeft(db: D1Database): Promise<number> {
   await ensurePilot(db);
   const row = await db.prepare("SELECT COUNT(*) AS n FROM founding_partners").first<{ n: number }>();
   return Math.max(0, PLAN.foundingPartnerSpots - (row?.n ?? 0));
 }
 
+async function unconfirmedCount(db: D1Database): Promise<number> {
+  await ensurePilot(db);
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM founding_partners WHERE vetted_at IS NULL").first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
 /** May this application skip the hand review? Business email, an MSP name, a founding spot left, switch not off. */
 export async function canAutoApprove(db: D1Database, env: Env, email: string, company: string | null): Promise<boolean> {
   if ((env.PILOT_AUTO_APPROVE ?? "on").toLowerCase() === "off") return false;
   if (!company || !isBusinessEmail(email)) return false;
+  if ((await unconfirmedCount(db)) >= MAX_UNCONFIRMED) return false;
   return (await foundingSpotsLeft(db)) > 0;
 }
 
-/** Marks a newly approved MSP as a founding partner, if a spot is left. Returns whether it got one. */
+/**
+ * Marks a newly approved MSP as a founding partner, if a spot is left. Owner approvals are confirmed at once;
+ * instant approvals get their portal and own seats now, and client pilots once the owner confirms them.
+ */
 export async function addFoundingPartner(db: D1Database, partnerId: string, email: string, nfrOrgId: string, approvedBy: "auto" | "owner") {
   if ((await foundingSpotsLeft(db)) <= 0) return false;
   await db
-    .prepare("INSERT OR IGNORE INTO founding_partners (partner_id, email, nfr_org_id, approved_by, started_at) VALUES (?, ?, ?, ?, ?)")
-    .bind(partnerId, email, nfrOrgId, approvedBy, now())
+    .prepare("INSERT OR IGNORE INTO founding_partners (partner_id, email, nfr_org_id, approved_by, started_at, vetted_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(partnerId, email, nfrOrgId, approvedBy, now(), approvedBy === "owner" ? now() : null)
     .run();
   return true;
 }
 
+/** Owner confirms an instantly approved MSP is real: its client pilots unlock. */
+export async function confirmFoundingPartner(db: D1Database, email: string): Promise<boolean> {
+  await ensurePilot(db);
+  const out = await db.prepare("UPDATE founding_partners SET vetted_at = ? WHERE email = ? AND vetted_at IS NULL").bind(now(), email).run();
+  return (out.meta?.changes ?? 0) > 0;
+}
+
+/** Owner says an instant approval isn't an MSP: its founding place frees up and client pilots stay locked. */
+export async function declineFoundingPartner(db: D1Database, email: string): Promise<boolean> {
+  await ensurePilot(db);
+  const out = await db.prepare("DELETE FROM founding_partners WHERE email = ? AND vetted_at IS NULL").bind(email).run();
+  return (out.meta?.changes ?? 0) > 0;
+}
+
+/** Can this unpaid MSP start client pilots? Only a confirmed founding partner can. Null when it can. */
+export async function pilotLock(db: D1Database, partnerId: string): Promise<string | null> {
+  await ensurePilot(db);
+  const row = await db.prepare("SELECT vetted_at FROM founding_partners WHERE partner_id = ?").bind(partnerId).first<{ vetted_at: number | null }>();
+  if (!row) return "Free client pilots are part of the Founding Partner Pilot. Start your partner plan from the portal to add clients.";
+  if (!row.vetted_at) return "Your free client pilots unlock once we've confirmed your MSP, usually the same business day. Your own team's 25 seats work now.";
+  return null;
+}
+
 /** The words of the partner welcome (the sign-in link goes under them). */
-export function partnerWelcome(founding: boolean): { subject: string; lead: string; after: string } {
+export function partnerWelcome(founding: boolean, confirmed = true): { subject: string; lead: string; after: string } {
   if (!founding)
     return {
       subject: "Your Dry Run Cyber partner portal is ready",
@@ -77,6 +117,7 @@ export function partnerWelcome(founding: boolean): { subject: string; lead: stri
     lead: [
       "You're in. Your partner portal is ready, with 25 free seats for your own team.",
       `You can also run free pilots for up to ${PLAN.pilotClients} clients: ${PLAN.pilotSeats} learners each, free for ${PLAN.pilotDays} days, no card. When a pilot converts, you pay $${PLAN.partnerPerLearnerMonth.toFixed(2)} per active learner per month, locked for two years, and you set your client's price.`,
+      ...(confirmed ? [] : ["Client pilots unlock once I've confirmed your MSP, usually the same business day. I'll email you when they're on."]),
       "Tonight: play Monday's shift yourself. It takes about twenty minutes.",
     ].join("\n\n"),
     after: [
@@ -89,7 +130,7 @@ export function partnerWelcome(founding: boolean): { subject: string; lead: stri
 
 /* ----------------------------------------------------------------- daily job */
 
-type Founding = { partner_id: string; email: string; nfr_org_id: string | null; started_at: number; name: string };
+type Founding = { partner_id: string; email: string; nfr_org_id: string | null; started_at: number; vetted_at: number | null; name: string };
 type ClientPilot = { org_id: string; name: string; trial_ends_at: number; created_at: number; learners: number; events: number; last_ts: number | null };
 
 async function clientPilots(db: D1Database, partnerId: string): Promise<ClientPilot[]> {
@@ -148,7 +189,7 @@ async function nextNudge(db: D1Database, f: Founding, pilots: ClientPilot[]): Pr
       subject: "Did your team play Monday yet?",
       text: `Hi,\n\nQuick nudge: nobody on your team has played Monday's shift yet. It takes about twenty minutes, and it's the fastest way to know whether you'd put it in front of a client.\n\nSign in at dryruncyber.com/login and start the shift from your portal.${SIGN}`,
     };
-  if (inWindow(5) && !(await alreadySent(db, f.partner_id, "d5_client")) && pilots.length === 0)
+  if (inWindow(5) && f.vetted_at && !(await alreadySent(db, f.partner_id, "d5_client")) && pilots.length === 0)
     return {
       step: "d5_client",
       subject: "Pick your first client pilot",
@@ -177,7 +218,7 @@ export async function runPilotDaily(db: D1Database, env: Env) {
   await ensurePilot(db);
   const t = now();
   const { results: founders } = await db
-    .prepare("SELECT f.partner_id, f.email, f.nfr_org_id, f.started_at, p.name FROM founding_partners f JOIN partners p ON p.id = f.partner_id ORDER BY f.started_at")
+    .prepare("SELECT f.partner_id, f.email, f.nfr_org_id, f.started_at, f.vetted_at, p.name FROM founding_partners f JOIN partners p ON p.id = f.partner_id ORDER BY f.started_at")
     .all<Founding>();
   const sentLines: string[] = [];
   const ending: string[] = [];
@@ -208,7 +249,14 @@ export async function runPilotDaily(db: D1Database, env: Env) {
     .prepare("SELECT company, email FROM leads WHERE kind = 'partner' AND status = 'new' ORDER BY created_at")
     .all<{ company: string | null; email: string }>();
   const spots = await foundingSpotsLeft(db);
+  const unconfirmed = (founders ?? []).filter((f) => !f.vetted_at);
   const sections: string[] = [];
+  if (unconfirmed.length)
+    sections.push(
+      `Approved instantly, waiting for you to confirm (client pilots locked until you do)\n${unconfirmed
+        .map((f) => `- ${f.name} (${f.email}), ${Math.floor((t - f.started_at) / DAY)}d ago`)
+        .join("\n")}\nConfirm or decline: https://dryruncyber.com/leads?show=confirm`,
+    );
   if (fresh?.length) sections.push(`New partner applications (24h)\n${fresh.map((l) => `- ${l.company ?? "-"} (${l.email}): ${l.status === "approved" ? "approved" : "waiting for you"}`).join("\n")}`);
   if (waiting?.length) sections.push(`Waiting for your review\n${waiting.map((l) => `- ${l.company ?? "-"} (${l.email})`).join("\n")}`);
   if (ending.length) sections.push(`Pilots ending soon\n${ending.map((s) => `- ${s}`).join("\n")}`);
@@ -216,7 +264,8 @@ export async function runPilotDaily(db: D1Database, env: Env) {
   if (sentLines.length) sections.push(`Nudges sent today\n${sentLines.map((s) => `- ${s}`).join("\n")}`);
   if (sections.length) {
     const body = `${sections.join("\n\n")}\n\nFounding Partner spots left: ${spots} of ${PLAN.foundingPartnerSpots}.\nReview applications: https://dryruncyber.com/leads`;
-    for (const to of ownerEmails(env)) await sendMail(env, to, `Pilot digest: ${waiting?.length ?? 0} waiting, ${ending.length} ending soon`, body);
+    for (const to of ownerEmails(env))
+      await sendMail(env, to, `Pilot digest: ${unconfirmed.length} to confirm, ${waiting?.length ?? 0} waiting, ${ending.length} ending soon`, body);
   }
   return { founders: founders?.length ?? 0, nudges: sentLines.length, digest: sections.length > 0 };
 }

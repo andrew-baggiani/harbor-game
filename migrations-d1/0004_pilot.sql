@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS founding_partners (
   email TEXT NOT NULL,
   nfr_org_id TEXT,
   approved_by TEXT NOT NULL, -- 'auto' (business email) or 'owner' (approved from /leads)
-  started_at INTEGER NOT NULL
+  started_at INTEGER NOT NULL,
+  vetted_at INTEGER -- set when the owner confirms; client pilots stay locked until then (owner approvals: at once)
 );
 
 -- One row per nudge sent, so each goes out at most once.

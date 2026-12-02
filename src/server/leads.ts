@@ -2,9 +2,9 @@
 import type { D1Database, Env } from "@/server/env";
 import { newId, sha256 } from "@/server/crypto";
 import { createMagicLink, findOrCreateUser } from "@/server/db";
-import { grantNfr, ownerEmails, startTrial } from "@/server/billing";
+import { PLAN, grantNfr, ownerEmails, startTrial } from "@/server/billing";
 import { sendLinkEmail, sendMagicLink, sendMail } from "@/server/email";
-import { addFoundingPartner, canAutoApprove, partnerWelcome } from "@/server/pilot";
+import { addFoundingPartner, canAutoApprove, confirmFoundingPartner, declineFoundingPartner, partnerWelcome } from "@/server/pilot";
 
 export type LeadKind = "waitlist" | "demo" | "partner" | "trial";
 export type Lead = {
@@ -169,9 +169,10 @@ export async function approvePartner(db: D1Database, env: Env, origin: string, l
   ]);
   await grantNfr(db, nfrOrg);
   const founding = await addFoundingPartner(db, partnerId, lead.email, nfrOrg, by);
-  await setLeadStatus(db, leadId, "approved");
+  // An instant approval stays in the owner's inbox until they confirm it's a real MSP (that unlocks client pilots).
+  await setLeadStatus(db, leadId, founding && by === "auto" ? "auto-approved" : "approved");
   const token = await createMagicLink(db, user.id, `/portal?p=${partnerId}`);
-  const w = partnerWelcome(founding);
+  const w = partnerWelcome(founding, by === "owner");
   const sent = await sendLinkEmail(env, lead.email, `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`, {
     subject: w.subject,
     lead: w.lead,
@@ -221,4 +222,30 @@ export async function startSelfTrial(db: D1Database, env: Env, origin: string, l
     return { orgId: existing.org_id, emailed: sent.sent, existing: true };
   }
   return { ...(await startLeadTrial(db, env, origin, leadId)), existing: false };
+}
+
+/** Owner confirms an instantly approved MSP: client pilots unlock and the MSP hears about it. */
+export async function confirmPartnerLead(db: D1Database, env: Env, leadId: string) {
+  const lead = await db.prepare("SELECT email, company FROM leads WHERE id = ?").bind(leadId).first<{ email: string; company: string | null }>();
+  if (!lead) return { error: "No such application." };
+  const changed = await confirmFoundingPartner(db, lead.email);
+  await setLeadStatus(db, leadId, "approved");
+  const sent = changed
+    ? await sendMail(
+        env,
+        lead.email,
+        "Your client pilots are on",
+        `Hi,\n\nYou're confirmed as a Founding Partner, so your ${PLAN.pilotClients} free client pilots are unlocked: ${PLAN.pilotSeats} learners each, free for ${PLAN.pilotDays} days.\n\nAdd a client in your portal with their email domain, and invite their team.\n\nAndrew, Dry Run Cyber`,
+      )
+    : { sent: false };
+  return { ok: true, emailed: sent.sent };
+}
+
+/** Owner says an instant approval isn't an MSP: no founding place, no client pilots. Their own seats stay. */
+export async function declinePartnerLead(db: D1Database, leadId: string) {
+  const lead = await db.prepare("SELECT email FROM leads WHERE id = ?").bind(leadId).first<{ email: string }>();
+  if (!lead) return { error: "No such application." };
+  await declineFoundingPartner(db, lead.email);
+  await setLeadStatus(db, leadId, "declined");
+  return { ok: true };
 }

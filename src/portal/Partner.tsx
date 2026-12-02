@@ -590,10 +590,10 @@ function AddClient({ open, onClose, partnerId, onCreated }: { open: boolean; onC
         </div>
         <div>
           <label htmlFor="cd" className="block text-sm font-semibold">
-            Email domain <span className="font-normal text-site-dim">(optional)</span>
+            Email domain <span className="font-normal text-site-dim">(needed for free pilots)</span>
           </label>
           <input id="cd" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="acmefreight.com" className={`mt-2 ${field}`} />
-          <p className="mt-2 text-sm text-site-dim">Helps you spot invites that go to the wrong address.</p>
+          <p className="mt-2 text-sm text-site-dim">During a free pilot, invites go only to addresses at this domain.</p>
         </div>
         {err ? (
           <p className="text-sm text-site-alarm" role="alert">

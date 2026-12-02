@@ -2,7 +2,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { context, guard } from "@/server/auth";
 import { isOwner } from "@/server/billing";
 import { normEmail } from "@/server/db";
-import { addLead, approvePartner, listLeads, setLeadStatus, startLeadTrial, startSelfTrial, type LeadKind } from "@/server/leads";
+import {
+  addLead,
+  approvePartner,
+  confirmPartnerLead,
+  declinePartnerLead,
+  listLeads,
+  setLeadStatus,
+  startLeadTrial,
+  startSelfTrial,
+  type LeadKind,
+} from "@/server/leads";
 import { bad, json, readJson } from "@/server/http";
 
 const KINDS: LeadKind[] = ["waitlist", "demo", "partner", "trial"];
@@ -31,6 +41,8 @@ export const Route = createFileRoute("/api/leads")({
             if (!isOwner(ctx.env, ctx.access)) return bad("Not allowed.", 403);
             const id = String(body.leadId ?? "");
             if (body.action === "approvePartner") return json(await approvePartner(ctx.db, ctx.env, origin, id));
+            if (body.action === "confirmPartner") return json(await confirmPartnerLead(ctx.db, ctx.env, id));
+            if (body.action === "declinePartner") return json(await declinePartnerLead(ctx.db, id));
             if (body.action === "startTrial") return json(await startLeadTrial(ctx.db, ctx.env, origin, id));
             if (body.action === "status" && typeof body.status === "string") {
               await setLeadStatus(ctx.db, id, body.status);

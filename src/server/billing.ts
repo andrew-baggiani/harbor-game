@@ -81,6 +81,9 @@ export async function startTrial(db: D1Database, orgId: string) {
  */
 export async function pilotProblem(db: D1Database, partnerId: string): Promise<string | null> {
   if (await partnerPaid(db, partnerId)) return null;
+  const { pilotLock } = await import("@/server/pilot");
+  const locked = await pilotLock(db, partnerId);
+  if (locked) return locked;
   const row = await db
     .prepare("SELECT COUNT(*) AS n FROM subscriptions s JOIN orgs o ON o.id = s.org_id WHERE o.partner_id = ? AND s.plan = 'pilot'")
     .bind(partnerId)

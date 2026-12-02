@@ -33,7 +33,7 @@ const PILOT = [
 ] as const;
 
 const STEPS = [
-  "Apply below with your work email. Founding partners get their portal right away; anything else we review by hand within two business days.",
+  "Apply below with your work email. Founding partners get their portal right away, and client pilots switch on once we confirm you're an MSP, usually the same business day. Personal email addresses are reviewed by hand.",
   "Play Monday's shift with your team on your free seats. It takes about twenty minutes.",
   "Add your first client. Their team gets an invite with their own company name in it, and you get the record.",
 ] as const;
