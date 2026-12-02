@@ -62,7 +62,9 @@ export function BillingCard({ orgId, partnerId }: { orgId?: string; partnerId?: 
           hint={
             msp
               ? "$1.25 per active learner per month across all your clients. Your first 25 learners are free. Removed people stop counting at the next bill."
-              : "$1.99 per learner per month, billed yearly. 5-seat minimum. Sales tax added where it applies."
+              : s?.plan === "founders"
+                ? "Founding price: $1.49 per learner per month, billed yearly, locked for two years. 5-seat minimum. Sales tax added where it applies."
+                : "$1.99 per learner per month, billed yearly. 5-seat minimum. Sales tax added where it applies."
           }
         />
         {st ? (

@@ -143,8 +143,15 @@ export async function openPortal(db: D1Database, env: Env, a: Access, origin: st
     .bind(input.orgId ?? null, input.partnerId ?? null)
     .first<{ stripe_customer_id: string }>();
   if (!row) throw new Forbidden("No billing account yet. Choose a plan first.");
-  const session = await stripeClient(env).billingPortal.sessions.create({ customer: row.stripe_customer_id, return_url: `${origin}/portal` });
-  return { url: session.url };
+  try {
+    const session = await stripeClient(env).billingPortal.sessions.create({ customer: row.stripe_customer_id, return_url: `${origin}/portal` });
+    return { url: session.url };
+  } catch (err) {
+    // A customer saved under a different Stripe account (a test sandbox, or before the keys changed) can't be opened.
+    if ((err as { code?: string }).code === "resource_missing")
+      throw new Forbidden("This billing record isn't in the current Stripe account, so it can't be managed here. Contact support to sort it out.");
+    throw err;
+  }
 }
 
 /** Billing state for the portal: the plan on file and whether Stripe billing is set up. */
@@ -187,11 +194,12 @@ async function syncSubscription(db: D1Database, sub: Stripe.Subscription) {
   if (existing) {
     await db.prepare("UPDATE subscriptions SET plan = ?, seats = ?, status = ?, stripe_customer_id = ? WHERE id = ?").bind(plan, seats, sub.status, customer, existing.id).run();
   } else {
+    // Stripe can send two events for one new subscription at the same moment, so the insert itself checks for a row.
     await db
       .prepare(
-        "INSERT INTO subscriptions (id, org_id, partner_id, stripe_customer_id, stripe_subscription_id, plan, seats, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO subscriptions (id, org_id, partner_id, stripe_customer_id, stripe_subscription_id, plan, seats, status, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM subscriptions WHERE stripe_subscription_id = ?)",
       )
-      .bind(newId("s_"), orgId, partnerId, customer, sub.id, plan, seats, sub.status, now())
+      .bind(newId("s_"), orgId, partnerId, customer, sub.id, plan, seats, sub.status, now(), sub.id)
       .run();
   }
 }
