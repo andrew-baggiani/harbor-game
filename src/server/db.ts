@@ -591,11 +591,11 @@ export async function exportEvents(db: D1Database, a: Access, orgId: string) {
 export type EventInput = { runId: string; choiceId?: string; complete?: boolean; shift?: string; timing?: unknown };
 
 /** Client-reported time split for a finished shift. Clamped: it's informational, never scored. */
-function cleanTiming(t: unknown): { onTask: number; exploring: number; finds: number; findsTotal: number } | null {
+function cleanTiming(t: unknown): { onTask: number; exploring: number; finds: number; findsTotal: number; mode: "game" | "course" } | null {
   if (!t || typeof t !== "object") return null;
   const o = t as Record<string, unknown>;
   const n = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
-  return { onTask: n(o.onTask, 4 * 3600), exploring: n(o.exploring, 4 * 3600), finds: n(o.finds, 50), findsTotal: n(o.findsTotal, 50) };
+  return { onTask: n(o.onTask, 4 * 3600), exploring: n(o.exploring, 4 * 3600), finds: n(o.finds, 50), findsTotal: n(o.findsTotal, 50), mode: o.mode === "course" ? "course" : "game" };
 }
 
 /** Scored on the server from the scenario content: the client only says which choice it made. */
@@ -624,6 +624,8 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput) 
                 "https://dryruncyber.com/xapi/on-task-seconds": timing.onTask,
                 "https://dryruncyber.com/xapi/exploring-seconds": timing.exploring,
                 "https://dryruncyber.com/xapi/finds": `${timing.finds}/${timing.findsTotal}`,
+                // Taken as the 3D game or the click-through course: both complete the same training.
+                "https://dryruncyber.com/xapi/mode": timing.mode,
               },
             }
           : {}),

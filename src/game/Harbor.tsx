@@ -736,6 +736,10 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
                 Resume
               </button>
               <CameraToggle />
+              <a href="/course/monday" className="flex min-h-12 items-center justify-between border-b border-white/10">
+                <span>Switch to click-through</span>
+                <span className="text-sm text-[#a8a59c]">Same decisions, no walking</span>
+              </a>
               <a href="/week" className="flex min-h-12 items-center border-b border-white/10">
                 The week
               </a>

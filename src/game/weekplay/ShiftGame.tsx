@@ -666,6 +666,13 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           >
             Music {musicOn ? "on" : "off"}
           </button>
+          <a
+            href={`/course/${shift.id}`}
+            className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#d8d2c4] hover:bg-white/10"
+            title="Same decisions on the same screens, without walking around. Picks up at this decision."
+          >
+            Click-through
+          </a>
           <button type="button" onClick={onExit} className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#d8d2c4] hover:bg-white/10">
             Leave
           </button>
@@ -750,6 +757,13 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           <p className="mt-5 text-sm text-[#a8a59c]">
             Walk with WASD or the arrow keys, drag to look. On a phone, use the left thumb pad. The gold light marks what needs you. Press Space to talk, look
             or poke. Poke around too: things react, and a few security slip-ups are hidden in every room.
+          </p>
+          <p className="mt-2 text-sm text-[#a8a59c]">
+            Rather not walk around?{" "}
+            <a href={`/course/${shift.id}`} className="text-[#c4a574] underline underline-offset-4">
+              Take the click-through version
+            </a>
+            : same decisions and screens, and it counts the same.
           </p>
           {saved && saved.index > 0 && saved.index < shift.beats.length ? (
             <div className="mt-6 flex flex-wrap items-center gap-3">

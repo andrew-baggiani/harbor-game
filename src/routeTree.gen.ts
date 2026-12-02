@@ -48,6 +48,7 @@ import { Route as ApiOrgRouteImport } from './routes/api/org'
 import { Route as ApiPartnerRouteImport } from './routes/api/partner'
 import { Route as ApiVoicesRouteImport } from './routes/api/voices'
 import { Route as ApiWorldRouteImport } from './routes/api/world'
+import { Route as CourseShiftIdRouteImport } from './routes/course.$shiftId'
 import { Route as DrillsIndexRouteImport } from './routes/drills.index'
 import { Route as DrillsDrillIdRouteImport } from './routes/drills.$drillId'
 import { Route as LabCastRouteImport } from './routes/lab.cast'
@@ -261,6 +262,11 @@ const ApiWorldRoute = ApiWorldRouteImport.update({
   path: '/api/world',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CourseShiftIdRoute = CourseShiftIdRouteImport.update({
+  id: '/course/$shiftId',
+  path: '/course/$shiftId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DrillsIndexRoute = DrillsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -386,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
+  '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
   '/lab/mail': typeof LabMailRoute
@@ -442,6 +449,7 @@ export interface FileRoutesByTo {
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
+  '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
   '/lab/mail': typeof LabMailRoute
@@ -501,6 +509,7 @@ export interface FileRoutesById {
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
+  '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
   '/lab/mail': typeof LabMailRoute
@@ -561,6 +570,7 @@ export interface FileRouteTypes {
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
+    | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
     | '/lab/mail'
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
+    | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
     | '/lab/mail'
@@ -675,6 +686,7 @@ export interface FileRouteTypes {
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
+    | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
     | '/lab/mail'
@@ -734,6 +746,7 @@ export interface RootRouteChildren {
   ApiPartnerRoute: typeof ApiPartnerRoute
   ApiVoicesRoute: typeof ApiVoicesRoute
   ApiWorldRoute: typeof ApiWorldRoute
+  CourseShiftIdRoute: typeof CourseShiftIdRoute
   LabCastRoute: typeof LabCastRoute
   LabMailRoute: typeof LabMailRoute
   LabScreensRoute: typeof LabScreensRoute
@@ -1025,6 +1038,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWorldRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/course/$shiftId': {
+      id: '/course/$shiftId'
+      path: '/course/$shiftId'
+      fullPath: '/course/$shiftId'
+      preLoaderRoute: typeof CourseShiftIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/drills/': {
       id: '/drills/'
       path: '/'
@@ -1211,6 +1231,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPartnerRoute: ApiPartnerRoute,
   ApiVoicesRoute: ApiVoicesRoute,
   ApiWorldRoute: ApiWorldRoute,
+  CourseShiftIdRoute: CourseShiftIdRoute,
   LabCastRoute: LabCastRoute,
   LabMailRoute: LabMailRoute,
   LabScreensRoute: LabScreensRoute,

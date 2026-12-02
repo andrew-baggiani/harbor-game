@@ -43,7 +43,7 @@ export function logDecision(choiceId: string) {
 }
 
 /** Seconds spent on the decisions vs. exploring (toys, finds, wandering), and finds spotted. */
-export type ShiftTiming = { onTask: number; exploring: number; finds: number; findsTotal: number };
+export type ShiftTiming = { onTask: number; exploring: number; finds: number; findsTotal: number; /** How it was taken: the 3D game or the click-through course. */ mode?: "game" | "course" };
 
 export function logShiftComplete(shift = "monday", timing?: ShiftTiming) {
   send({ complete: true, shift, ...(timing ? { timing } : {}) });
