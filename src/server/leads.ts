@@ -2,8 +2,9 @@
 import type { D1Database, Env } from "@/server/env";
 import { newId, sha256 } from "@/server/crypto";
 import { createMagicLink, findOrCreateUser } from "@/server/db";
-import { grantNfr, ownerEmails, startTrial } from "@/server/billing";
-import { sendMagicLink, sendMail } from "@/server/email";
+import { PLAN, grantNfr, ownerEmails, startTrial } from "@/server/billing";
+import { sendLinkEmail, sendMagicLink, sendMail } from "@/server/email";
+import { addFoundingPartner, canAutoApprove, confirmFoundingPartner, declineFoundingPartner, partnerWelcome } from "@/server/pilot";
 
 export type LeadKind = "waitlist" | "demo" | "partner" | "trial";
 export type Lead = {
@@ -43,7 +44,7 @@ export async function addLead(
   env: Env,
   request: Request,
   input: { kind: LeadKind; email: string; name?: unknown; company?: unknown; role?: unknown; seats?: unknown; message?: unknown },
-): Promise<{ ok: true; leadId?: string } | { error: string; status: number }> {
+): Promise<{ ok: true; leadId?: string; approved?: boolean } | { error: string; status: number }> {
   await ensureLeads(db);
   const ip = request.headers.get("cf-connecting-ip") ?? "local";
   const ipHash = (await sha256(`lead:${ip}`)).slice(0, 24);
@@ -71,7 +72,14 @@ export async function addLead(
     .prepare("INSERT INTO leads (id, kind, name, email, company, role, seats, message, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(lead.id, lead.kind, lead.name, input.email, lead.company, lead.role, lead.seats, lead.message, ipHash, now())
     .run();
-  const label = { waitlist: "Waitlist sign-up", demo: "Demo request", partner: "Partner application", trial: "Free trial started" }[input.kind];
+  // Founding Partner Pilot: an MSP applying from a business email gets its portal now, not in two business days.
+  const autoApprove = input.kind === "partner" && (await canAutoApprove(db, env, input.email, lead.company));
+  const label = {
+    waitlist: "Waitlist sign-up",
+    demo: "Demo request",
+    partner: autoApprove ? "Partner application (approved automatically)" : "Partner application",
+    trial: "Free trial started",
+  }[input.kind];
   const summary = [
     `${label}`,
     `Name: ${lead.name ?? "-"}`,
@@ -85,6 +93,10 @@ export async function addLead(
   for (const to of ownerEmails(env)) await sendMail(env, to, `${label}: ${lead.company ?? input.email}`, summary, input.email);
   // A trial's confirmation is its sign-in link, sent by startSelfTrial.
   if (input.kind === "trial") return { ok: true, leadId: lead.id };
+  if (autoApprove) {
+    const out = await approvePartner(db, env, new URL(request.url).origin, lead.id, "auto");
+    if (!("error" in out)) return { ok: true, approved: true };
+  }
   const confirm =
     input.kind === "partner"
       ? "Thanks for applying to the Dry Run Cyber partner program. We review every MSP by hand and will reply within two business days. Approved partners get 25 free internal seats and the partner portal."
@@ -120,12 +132,24 @@ export async function setLeadStatus(db: D1Database, id: string, status: string) 
 
 /**
  * Approve an MSP: their partner workspace, an NFR workspace for their own staff (25 seats, free while
- * they're a partner), the applicant as admin of both, and a sign-in link by email.
+ * they're a partner) with the applicant as its first learner, the applicant as partner admin, a founding spot
+ * while any are left, and a welcome email with a sign-in link. Someone who's already a partner admin just gets a
+ * fresh sign-in link, never a second workspace.
  */
-export async function approvePartner(db: D1Database, env: Env, origin: string, leadId: string) {
+export async function approvePartner(db: D1Database, env: Env, origin: string, leadId: string, by: "auto" | "owner" = "owner") {
   const lead = await getLead(db, leadId);
   if (!lead) return { error: "No such application." };
   const user = await findOrCreateUser(db, lead.email);
+  const existing = await db
+    .prepare("SELECT partner_id FROM memberships WHERE user_id = ? AND role = 'partner_admin' AND partner_id IS NOT NULL LIMIT 1")
+    .bind(user.id)
+    .first<{ partner_id: string }>();
+  if (existing) {
+    await setLeadStatus(db, leadId, "approved");
+    const token = await createMagicLink(db, user.id, `/portal?p=${existing.partner_id}`);
+    const sent = await sendMagicLink(env, lead.email, `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`, "signin");
+    return { partnerId: existing.partner_id, emailed: sent.sent, existing: true };
+  }
   const company = lead.company ?? lead.email.split("@")[1];
   const partnerId = newId("p_");
   const nfrOrg = newId("o_");
@@ -135,13 +159,27 @@ export async function approvePartner(db: D1Database, env: Env, origin: string, l
     db
       .prepare("INSERT INTO memberships (id, user_id, partner_id, role, created_at) VALUES (?, ?, ?, 'partner_admin', ?)")
       .bind(newId("m_"), user.id, partnerId, t),
-    db.prepare("INSERT INTO orgs (id, partner_id, name, created_at) VALUES (?, ?, ?, ?)").bind(nfrOrg, partnerId, `${company} (internal)`, t),
+    db
+      .prepare("INSERT INTO orgs (id, partner_id, name, domain, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(nfrOrg, partnerId, `${company} (internal)`, lead.email.split("@")[1] ?? null, t),
+    // The applicant plays from their own NFR seat, so their first shift is on the record.
+    db
+      .prepare("INSERT INTO memberships (id, user_id, org_id, role, created_at) VALUES (?, ?, ?, 'learner', ?)")
+      .bind(newId("m_"), user.id, nfrOrg, t),
   ]);
   await grantNfr(db, nfrOrg);
-  await setLeadStatus(db, leadId, "approved");
+  const founding = await addFoundingPartner(db, partnerId, lead.email, nfrOrg, by);
+  // An instant approval stays in the owner's inbox until they confirm it's a real MSP (that unlocks client pilots).
+  await setLeadStatus(db, leadId, founding && by === "auto" ? "auto-approved" : "approved");
   const token = await createMagicLink(db, user.id, `/portal?p=${partnerId}`);
-  const sent = await sendMagicLink(env, lead.email, `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`, "invite", "Dry Run Cyber partner program");
-  return { partnerId, emailed: sent.sent };
+  const w = partnerWelcome(founding, by === "owner");
+  const sent = await sendLinkEmail(env, lead.email, `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`, {
+    subject: w.subject,
+    lead: w.lead,
+    after: w.after,
+    button: "Open your partner portal",
+  });
+  return { partnerId, emailed: sent.sent, founding };
 }
 
 /** A free 14-day trial for a business on the waitlist: their workspace, the requester as admin, a sign-in link. */
@@ -160,7 +198,11 @@ export async function startLeadTrial(db: D1Database, env: Env, origin: string, l
   await startTrial(db, orgId);
   await setLeadStatus(db, leadId, "trial");
   const token = await createMagicLink(db, user.id, `/portal?o=${orgId}`);
-  const sent = await sendMagicLink(env, lead.email, `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`, "invite", "Dry Run Cyber (14-day trial)");
+  const sent = await sendLinkEmail(env, lead.email, `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`, {
+    subject: "Your Dry Run Cyber trial is ready",
+    lead: `Your free 14-day trial is ready${lead.company ? ` for ${lead.company}` : ""}: up to 10 people, the admin portal and training records.\n\nStart by playing Monday's shift yourself. It takes about twenty minutes.`,
+    button: "Open your trial",
+  });
   return { orgId, emailed: sent.sent };
 }
 
@@ -180,4 +222,30 @@ export async function startSelfTrial(db: D1Database, env: Env, origin: string, l
     return { orgId: existing.org_id, emailed: sent.sent, existing: true };
   }
   return { ...(await startLeadTrial(db, env, origin, leadId)), existing: false };
+}
+
+/** Owner confirms an instantly approved MSP: client pilots unlock and the MSP hears about it. */
+export async function confirmPartnerLead(db: D1Database, env: Env, leadId: string) {
+  const lead = await db.prepare("SELECT email, company FROM leads WHERE id = ?").bind(leadId).first<{ email: string; company: string | null }>();
+  if (!lead) return { error: "No such application." };
+  const changed = await confirmFoundingPartner(db, lead.email);
+  await setLeadStatus(db, leadId, "approved");
+  const sent = changed
+    ? await sendMail(
+        env,
+        lead.email,
+        "Your client pilots are on",
+        `Hi,\n\nYou're confirmed as a Founding Partner, so your ${PLAN.pilotClients} free client pilots are unlocked: ${PLAN.pilotSeats} learners each, free for ${PLAN.pilotDays} days.\n\nAdd a client in your portal with their email domain, and invite their team.\n\nAndrew, Dry Run Cyber`,
+      )
+    : { sent: false };
+  return { ok: true, emailed: sent.sent };
+}
+
+/** Owner says an instant approval isn't an MSP: no founding place, no client pilots. Their own seats stay. */
+export async function declinePartnerLead(db: D1Database, leadId: string) {
+  const lead = await db.prepare("SELECT email FROM leads WHERE id = ?").bind(leadId).first<{ email: string }>();
+  if (!lead) return { error: "No such application." };
+  await declineFoundingPartner(db, lead.email);
+  await setLeadStatus(db, leadId, "declined");
+  return { ok: true };
 }

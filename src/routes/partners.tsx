@@ -25,10 +25,17 @@ const TERMS = [
   ["1 portal", "for every client you manage", "Invite people, set due dates, send reminders and export records per client, from one place."],
 ] as const;
 
+const PILOT = [
+  "25 free seats for your own team, switched on today.",
+  "Up to 3 client pilots, 25 learners each, free for 30 days. No card.",
+  "$1.25 per active learner after that, locked for two years.",
+  "You set your clients' price. Ex-employees are never billed.",
+] as const;
+
 const STEPS = [
-  "Apply below. We review every MSP by hand, usually within two business days.",
-  "Once approved, you get a sign-in link to your partner portal and your 25-seat NFR workspace.",
-  "Play it with your team, then add your first client. You're billed only for active learners.",
+  "Apply below with your work email. Founding partners get their portal right away, and client pilots switch on once we confirm you're an MSP, usually the same business day. Personal email addresses are reviewed by hand.",
+  "Play Monday's shift with your team on your free seats. It takes about twenty minutes.",
+  "Add your first client. Their team gets an invite with their own company name in it, and you get the record.",
 ] as const;
 
 function Partners() {
@@ -71,6 +78,35 @@ function Partners() {
           </dl>
         </section>
 
+        <section aria-labelledby="pilot-title" className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10">
+          <div className="grid gap-10 border-t border-site-rule pt-12 lg:grid-cols-[1fr_1.4fr]">
+            <div>
+              <h2 id="pilot-title" className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]">
+                Founding Partner Pilot.
+              </h2>
+              <p className="mt-4 text-lg leading-relaxed text-site-mist">
+                25 spots. Your team plays tonight. Your first client plays next week.
+              </p>
+            </div>
+            <div>
+              <ul className="grid gap-4">
+                {PILOT.map((line) => (
+                  <li key={line} className="border-b border-site-rule pb-4 text-[17px] leading-relaxed text-site-paper">
+                    {line}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-6 text-[16px] leading-relaxed text-site-mist">
+                Every decision a learner makes is recorded and mapped to the frameworks your clients get asked about: NIST, CIS, HIPAA and CMMC. Built
+                to support their security awareness requirements, and fun enough that people finish it.
+              </p>
+              <a href="#apply" className="mt-8 inline-flex justify-center rounded-xl bg-site-violet px-5 py-3 font-semibold text-site-paper transition hover:bg-site-violet-hi">
+                Start a Founding Partner Pilot
+              </a>
+            </div>
+          </div>
+        </section>
+
         <section aria-labelledby="how-title" className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10">
           <div className="border-t border-site-rule pt-12">
             <h2 id="how-title" className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]">
@@ -91,10 +127,10 @@ function Partners() {
           <div className="grid gap-10 border-t border-site-rule pt-14 lg:grid-cols-[1fr_1.4fr]">
             <div>
               <h2 id="apply-title" className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]">
-                Apply to partner.
+                Start your pilot.
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-site-mist">
-                Takes two minutes. No commitment, and nothing to pay until your first client learner is active.
+                Takes two minutes. No card, no commitment, and nothing to pay until a client pilot converts.
               </p>
             </div>
             <LeadForm kind="partner" roles={["Owner or founder", "Sales or account management", "Technical lead", "Other"]} />

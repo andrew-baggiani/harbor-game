@@ -28,7 +28,9 @@ const KIND = { waitlist: "Waitlist", demo: "Demo", partner: "Partner", trial: "T
 function Leads() {
   const [me, setMe] = useState<Me | null>(null);
   const [leads, setLeads] = useState<Lead[] | null>(null);
-  const [filter, setFilter] = useState<"all" | Lead["kind"]>("all");
+  const [filter, setFilter] = useState<"all" | "confirm" | Lead["kind"]>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("show") === "confirm" ? "confirm" : "all",
+  );
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -46,12 +48,15 @@ function Leads() {
       .catch(() => setMe({ user: null }));
   }, [load]);
 
-  async function act(lead: Lead, action: "approvePartner" | "startTrial" | "status", status?: string) {
+  async function act(lead: Lead, action: "approvePartner" | "confirmPartner" | "declinePartner" | "startTrial" | "status", status?: string) {
     setBusy(lead.id);
     setNote(null);
     try {
       const out = await api<{ emailed?: boolean; error?: string }>("/api/leads", { action, leadId: lead.id, status });
-      if (action !== "status")
+      if (action === "declinePartner") setNote(`${lead.email} is declined. Their own seats stay; client pilots stay locked.`);
+      else if (action === "confirmPartner")
+        setNote(out.emailed ? `Confirmed. ${lead.email} knows their client pilots are on.` : `Confirmed. Client pilots are unlocked for ${lead.email}.`);
+      else if (action !== "status")
         setNote(
           out.emailed
             ? `Done. ${lead.email} has their sign-in link.`
@@ -78,14 +83,15 @@ function Leads() {
       </div>
     );
 
-  const shown = (leads ?? []).filter((l) => filter === "all" || l.kind === filter);
+  const toConfirm = (leads ?? []).filter((l) => l.status === "auto-approved");
+  const shown = filter === "confirm" ? toConfirm : (leads ?? []).filter((l) => filter === "all" || l.kind === filter);
   return (
     <div className="site min-h-dvh">
       <main className="mx-auto max-w-[1100px] px-5 py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="display text-[40px]">Leads</h1>
-          <div className="flex gap-2" role="group" aria-label="Filter">
-            {(["all", "trial", "waitlist", "demo", "partner"] as const).map((k) => (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
+            {(["confirm", "all", "trial", "waitlist", "demo", "partner"] as const).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -93,7 +99,11 @@ function Leads() {
                 onClick={() => setFilter(k)}
                 className={`rounded-full border px-4 py-1.5 text-sm ${filter === k ? "border-site-violet bg-site-violet/15" : "border-site-rule hover:border-white/30"}`}
               >
-                {k === "all" ? `All (${leads?.length ?? 0})` : `${KIND[k]} (${leads?.filter((l) => l.kind === k).length ?? 0})`}
+                {k === "confirm"
+                  ? `To confirm (${toConfirm.length})`
+                  : k === "all"
+                    ? `All (${leads?.length ?? 0})`
+                    : `${KIND[k]} (${leads?.filter((l) => l.kind === k).length ?? 0})`}
               </button>
             ))}
           </div>
@@ -128,7 +138,27 @@ function Leads() {
                   {l.message ? <p className="mt-2 max-w-[60ch] whitespace-pre-wrap text-[15px] leading-relaxed">{l.message}</p> : null}
                 </div>
                 <div className="flex flex-wrap items-start gap-2 md:justify-end">
-                  {l.kind === "partner" && l.status !== "approved" ? (
+                  {l.status === "auto-approved" ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busy === l.id}
+                        onClick={() => act(l, "confirmPartner")}
+                        className="rounded-lg bg-site-violet px-3.5 py-2 text-sm font-semibold hover:bg-site-violet-hi disabled:opacity-60"
+                      >
+                        Confirm MSP, unlock pilots
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy === l.id}
+                        onClick={() => act(l, "declinePartner")}
+                        className="rounded-lg border border-site-rule px-3.5 py-2 text-sm hover:border-white/30"
+                      >
+                        Not an MSP
+                      </button>
+                    </>
+                  ) : null}
+                  {l.kind === "partner" && !["approved", "auto-approved", "declined"].includes(l.status) ? (
                     <button
                       type="button"
                       disabled={busy === l.id}
