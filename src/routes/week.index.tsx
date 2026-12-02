@@ -21,13 +21,31 @@ export const Route = createFileRoute("/week/")({
 
 const idOf = (href: string) => (href === "/play" ? "monday" : href.split("/").at(-1)!);
 
+type Mode = "game" | "course";
+/** Where a shift's card goes: the 3D game, or the click-through course (Sunday is already a quick 2D sort). */
+const hrefFor = (href: string, mode: Mode) => (mode === "course" && href !== "/week/sunday" ? `/course/${idOf(href)}` : href);
+
 function WeekHub() {
   const [done, setDone] = useState<Record<string, WeekRecord>>({});
   const [seen, setSeen] = useState<Record<string, string[]>>({});
+  const [mode, setMode] = useState<Mode>("game");
   useEffect(() => {
     setDone(readWeek());
     setSeen(readFinds());
+    try {
+      if (window.localStorage.getItem("drc-mode") === "course") setMode("course");
+    } catch {
+      /* default to the game */
+    }
   }, []);
+  const pickMode = (m: Mode) => {
+    setMode(m);
+    try {
+      window.localStorage.setItem("drc-mode", m);
+    } catch {
+      /* fine */
+    }
+  };
 
   return (
     <div className="min-h-dvh bg-[#07090e] px-5 py-10 text-[#f4f0e6] sm:px-10">
@@ -40,12 +58,37 @@ function WeekHub() {
           Five night shifts, two weekend games, two AI shifts for everyone, and a short track for whatever your job hands you. Each one maps to its own block of required training.
         </p>
 
-        <ol className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:flex sm:items-center sm:justify-between sm:gap-6">
+          <div>
+            <p className="font-semibold">How do you want to take it?</p>
+            <p className="mt-1 text-sm text-[#a8a59c]">
+              {mode === "game"
+                ? "Walk the floor and make each call in 3D. Switch to the click-through any time, at the same decision."
+                : "The same decisions on the same screens, one after another, no walking. Switch to the game any time."}{" "}
+              Both count the same.
+            </p>
+          </div>
+          <div className="mt-3 inline-flex shrink-0 rounded-full border border-white/15 p-1 sm:mt-0" role="group" aria-label="How to take the training">
+            {(["game", "course"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => pickMode(m)}
+                className={`rounded-full px-4 py-1.5 text-sm ${mode === m ? "bg-[#c4a574] font-semibold text-[#14110c]" : "text-[#d8d2c4] hover:bg-white/10"}`}
+              >
+                {m === "game" ? "Play the game" : "Click-through"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {WEEK.map((s) => {
             const rec = done[idOf(s.href)];
             return (
               <li key={s.day}>
-                <a href={s.href} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
+                <a href={hrefFor(s.href, mode)} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">{s.day.toUpperCase()}</span>
                     {rec?.passed ? (
@@ -66,7 +109,7 @@ function WeekHub() {
         </ol>
 
         <a
-          href={AI_ENTRY.href}
+          href={hrefFor(AI_ENTRY.href, mode)}
           className="mt-14 block rounded-2xl border border-[#c4a574]/40 bg-gradient-to-br from-[#c4a574]/[0.10] to-transparent p-6 transition hover:border-[#c4a574]"
         >
           <div className="flex items-baseline justify-between gap-2">
@@ -85,7 +128,7 @@ function WeekHub() {
         </a>
 
         <a
-          href={AGENTS_ENTRY.href}
+          href={hrefFor(AGENTS_ENTRY.href, mode)}
           className="mt-4 block rounded-2xl border border-[#c4a574]/40 bg-gradient-to-br from-[#c4a574]/[0.10] to-transparent p-6 transition hover:border-[#c4a574]"
         >
           <div className="flex items-baseline justify-between gap-2">
@@ -110,7 +153,7 @@ function WeekHub() {
             const rec = done[t.id];
             return (
               <li key={t.id}>
-                <a href={t.href} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
+                <a href={hrefFor(t.href, mode)} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">{t.day.toUpperCase()}</span>
                     {rec?.passed && <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE</span>}

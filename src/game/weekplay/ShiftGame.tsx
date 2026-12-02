@@ -24,7 +24,9 @@ import {
   toySfx,
   type Find,
 } from "@/content/week/play";
-import { Alarm, BeatProp, CastFigure, Decor, FindProp, Inspect, Papers, Poke, Puff, Room, ToyDots, Walker, approach, heldKind, player, propVerb, type Nearby } from "@/game/weekplay/Scene";
+import { AppScreen } from "@/game/apps/AppScreen";
+import { screenFor } from "@/content/week/screens";
+import { Alarm, BeatProp, CastFigure, PlayerBody, Decor, FindProp, Inspect, Papers, Poke, Puff, Room, ToyDots, Walker, approach, heldKind, player, propVerb, type Nearby } from "@/game/weekplay/Scene";
 import { HarborStage, MonitorArt, NightStage } from "@/game/weekplay/HarborStage";
 import { EMPTY_WORLD, WEEK_DAYS, changedSince, planted, seedStory, stageFor, type WorldState } from "@/content/week/world";
 import { reportToIt } from "@/game/world";
@@ -198,6 +200,8 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
     player.x = s.spawn.x;
     player.z = s.spawn.z;
     player.yaw = s.spawn.yaw;
+    player.face = s.spawn.yaw + Math.PI;
+    player.camDist = 0.5;
     player.pitch = -0.08;
   }, []);
 
@@ -566,6 +570,16 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
             talking={phase === "panel"}
           />
         )}
+        {/* The coworker at the next desk who talks to you on floor 14 (the kayak, the chair spins) is always there to see,
+            unless they're already standing at the current beat. */}
+        {place === "f14" && roomSet === "floor" && !(castSpot && castBeat?.cast === "desk-coworker") && set.spots.nextdesk && (
+          <CastFigure
+            slot="desk-coworker"
+            x={set.spots.nextdesk.fx ?? set.spots.nextdesk.x}
+            z={set.spots.nextdesk.fz ?? set.spots.nextdesk.z}
+            y={set.harbor?.y ?? 0}
+          />
+        )}
         {findsHere.map((f) => (
           <FindProp key={f.id} find={f} found={!!found[f.id]} />
         ))}
@@ -582,6 +596,9 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
               <Papers key={f.key} x={f.x} y={f.y} z={f.z} floor={f.floor} />
             ),
           )}
+        <Suspense fallback={null}>
+          <PlayerBody floor={set.harbor?.y ?? 0} />
+        </Suspense>
         <Walker
           set={set}
           target={spot ? { ...approach(spot), lx: spot.x, ly: spot.py, lz: spot.z } : null}
@@ -649,6 +666,13 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           >
             Music {musicOn ? "on" : "off"}
           </button>
+          <a
+            href={`/course/${shift.id}`}
+            className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#d8d2c4] hover:bg-white/10"
+            title="Same decisions on the same screens, without walking around. Picks up at this decision."
+          >
+            Click-through
+          </a>
           <button type="button" onClick={onExit} className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#d8d2c4] hover:bg-white/10">
             Leave
           </button>
@@ -733,6 +757,13 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           <p className="mt-5 text-sm text-[#a8a59c]">
             Walk with WASD or the arrow keys, drag to look. On a phone, use the left thumb pad. The gold light marks what needs you. Press Space to talk, look
             or poke. Poke around too: things react, and a few security slip-ups are hidden in every room.
+          </p>
+          <p className="mt-2 text-sm text-[#a8a59c]">
+            Rather not walk around?{" "}
+            <a href={`/course/${shift.id}`} className="text-[#c4a574] underline underline-offset-4">
+              Take the click-through version
+            </a>
+            : same decisions and screens, and it counts the same.
           </p>
           {saved && saved.index > 0 && saved.index < shift.beats.length ? (
             <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -876,6 +907,8 @@ function Overlay({ children }: { children: React.ReactNode }) {
 
 function Panel({ beat, flipped, pulled, onChoose }: { beat: WeekBeat; flipped: boolean; pulled: boolean; onChoose: (c: WeekChoice) => void }) {
   const img = propImage(beat, flipped);
+  // The decision's real app screen (Copilot, Outlook, a phone call…), when it has one.
+  const screen = screenFor(beat.scenario.id, flipped);
   const tall = beat.prop?.kind === "phone";
   const { prompt } = beat.scenario;
   const choices = useMemo(() => runOrder(beat.scenario.choices, (c) => c.id), [beat.scenario.choices]);
@@ -912,13 +945,44 @@ function Panel({ beat, flipped, pulled, onChoose }: { beat: WeekBeat; flipped: b
           </button>
         ))}
       </div>
-      {pulled && img && (
+      {pulled && img && !screen && (
         <button type="button" onClick={() => setZoom(true)} className="mt-3 text-sm text-[#a8a59c] underline-offset-4 hover:text-[#f4f0e6] hover:underline">
           Read it up close <span className="hidden opacity-60 sm:inline">(Z)</span>
         </button>
       )}
     </div>
   );
+  if (screen) {
+    // The app on screen, big and readable, with the question beside it. Same look in the room and in the course.
+    return (
+      <div className="absolute inset-0 z-20 flex items-end justify-center bg-[#07090e]/70 p-3 backdrop-blur-[2px] sm:items-center sm:p-6">
+        <div className={`grid max-h-full w-full gap-4 overflow-y-auto ${screen.kind === "phone" ? "max-w-4xl sm:grid-cols-[minmax(0,320px)_1fr]" : "max-w-[1400px] lg:grid-cols-[minmax(0,1fr)_380px]"} sm:items-center`}>
+          <div>
+            <AppScreen screen={screen} maxHeight={screen.kind === "phone" ? 640 : 720} />
+            {screen.kind === "desktop" && (
+              <button type="button" onClick={() => setZoom(true)} className="mt-2 text-sm text-[#a8a59c] underline-offset-4 hover:text-[#f4f0e6] hover:underline lg:hidden">
+                Read it up close
+              </button>
+            )}
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-[#10141b]/95 p-5 shadow-2xl">{question}</div>
+        </div>
+        {zoom && (
+          // Small screens: the desktop app at a readable size, scrolled sideways, tap the close button to go back.
+          <div className="absolute inset-0 z-30 flex flex-col bg-[#07090e]/95">
+            <button type="button" onClick={() => setZoom(false)} className="self-end px-4 py-3 text-sm text-[#f4f0e6]">
+              Close ✕
+            </button>
+            <div className="min-h-0 flex-1 overflow-auto px-3 pb-6">
+              <div style={{ width: 960 }}>
+                <AppScreen screen={screen} />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
   if (pulled) {
     // The prop is in the scene now (in hand, or the camera leaned in), so the question sits beside it.
     return (

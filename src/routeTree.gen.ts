@@ -48,10 +48,12 @@ import { Route as ApiOrgRouteImport } from './routes/api/org'
 import { Route as ApiPartnerRouteImport } from './routes/api/partner'
 import { Route as ApiVoicesRouteImport } from './routes/api/voices'
 import { Route as ApiWorldRouteImport } from './routes/api/world'
+import { Route as CourseShiftIdRouteImport } from './routes/course.$shiftId'
 import { Route as DrillsIndexRouteImport } from './routes/drills.index'
 import { Route as DrillsDrillIdRouteImport } from './routes/drills.$drillId'
 import { Route as LabCastRouteImport } from './routes/lab.cast'
 import { Route as LabMailRouteImport } from './routes/lab.mail'
+import { Route as LabScreensRouteImport } from './routes/lab.screens'
 import { Route as LessonLessonIdRouteImport } from './routes/lesson.$lessonId'
 import { Route as PathIndexRouteImport } from './routes/path.index'
 import { Route as PathModuleIdRouteImport } from './routes/path.$moduleId'
@@ -260,6 +262,11 @@ const ApiWorldRoute = ApiWorldRouteImport.update({
   path: '/api/world',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CourseShiftIdRoute = CourseShiftIdRouteImport.update({
+  id: '/course/$shiftId',
+  path: '/course/$shiftId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DrillsIndexRoute = DrillsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -278,6 +285,11 @@ const LabCastRoute = LabCastRouteImport.update({
 const LabMailRoute = LabMailRouteImport.update({
   id: '/lab/mail',
   path: '/lab/mail',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LabScreensRoute = LabScreensRouteImport.update({
+  id: '/lab/screens',
+  path: '/lab/screens',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LessonLessonIdRoute = LessonLessonIdRouteImport.update({
@@ -380,9 +392,11 @@ export interface FileRoutesByFullPath {
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
+  '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
   '/lab/mail': typeof LabMailRoute
+  '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
   '/path/$moduleId': typeof PathModuleIdRoute
   '/week/$shiftId': typeof WeekShiftIdRoute
@@ -435,9 +449,11 @@ export interface FileRoutesByTo {
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
+  '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
   '/lab/mail': typeof LabMailRoute
+  '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
   '/path/$moduleId': typeof PathModuleIdRoute
   '/week/$shiftId': typeof WeekShiftIdRoute
@@ -493,9 +509,11 @@ export interface FileRoutesById {
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
+  '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
   '/lab/mail': typeof LabMailRoute
+  '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
   '/path/$moduleId': typeof PathModuleIdRoute
   '/week/$shiftId': typeof WeekShiftIdRoute
@@ -552,9 +570,11 @@ export interface FileRouteTypes {
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
+    | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
     | '/lab/mail'
+    | '/lab/screens'
     | '/lesson/$lessonId'
     | '/path/$moduleId'
     | '/week/$shiftId'
@@ -607,9 +627,11 @@ export interface FileRouteTypes {
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
+    | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
     | '/lab/mail'
+    | '/lab/screens'
     | '/lesson/$lessonId'
     | '/path/$moduleId'
     | '/week/$shiftId'
@@ -664,9 +686,11 @@ export interface FileRouteTypes {
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
+    | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
     | '/lab/mail'
+    | '/lab/screens'
     | '/lesson/$lessonId'
     | '/path/$moduleId'
     | '/week/$shiftId'
@@ -722,8 +746,10 @@ export interface RootRouteChildren {
   ApiPartnerRoute: typeof ApiPartnerRoute
   ApiVoicesRoute: typeof ApiVoicesRoute
   ApiWorldRoute: typeof ApiWorldRoute
+  CourseShiftIdRoute: typeof CourseShiftIdRoute
   LabCastRoute: typeof LabCastRoute
   LabMailRoute: typeof LabMailRoute
+  LabScreensRoute: typeof LabScreensRoute
   LessonLessonIdRoute: typeof LessonLessonIdRoute
   WeekShiftIdRoute: typeof WeekShiftIdRoute
   AiSecurityIndexRoute: typeof AiSecurityIndexRoute
@@ -1012,6 +1038,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWorldRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/course/$shiftId': {
+      id: '/course/$shiftId'
+      path: '/course/$shiftId'
+      fullPath: '/course/$shiftId'
+      preLoaderRoute: typeof CourseShiftIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/drills/': {
       id: '/drills/'
       path: '/'
@@ -1038,6 +1071,13 @@ declare module '@tanstack/react-router' {
       path: '/lab/mail'
       fullPath: '/lab/mail'
       preLoaderRoute: typeof LabMailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lab/screens': {
+      id: '/lab/screens'
+      path: '/lab/screens'
+      fullPath: '/lab/screens'
+      preLoaderRoute: typeof LabScreensRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lesson/$lessonId': {
@@ -1191,8 +1231,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPartnerRoute: ApiPartnerRoute,
   ApiVoicesRoute: ApiVoicesRoute,
   ApiWorldRoute: ApiWorldRoute,
+  CourseShiftIdRoute: CourseShiftIdRoute,
   LabCastRoute: LabCastRoute,
   LabMailRoute: LabMailRoute,
+  LabScreensRoute: LabScreensRoute,
   LessonLessonIdRoute: LessonLessonIdRoute,
   WeekShiftIdRoute: WeekShiftIdRoute,
   AiSecurityIndexRoute: AiSecurityIndexRoute,
