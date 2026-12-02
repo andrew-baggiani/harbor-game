@@ -2,7 +2,7 @@
 // access context and checks it against the org or partner before touching the row.
 import type { D1Database } from "@/server/env";
 import { newId, newToken, sha256 } from "@/server/crypto";
-import { seatProblem, startTrial } from "@/server/billing";
+import { partnerPaid, pilotProblem, seatProblem, startClientPilot, startTrial } from "@/server/billing";
 import { choiceOf } from "@/game/scenarios";
 import { SHIFT_IDS, weekChoiceOf } from "@/content/week";
 
@@ -161,6 +161,10 @@ export async function createPartner(db: D1Database, a: Access, name: string) {
 /** A direct customer (creator becomes its admin), or a client org under a partner the caller administers. */
 export async function createOrg(db: D1Database, a: Access, input: { name: string; domain?: string | null; partnerId?: string | null }) {
   if (input.partnerId) assertPartnerAdmin(a, input.partnerId);
+  // An MSP that isn't paying yet gets a few free client pilots (the Founding Partner Pilot), then starts its plan.
+  const pilot = input.partnerId ? await pilotProblem(db, input.partnerId) : null;
+  if (pilot) throw new Forbidden(pilot);
+  const pilotNeeded = !!input.partnerId && !(await partnerPaid(db, input.partnerId));
   const id = newId("o_");
   const stmts = [
     db
@@ -175,8 +179,10 @@ export async function createOrg(db: D1Database, a: Access, input: { name: string
     );
   }
   await db.batch(stmts);
-  // A company signing itself up starts on a trial; MSP client orgs are billed through the partner.
+  // A company signing itself up starts on a trial; MSP client orgs are billed through the partner, or start as a
+  // free 30-day pilot while the MSP isn't paying yet.
   if (!input.partnerId) await startTrial(db, id);
+  else if (pilotNeeded) await startClientPilot(db, id);
   return { id, name: input.name };
 }
 

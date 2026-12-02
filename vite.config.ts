@@ -180,7 +180,13 @@ export default defineConfig(({ command, isPreview }) => ({
       ? [
           nitro(
             CLOUDFLARE
-              ? { preset: "cloudflare_module", cloudflare: { wrangler: { name: "harbor-game", ai: { binding: "AI" }, ratelimits: [{ name: "CHAT_LIMIT", namespace_id: "1001", simple: { limit: 10, period: 60 } }], d1_databases: [{ binding: "DB", database_name: "dryrun-portal", database_id: "e5af5bcc-b08c-42d6-a30f-36c66d136caa" }], previews: { ai: { binding: "AI" }, ratelimits: [{ name: "CHAT_LIMIT", namespace_id: "1002", simple: { limit: 10, period: 60 } }] } } as Record<string, unknown> } }
+              ? {
+                  preset: "cloudflare_module",
+                  // Founding Partner Pilot: daily nudges and owner digest (Cloudflare Cron Trigger, 9 AM Eastern).
+                  experimental: { tasks: true },
+                  tasks: { "pilot:daily": { handler: join(process.cwd(), "src/server/tasks/pilot-daily.ts"), description: "Founding Partner Pilot nudges and owner digest" } },
+                  scheduledTasks: { "0 14 * * *": ["pilot:daily"] },
+                  cloudflare: { wrangler: { name: "harbor-game", ai: { binding: "AI" }, ratelimits: [{ name: "CHAT_LIMIT", namespace_id: "1001", simple: { limit: 10, period: 60 } }], d1_databases: [{ binding: "DB", database_name: "dryrun-portal", database_id: "e5af5bcc-b08c-42d6-a30f-36c66d136caa" }], previews: { ai: { binding: "AI" }, ratelimits: [{ name: "CHAT_LIMIT", namespace_id: "1002", simple: { limit: 10, period: 60 } }] } } as Record<string, unknown> } }
               : {
                   preset: "vercel",
                   // Auto-registers server/middleware/* (the PWA install page +

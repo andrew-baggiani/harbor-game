@@ -29,7 +29,7 @@ const COPY: Record<Kind, { button: string; done: string; seatsLabel: string; mes
   },
   partner: {
     button: "Apply to partner",
-    done: "Application received. We review every MSP by hand and reply within two business days.",
+    done: "Application received. We'll review it and reply within two business days.",
     seatsLabel: "Roughly how many client end users do you manage?",
     messageLabel: "Tell us about your MSP",
     messageHint: "Website, the clients you'd start with, the security training you sell today…",
@@ -53,10 +53,12 @@ export function LeadForm({ kind, roles }: { kind: Kind; roles?: string[] }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind, ...data }),
       });
-      const out = (await res.json().catch(() => ({}))) as { error?: string; existing?: boolean; emailed?: boolean };
+      const out = (await res.json().catch(() => ({}))) as { error?: string; existing?: boolean; emailed?: boolean; approved?: boolean };
       if (!res.ok) throw new Error(out.error ?? "That didn't go through. Try again, or email hello@dryruncyber.com.");
       if (kind === "trial" && out.emailed === false)
         setDone("Your trial is ready, but the sign-in email didn't go out. Sign in at dryruncyber.com/login with the same email to get started.");
+      else if (kind === "partner" && out.approved)
+        setDone("You're approved. Check your email: your sign-in link to the partner portal is on its way, with 25 free seats for your team and your free client pilots.");
       else if (out.existing) setDone("You already have a Dry Run Cyber team, so we've emailed you a sign-in link to it instead of starting a second trial.");
       setState("done");
     } catch (error) {

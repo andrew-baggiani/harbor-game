@@ -25,14 +25,35 @@ export async function sendMagicLink(
         : `${orgName ?? "Your team"} has set you up with Dry Run Cyber, security awareness training you play as a first-person night shift.`
       : "Here's your link to sign in to Dry Run Cyber.";
   const from = purpose === "invite" && brandName ? `${brandName.replace(/[<>",]/g, "")} via Dry Run Cyber <hello@dryruncyber.com>` : "Dry Run Cyber <hello@dryruncyber.com>";
-  const text = `${lead}\n\nOpen this link within 15 minutes:\n${link}\n\nIf you didn't ask for this, you can ignore this email.`;
+  return sendLinkEmail(env, to, link, { subject, lead, button: purpose === "invite" ? "Start your shift" : "Sign in", from });
+}
+
+/**
+ * A one-time sign-in link wrapped in our own words: a trial that's ready, a partner portal that's live.
+ * `lead` may hold several paragraphs separated by blank lines.
+ */
+export async function sendLinkEmail(
+  env: Env,
+  to: string,
+  link: string,
+  opts: { subject: string; lead: string; button: string; from?: string; after?: string },
+): Promise<SendResult> {
+  const { subject, lead, button } = opts;
+  const from = opts.from ?? "Dry Run Cyber <hello@dryruncyber.com>";
+  const after = opts.after ? `\n\n${opts.after}` : "";
+  const text = `${lead}\n\nOpen this link within 15 minutes:\n${link}\n\nAfter that, sign in any time at dryruncyber.com/login with this email. If you didn't ask for this, you can ignore this email.${after}`;
+  const paras = (t: string) =>
+    t
+      .split(/\n\n+/)
+      .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+      .join("\n");
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#101319">
-<p>${escapeHtml(lead)}</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#8b2cf5;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">${purpose === "invite" ? "Start your shift" : "Sign in"}</a></p>
-<p style="color:#555">The link works once and expires in 15 minutes. If you didn't ask for this, ignore this email.</p></div>`;
+${paras(lead)}
+<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#8b2cf5;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(button)}</a></p>
+<p style="color:#555">The link works once and expires in 15 minutes. After that, sign in any time at dryruncyber.com/login with this email. If you didn't ask for this, ignore this email.</p>${opts.after ? `\n${paras(opts.after)}` : ""}</div>`;
 
   if (!env.RESEND_API_KEY) {
-    console.log(`[email] ${purpose} link for ${to}: ${link}`);
+    console.log(`[email] link for ${to} (${subject}): ${link}`);
     return { sent: false, provider: "log" };
   }
   const res = await fetch("https://api.resend.com/emails", {

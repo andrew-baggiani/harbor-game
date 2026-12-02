@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/leads")({
             if ("error" in trial) return bad(String(trial.error), 500);
             return json({ ok: true, emailed: trial.emailed, existing: trial.existing });
           }
-          return json({ ok: true });
+          return json({ ok: true, approved: !!out.approved });
         }),
     },
   },
