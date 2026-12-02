@@ -5,9 +5,20 @@ import { reminderScenarios } from "@/content/week/reminders";
 import { TRACKS } from "@/content/week/tracks";
 import type { ShiftDef, WeekChoice, WeekScenario } from "@/content/week/types";
 import { SATURDAY } from "@/content/week/weekend";
+import { SCREENS } from "@/content/week/screens";
 
 /** Every playable shift after Monday, in the order the week runs. Sunday is a 2D sort, not a ShiftDef. */
 export const SHIFTS: ShiftDef[] = [TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, AI_SHIFT, AGENTS_SHIFT, ...TRACKS];
+
+// Monitors, phones and laptops show the decision's app screen (src/content/week/screens.ts), baked to a texture by
+// scripts/render-screens.mjs. Badges, paper and stickers keep their photos.
+for (const shift of SHIFTS)
+  for (const b of shift.beats) {
+    const s = SCREENS[b.scenario.id];
+    if (!s || !b.prop || !["screen", "phone", "laptop"].includes(b.prop.kind)) continue;
+    const id = b.scenario.id;
+    b.prop = { kind: b.prop.kind, reveal: b.prop.reveal, a: `ui/${id}-a.webp`, b: `ui/${id}-${s.b ? "b" : "a"}.webp` };
+  }
 
 /** Shift ids the server accepts on a completion event. */
 export const SHIFT_IDS = ["monday", ...SHIFTS.map((s) => s.id), "sunday", "reminder"] as const;
