@@ -1,4 +1,5 @@
 import { AccessGate } from "@/site/AccessGate";
+import { PlayerGate } from "@/game/PlayerPicker";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useProgress } from "@/lib/progress";
@@ -34,7 +35,9 @@ function CityPage() {
 
   return (
     <AccessGate shift="monday">
-      <Game callsign={callsign} onDone={(score, clean) => recordShift(score, clean)} />
+      <PlayerGate>
+        <Game callsign={callsign} onDone={(score, clean) => recordShift(score, clean)} />
+      </PlayerGate>
     </AccessGate>
   );
 }

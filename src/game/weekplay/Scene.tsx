@@ -7,6 +7,7 @@ import type { Find } from "@/content/week/play";
 import { Figure } from "@/game/draw";
 import { CastActor } from "@/game/cast";
 import { Human } from "@/game/human";
+import { PlayerAvatar } from "@/game/PlayerAvatar";
 import { blocked, walker } from "@/game/layout";
 import { roomBlocked } from "@/game/weekplay/BakedRoom";
 import { blockedIn, type RoomSet, type Spot } from "@/game/weekplay/sets";
@@ -47,6 +48,7 @@ const CAST_LOOK: Record<CastSlot, { color: string; accent: string }> = {
   "at-home": { color: "#7a5c48", accent: "#d9cbb5" },
   "night-desk": { color: "#1d2433", accent: "#d0b37a" },
   "admin-peer": { color: "#3d4a3f", accent: "#9fd4b0" },
+  "next-desk": { color: "#5a5a3a", accent: "#c4a574" },
   caller: { color: "#333", accent: "#333" },
 };
 
@@ -313,7 +315,7 @@ export function PlayerBody({ floor = 0 }: { floor?: number }) {
   });
   return (
     <group ref={ref}>
-      <Human gait="idle" tint="#1e3a6e" hair="#8a5a32" speedOf={() => player.speed} />
+      <PlayerAvatar speedOf={() => player.speed} fallback={<Human gait="idle" tint="#1e3a6e" hair="#8a5a32" speedOf={() => player.speed} />} />
     </group>
   );
 }

@@ -15,6 +15,8 @@ export type CastSlot =
   | "at-home"
   | "night-desk"
   | "admin-peer"
+  /** The talkative coworker at the next desk on floor 14 (the kayak). Scenery, never a beat. */
+  | "next-desk"
   | "caller";
 
 export type PropKind = "screen" | "phone" | "badge" | "paper" | "laptop" | "drive";

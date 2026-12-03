@@ -1,4 +1,5 @@
 import { AccessGate } from "@/site/AccessGate";
+import { PlayerGate } from "@/game/PlayerPicker";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ComponentType } from "react";
 import { shiftById, shiftLabel } from "@/content/week";
@@ -54,7 +55,13 @@ function ShiftPage() {
   const ready = Game && world && adapt;
   return (
     <AccessGate shift={id}>
-      {ready ? <Game key={id} shift={adapt.fn(shift, stageFor(world, id))} world={world} onExit={exit} /> : <Loading label={shift.day} />}
+      {ready ? (
+        <PlayerGate>
+          <Game key={id} shift={adapt.fn(shift, stageFor(world, id))} world={world} onExit={exit} />
+        </PlayerGate>
+      ) : (
+        <Loading label={shift.day} />
+      )}
     </AccessGate>
   );
 }
