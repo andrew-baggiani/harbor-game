@@ -360,6 +360,9 @@ export function Walker({
       },
     };
   }, [target, set, scene]);
+  // Priority -1: move the player and place the camera before anything else this frame reads player.x/z (the body,
+  // the cast turning to face you). Run after them, the body was drawn where you were a frame ago while the camera was
+  // already where you are, so it shook against the view whenever you walked.
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     const k = player.keys;
@@ -410,7 +413,16 @@ export function Walker({
     for (let i = 1; i <= 12; i++) {
       const t = (CAM.dist * i) / 12;
       if (hit(px - fx * t, pz - fz * t)) {
-        room = Math.max(CAM.min, t - 0.3);
+        // Narrow down to where the wall actually starts: stepping in 22 cm jumps made the camera hop as you walked
+        // along a wall.
+        let lo = (CAM.dist * (i - 1)) / 12;
+        let hi = t;
+        for (let n = 0; n < 5; n++) {
+          const mid = (lo + hi) / 2;
+          if (hit(px - fx * mid, pz - fz * mid)) hi = mid;
+          else lo = mid;
+        }
+        room = Math.max(CAM.min, lo - 0.3);
         break;
       }
     }
@@ -468,7 +480,7 @@ export function Walker({
       lastItem.current = item;
       onItem?.(item);
     }
-  });
+  }, -1);
   return null;
 }
 
