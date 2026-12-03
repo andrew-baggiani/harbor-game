@@ -30,6 +30,10 @@ const GEN: Partial<Record<CastSlot, { url: string; height: number }>> = {
   "next-desk": { url: CAST + "next-desk.glb", height: 1.8 },
 };
 
+/** Generated bodies each game can show, for CharacterWarmup. */
+export const WEEK_CAST_URLS = [...new Set(Object.values(GEN).map((g) => g!.url))];
+export const MONDAY_CAST_URLS = ["courier.glb", "maya.glb", "night-desk.glb", "contractor.glb", "ped-a.glb", "ped-b.glb"].map((f) => CAST + f);
+
 export function hasCast(slot: CastSlot) {
   return !!GEN[slot] || !!FILES[slot];
 }

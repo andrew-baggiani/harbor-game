@@ -1,4 +1,7 @@
 import { PerfDriver, PerfOverlay, usePerf } from "@/game/perf";
+import { CharacterWarmup } from "@/game/genchar";
+import { WEEK_CAST_URLS } from "@/game/cast";
+import { readPlayer } from "@/game/players";
 import { Briefing, needsBriefing } from "@/game/Briefing";
 import { floorMood } from "@/game/layout";
 import { Canvas } from "@react-three/fiber";
@@ -515,6 +518,7 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
         }}
       >
         <PerfDriver />
+        <CharacterWarmup urls={[...WEEK_CAST_URLS, readPlayer()?.url ?? ""]} />
         {set.harbor ? (
           <HarborStage />
         ) : set.baked ? (
