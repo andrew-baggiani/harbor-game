@@ -39,30 +39,42 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
     return r;
   }, [gltf, height]);
   const mixer = useMemo(() => new THREE.AnimationMixer(root), [root]);
-  const acts = useRef<{ idle?: THREE.AnimationAction; walk?: THREE.AnimationAction }>({});
+  const acts = useRef<{ idle?: THREE.AnimationAction; walk?: THREE.AnimationAction; run?: THREE.AnimationAction }>({});
   useEffect(() => {
     const find = (n: string) => gltf.animations.find((a) => a.name.toLowerCase().includes(n));
     const idle = find("idle");
     const walk = find("walk");
-    acts.current = { idle: idle ? mixer.clipAction(idle).play() : undefined, walk: walk ? mixer.clipAction(walk).play() : undefined };
-    if (acts.current.walk) acts.current.walk.setEffectiveWeight(0);
+    const run = find("run");
+    const play = (c?: THREE.AnimationClip) => (c ? mixer.clipAction(c).play() : undefined);
+    acts.current = { idle: play(idle), walk: play(walk), run: play(run) };
+    acts.current.walk?.setEffectiveWeight(0);
+    acts.current.run?.setEffectiveWeight(0);
     // Different people shouldn't breathe in step.
     mixer.setTime(Math.random() * 3);
     return () => {
       mixer.stopAllAction();
     };
   }, [gltf, mixer]);
-  const blend = useRef(0);
+  const blend = useRef({ walk: 0, run: 0 });
   useFrame((_, dt) => {
     const v = speedOf?.() ?? 0;
-    // 0 standing, 1 walking (about 1.4 m/s); the walk plays faster when they hurry.
-    const want = Math.min(1, v / 1.2);
-    blend.current += (want - blend.current) * (1 - Math.exp(-8 * dt));
-    const { idle, walk } = acts.current;
-    if (idle) idle.setEffectiveWeight(1 - blend.current);
+    const { idle, walk, run } = acts.current;
+    // Standing -> walking (about 1.4 m/s) -> jogging (from about 3 m/s, when there's a jog clip).
+    const wantWalk = Math.min(1, v / 1.2);
+    const wantRun = run ? Math.min(1, Math.max(0, (v - 2.4) / 1.6)) : 0;
+    const k = 1 - Math.exp(-8 * dt);
+    blend.current.walk += (wantWalk - blend.current.walk) * k;
+    blend.current.run += (wantRun - blend.current.run) * k;
+    const w = blend.current.walk;
+    const r = blend.current.run;
+    if (idle) idle.setEffectiveWeight(1 - w);
     if (walk) {
-      walk.setEffectiveWeight(blend.current);
+      walk.setEffectiveWeight(w * (1 - r));
       walk.setEffectiveTimeScale(Math.max(0.6, Math.min(1.8, v / 1.4 || 1)));
+    }
+    if (run) {
+      run.setEffectiveWeight(w * r);
+      run.setEffectiveTimeScale(Math.max(0.7, Math.min(1.6, v / 3.6 || 1)));
     }
     mixer.update(Math.min(dt, 0.05));
   });

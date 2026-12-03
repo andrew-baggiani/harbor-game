@@ -25,6 +25,7 @@ import {
   type Find,
 } from "@/content/week/play";
 import { AppScreen } from "@/game/apps/AppScreen";
+import { ChangeCharacter } from "@/game/PlayerPicker";
 import { screenFor } from "@/content/week/screens";
 import { Alarm, BeatProp, CastFigure, PlayerBody, Decor, FindProp, Inspect, Papers, Poke, Puff, Room, ToyDots, Walker, approach, heldKind, player, propVerb, type Nearby } from "@/game/weekplay/Scene";
 import { HarborStage, MonitorArt, NightStage } from "@/game/weekplay/HarborStage";
@@ -758,6 +759,7 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
             Walk with WASD or the arrow keys, drag to look. On a phone, use the left thumb pad. The gold light marks what needs you. Press Space to talk, look
             or poke. Poke around too: things react, and a few security slip-ups are hidden in every room.
           </p>
+          <ChangeCharacter className="mt-3 flex items-center gap-3 text-sm text-[#a8a59c] hover:text-[#f4f0e6]" />
           <p className="mt-2 text-sm text-[#a8a59c]">
             Rather not walk around?{" "}
             <a href={`/course/${shift.id}`} className="text-[#c4a574] underline underline-offset-4">

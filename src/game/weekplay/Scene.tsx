@@ -7,6 +7,7 @@ import type { Find } from "@/content/week/play";
 import { Figure } from "@/game/draw";
 import { CastActor } from "@/game/cast";
 import { Human } from "@/game/human";
+import { PlayerAvatar } from "@/game/PlayerAvatar";
 import { blocked, walker } from "@/game/layout";
 import { roomBlocked } from "@/game/weekplay/BakedRoom";
 import { blockedIn, type RoomSet, type Spot } from "@/game/weekplay/sets";
@@ -313,7 +314,7 @@ export function PlayerBody({ floor = 0 }: { floor?: number }) {
   });
   return (
     <group ref={ref}>
-      <Human gait="idle" tint="#1e3a6e" hair="#8a5a32" speedOf={() => player.speed} />
+      <PlayerAvatar speedOf={() => player.speed} fallback={<Human gait="idle" tint="#1e3a6e" hair="#8a5a32" speedOf={() => player.speed} />} />
     </group>
   );
 }

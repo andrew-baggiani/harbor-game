@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type Ref } from "react";
 import { CastActor } from "@/game/cast";
 import { GenChar } from "@/game/genchar";
+import { PlayerAvatar } from "@/game/PlayerAvatar";
 import { useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox, useTexture } from "@react-three/drei";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
@@ -1080,7 +1081,10 @@ export function People() {
   return (
     <group>
       <group ref={player}>
-        <Human gait="hero" tint="#1e3a6e" hair="#8a5a32" scale={1} phase={0.2} />
+        <PlayerAvatar
+          speedOf={() => (world.moving && !world.driving ? world.speed : 0)}
+          fallback={<Human gait="hero" tint="#1e3a6e" hair="#8a5a32" scale={1} phase={0.2} />}
+        />
         <pointLight position={[0, 1.55, 0.48]} color="#ffd2b0" intensity={2.2} distance={2.2} decay={2} />
       </group>
       <group ref={guy}>

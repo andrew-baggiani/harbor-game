@@ -1,4 +1,5 @@
 import { saveMonday, startMondaySaves } from "@/game/mondaySave";
+import { ChangeCharacter } from "@/game/PlayerPicker";
 import { watchAway } from "@/game/save";
 import { walker } from "@/game/layout";
 import { PerfDriver, PerfOverlay, usePerf, useQuality } from "@/game/perf";
@@ -736,6 +737,7 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
                 Resume
               </button>
               <CameraToggle />
+              <ChangeCharacter className="flex min-h-12 items-center justify-between border-b border-white/10 text-left" />
               <a href="/course/monday" className="flex min-h-12 items-center justify-between border-b border-white/10">
                 <span>Switch to click-through</span>
                 <span className="text-sm text-[#a8a59c]">Same decisions, no walking</span>
