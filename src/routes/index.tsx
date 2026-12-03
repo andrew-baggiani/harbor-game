@@ -4,6 +4,7 @@ import { ChatWidget } from "@/site/ChatWidget";
 import { FitType } from "@/site/FitType";
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
 import { AGENTS_ENTRY, AI_ENTRY, WEEK } from "@/game/week";
+import { minutesFor, weekMinutes } from "@/content/week/order";
 import phishing from "@/content/scenarios/mon-02-phishing.json";
 import { Arrow, Avatar, Check, Gauge, LiveDot, MiniRing, Pill, btn } from "@/portal/ui";
 
@@ -41,6 +42,8 @@ function Landing() {
       <main id="main">
         <Hero phone={phone} />
         <TryOne />
+        <Cast />
+        <TwoWays />
         <Night />
         <Later />
         <Evidence />
@@ -81,8 +84,8 @@ function Hero({ phone }: { phone: boolean | null }) {
           <p className="mt-5 max-w-[32rem] text-[17px] leading-relaxed text-site-mist sm:mt-7 sm:text-lg">
             <span className="sm:hidden">A game your clients' employees actually play, with every decision recorded against the controls they're audited on.</span>
             <span className="hidden sm:inline">
-              A game your clients' employees actually play, not a video they mute in another tab. A week of night shifts built on real attacks, and
-              every decision recorded against the controls your clients are audited on.
+              A game your clients' employees actually play, not a video they mute in another tab. A week of night shifts built on real attacks,
+              playable in 3D or as a quick click-through, and every decision recorded against the controls your clients are audited on.
             </span>
           </p>
           <div className="-mx-6 mt-8 sm:hidden">
@@ -131,20 +134,22 @@ function FitHeadline() {
   return <FitType as="h1" id="hero-title" label="Rehearse the attack before it's real." lines={HEAD_LINES} />;
 }
 
-/** The playable first-person sketch. A still holds the frame until three.js is ready. Desktop loads the
- *  scene on its own; phones show the still with a play button, so WebGL starts only when someone asks. */
-function HeroFigure({ active, mode, bleed = false }: { active: boolean; mode: "auto" | "tap"; bleed?: boolean }) {
-  const [Scene, setScene] = useState<typeof import("@/site/RehearsalScene").RehearsalScene | null>(null);
-  const [asked, setAsked] = useState(false);
-  const go = active && (mode === "auto" || asked);
+/** Real frames from the game: a slow cross-fade with a drift, each with the moment it shows. Images only, so the
+ *  hero is light on a phone; the game itself is a click away for anyone on a team. */
+const REEL = [
+  { src: "/brand/game/office", label: "Tuesday, 21:04", line: "Floor 14. Accounts is at your desk, and the guy at the next desk wants to tell you about his kayak." },
+  { src: "/brand/game/invoice", label: "Accounts payable", line: "The vendor's bank details changed last night. The invoice is due today. What do you do?" },
+  { src: "/brand/game/copilot", label: "AI at work", line: "You asked Copilot for last year's team budget. It answered with everyone's salary." },
+];
+
+function HeroFigure({ bleed = false }: { active?: boolean; mode?: "auto" | "tap"; bleed?: boolean }) {
+  const [at, setAt] = useState(0);
   useEffect(() => {
-    if (!go) return;
-    let live = true;
-    void import("@/site/RehearsalScene").then((m) => live && setScene(() => m.RehearsalScene));
-    return () => {
-      live = false;
-    };
-  }, [go]);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => setAt((i) => (i + 1) % REEL.length), 5200);
+    return () => window.clearInterval(id);
+  }, []);
+  const now = REEL[at]!;
   return (
     <figure>
       <div
@@ -158,39 +163,160 @@ function HeroFigure({ active, mode, bleed = false }: { active: boolean; mode: "a
         <div
           className={`relative overflow-hidden bg-site-ink-2 ${
             bleed
-              ? "aspect-[4/3] border-y border-site-violet/30"
-              : "aspect-[16/10] rounded-[18px] ring-1 ring-site-violet/40 shadow-[0_40px_120px_-30px_rgba(139,44,245,0.55)] lg:aspect-[5/4] xl:aspect-[4/3]"
+              ? "aspect-[16/10] border-y border-site-violet/30"
+              : "aspect-[16/10] rounded-[18px] ring-1 ring-site-violet/40 shadow-[0_40px_120px_-30px_rgba(139,44,245,0.55)]"
           }`}
         >
-          <picture>
-            <source media="(max-width: 639px)" srcSet="/brand/hero-still-phone.webp" />
-            <img src="/brand/hero-still-desk.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
-          </picture>
-          {Scene ? (
-            <div className="absolute inset-0">
-              <Scene className="h-full w-full" />
-            </div>
-          ) : mode === "tap" ? (
-            <button
-              type="button"
-              onClick={() => setAsked(true)}
-              className="absolute inset-0 text-site-paper"
-              aria-label="Play a short sketch of the Monday shift"
-            >
-              <span className="absolute right-3 top-3 flex items-center gap-2 rounded-full bg-site-violet py-1.5 pl-2.5 pr-3.5 text-[14px] font-semibold shadow-[0_8px_30px_-6px_rgba(139,44,245,.8)]">
-                <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-                  <path d="M8 5v14l11-7z" fill="currentColor" />
-                </svg>
-                {asked ? "Loading…" : "Play it"}
-              </span>
-            </button>
-          ) : null}
+          {REEL.map((r, i) => (
+            <picture key={r.src}>
+              <source media="(max-width: 900px)" srcSet={`${r.src}-sm.webp`} />
+              <img
+                src={`${r.src}.webp`}
+                alt={i === at ? r.line : ""}
+                aria-hidden={i !== at}
+                loading={i === 0 ? "eager" : "lazy"}
+                className={`reel-frame absolute inset-0 h-full w-full object-cover ${i === at ? "is-on" : ""}`}
+              />
+            </picture>
+          ))}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-3.5 pt-12 sm:px-6 sm:pb-5">
+            <p key={now.label} className="reel-caption">
+              <span className="font-game text-[11px] tracking-[0.2em] text-[#c4a574] sm:text-xs">{now.label.toUpperCase()}</span>
+              <span className="mt-1 block max-w-[46ch] text-[14px] leading-snug text-site-paper sm:text-[15.5px]">{now.line}</span>
+            </p>
+            <span className="mt-3 flex gap-1.5" aria-hidden="true">
+              {REEL.map((r, i) => (
+                <span key={r.src} className={`h-1 rounded-full transition-all duration-500 ${i === at ? "w-7 bg-[#c4a574]" : "w-2.5 bg-white/30"}`} />
+              ))}
+            </span>
+          </div>
         </div>
       </div>
-      <figcaption className={`min-h-5 text-sm text-site-dim ${bleed ? "mt-3 px-6" : "mt-6"}`}>
-        {Scene ? "A playable sketch of the Monday shift. When a prompt appears, press E or Q, or tap it." : mode === "tap" ? "Monday night, 19:36. \"IT\" wants the code. Tap to play it." : "A playable sketch of the Monday shift."}
-      </figcaption>
+      <figcaption className={`text-sm text-site-dim ${bleed ? "mt-3 px-6" : "mt-6"}`}>Straight from the game: the real floor, the real cast and the real screens.</figcaption>
     </figure>
+  );
+}
+
+/* ---------------------------------------------------------------- the cast: who you play and who you meet */
+
+const PLAYERS = [
+  { id: "priya", name: "Priya", line: "Late twenties. Notices everything." },
+  { id: "marcus", name: "Marcus", line: "Mid forties. Hard to rattle." },
+  { id: "jen", name: "Jen", line: "Mid fifties. Seen every trick twice." },
+  { id: "danny", name: "Danny", line: "Early twenties. First real job." },
+];
+const CAST = [
+  { id: "courier", name: "The courier", line: "Hands full. Needs the door." },
+  { id: "night-desk", name: "Night desk", line: "Knows every badge in the building." },
+  { id: "maya", name: "Maya, Accounts", line: "Always one invoice from the weekend." },
+  { id: "next-desk", name: "The next desk", line: "Has a story about his kayak." },
+  { id: "admin", name: "IT", line: "The real one. Probably." },
+  { id: "contractor", name: "The contractor", line: "Temporary badge, reasonable request." },
+  { id: "last-day", name: "Last day", line: "Taking a few things home." },
+  { id: "at-home", name: "At home", line: "The weekend has scams too." },
+];
+
+function Cast() {
+  return (
+    <section aria-labelledby="cast-title" className="cast-stage relative overflow-hidden border-t border-white/[0.06]">
+      <div className="mx-auto max-w-[1320px] px-6 py-20 sm:py-28 md:px-10">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end">
+          <h2 id="cast-title" className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]">
+            Pick who you are.
+            <br />
+            Meet who you'll doubt.
+          </h2>
+          <p className="max-w-[34rem] text-[17px] leading-relaxed text-site-mist">
+            Every learner chooses who they play. Then the same people turn up night after night: some need your help, some need your badge,
+            and one of them is lying.<span className="hidden sm:inline"> Hover to say hello.</span>
+          </p>
+        </div>
+        <ul className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
+          {PLAYERS.map((p) => (
+            <li key={p.id} className="cast-card group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-site-violet/[0.14] to-white/[0.02]">
+              <img src={`/brand/cast/${p.id}.webp`} alt={`${p.name}, a playable character`} loading="lazy" className="cast-figure mx-auto h-56 w-auto pt-5 sm:h-80" />
+              <div className="px-4 pb-4 pt-2 sm:px-5 sm:pb-5">
+                <p className="font-game text-[11px] tracking-[0.2em] text-[#c4a574]">PLAYABLE</p>
+                <p className="mt-0.5 text-lg font-bold" style={{ fontStretch: "112%" }}>{p.name}</p>
+                <p className="text-[14px] text-site-dim">{p.line}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-14 font-game text-xs tracking-[0.22em] text-site-dim">THE NIGHT SHIFT</p>
+        <ul className="cast-strip mt-4 flex snap-x gap-3 overflow-x-auto pb-3 sm:grid sm:grid-cols-8 sm:overflow-visible">
+          {CAST.map((c) => (
+            <li key={c.id} className="cast-card group w-36 shrink-0 snap-start rounded-xl border border-white/[0.07] bg-white/[0.025] sm:w-auto">
+              <img src={`/brand/cast/${c.id}.webp`} alt="" loading="lazy" className="cast-figure mx-auto h-40 w-auto pt-3 sm:h-44" />
+              <div className="px-3 pb-3 pt-1.5">
+                <p className="text-[14px] font-semibold leading-tight">{c.name}</p>
+                <p className="mt-0.5 text-[12.5px] leading-snug text-site-dim">{c.line}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- two ways to take it */
+
+function TwoWays() {
+  return (
+    <section aria-labelledby="ways-title" className="border-t border-white/[0.06]">
+      <div className="mx-auto max-w-[1320px] px-6 py-20 sm:py-28 md:px-10">
+        <h2 id="ways-title" className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]">
+          Play it. Or click through it.
+        </h2>
+        <p className="mt-5 max-w-[40rem] text-[17px] leading-relaxed text-site-mist">
+          Not everyone wants to walk around a 3D office, and nobody should fail training for it. Every shift comes both ways: the same decisions on
+          the same screens, and learners can switch at any point without losing their place. Both count the same on the record.
+        </p>
+        <div className="mt-12 grid gap-5 md:grid-cols-2">
+          {[
+            { img: "/brand/game/office-sm.webp", tag: "THE GAME", title: "Walk the floor", body: "First person, over the shoulder. Follow the gold beam to each decision, poke around for hidden slip-ups, and watch your calls come back later in the night.", time: "About 10 to 20 minutes a shift" },
+            { img: "/brand/game/clickthrough.webp", tag: "THE CLICK-THROUGH", title: "Just the decisions", body: "One screen after another: the email, the call, the Copilot answer, then the choice. No walking, no controls to learn, the same record at the end.", time: "About 6 to 12 minutes a shift" },
+          ].map((w) => (
+            <article key={w.tag} className="overflow-hidden rounded-2xl border border-white/10 bg-site-ink-2">
+              <div className="aspect-[16/10] overflow-hidden border-b border-white/10 bg-[#0b0d12]">
+                <img src={w.img} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
+              </div>
+              <div className="p-6 sm:p-7">
+                <p className="font-game text-xs tracking-[0.2em] text-[#c4a574]">{w.tag}</p>
+                <h3 className="mt-2 text-2xl font-bold" style={{ fontStretch: "112%" }}>{w.title}</h3>
+                <p className="mt-2 text-site-mist">{w.body}</p>
+                <p className="mt-4 text-[14px] text-site-dim">{w.time}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+        <dl className="mt-12 grid gap-6 border-t border-white/[0.08] pt-8 sm:grid-cols-3">
+          <div>
+            <dt className="text-[14px] text-site-dim">The whole week, in the game</dt>
+            <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
+              About {Math.round(weekMinutes() / 5) * 5} minutes
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[14px] text-site-dim">Or as a click-through</dt>
+            <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
+              About {Math.round(weekMinutes("course") / 5) * 5} minutes
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[14px] text-site-dim">Spread over a year, one shift a month</dt>
+            <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
+              10 to 15 minutes a month
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-6 max-w-[44rem] text-[14px] text-site-dim">
+          Shifts open in order, one at a time, so nobody gets a two-hour assignment on day one. That's in line with how most programs run: short annual
+          courses plus a few minutes a month.
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -584,22 +710,24 @@ function ForMsps() {
 
         <h3 className="display mt-16 text-[30px] sm:mt-24 lg:text-[40px]">The whole week</h3>
         <p className="mt-3 max-w-[40rem] text-lg leading-relaxed text-site-mist">
-          Five night shifts, two short weekend games, two AI shifts for everyone, and role tracks for admins, finance and the help desk. A one-minute
-          reminder each month keeps it warm in between.
+          Five night shifts, two short weekend games, two AI shifts for everyone, and role tracks for admins, finance and the help desk. Shifts open in
+          order, one at a time, and a one-minute reminder each month keeps it warm in between.
         </p>
         <ol className="mt-8 border-b border-site-rule">
           {[
-            ...WEEK.map((w) => ({ day: w.day, title: w.title, note: `${w.topics.replaceAll(" · ", ", ")}.`, href: w.href, tone: "text-site-mint" })),
-            { day: AI_ENTRY.day, title: AI_ENTRY.title, note: "Using AI at work without leaking data, trusting an answer it made up, or handing an app your mailbox. Plus the deepfakes.", href: AI_ENTRY.href, tone: "text-site-mint" },
-            { day: AGENTS_ENTRY.day, title: AGENTS_ENTRY.title, note: "ChatGPT, Copilot, Claude, Gemini and Grok, when the AI logs in, sends, installs and clicks for you. And when attackers get it to.", href: AGENTS_ENTRY.href, tone: "text-site-mint" },
-            { day: "Role tracks", title: "Admins, finance, help desk", note: "Extra depth for the people attackers target first. Assigned per person in the portal.", href: "/week", tone: "text-site-violet-hi" },
+            ...WEEK.map((w) => ({ day: w.day, title: w.title, note: `${w.topics.replaceAll(" · ", ", ")}.`, href: w.href, tone: "text-site-mint", min: minutesFor(w.href === "/play" ? "monday" : w.href.split("/").at(-1)!) })),
+            { day: AI_ENTRY.day, title: AI_ENTRY.title, note: "Using AI at work without leaking data, trusting an answer it made up, or handing an app your mailbox. Plus the deepfakes.", href: AI_ENTRY.href, tone: "text-site-mint", min: minutesFor(AI_ENTRY.id) },
+            { day: AGENTS_ENTRY.day, title: AGENTS_ENTRY.title, note: "ChatGPT, Copilot, Claude, Gemini and Grok, when the AI logs in, sends, installs and clicks for you. And when attackers get it to.", href: AGENTS_ENTRY.href, tone: "text-site-mint", min: minutesFor(AGENTS_ENTRY.id) },
+            { day: "Role tracks", title: "Admins, finance, help desk", note: "Extra depth for the people attackers target first. Assigned per person in the portal.", href: "/week", tone: "text-site-violet-hi", min: 10 },
           ].map((r) => (
             <li key={r.href + r.title} className="border-t border-site-rule">
               <a
                 href={r.href}
                 className="group grid gap-1.5 py-5 transition-colors hover:bg-white/[0.02] md:grid-cols-[9rem_minmax(0,0.9fr)_minmax(0,1.4fr)_1.5rem] md:items-baseline md:gap-8 md:py-6"
               >
-                <span className={`text-sm font-bold ${r.tone}`}>{r.day}</span>
+                <span className={`text-sm font-bold ${r.tone}`}>
+                  {r.day} <span className="ml-1 font-normal text-site-dim">{r.min} min</span>
+                </span>
                 <span className="display text-[20px] !leading-tight md:text-[22px]">{r.title}</span>
                 <span className="text-[15px] leading-relaxed text-site-dim">{r.note}</span>
                 <span aria-hidden="true" className="hidden text-site-dim transition group-hover:translate-x-1 group-hover:text-site-paper md:block">

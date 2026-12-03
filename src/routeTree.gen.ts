@@ -52,6 +52,7 @@ import { Route as CourseShiftIdRouteImport } from './routes/course.$shiftId'
 import { Route as DrillsIndexRouteImport } from './routes/drills.index'
 import { Route as DrillsDrillIdRouteImport } from './routes/drills.$drillId'
 import { Route as LabCastRouteImport } from './routes/lab.cast'
+import { Route as LabLineupRouteImport } from './routes/lab.lineup'
 import { Route as LabMailRouteImport } from './routes/lab.mail'
 import { Route as LabScreensRouteImport } from './routes/lab.screens'
 import { Route as LessonLessonIdRouteImport } from './routes/lesson.$lessonId'
@@ -282,6 +283,11 @@ const LabCastRoute = LabCastRouteImport.update({
   path: '/lab/cast',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LabLineupRoute = LabLineupRouteImport.update({
+  id: '/lab/lineup',
+  path: '/lab/lineup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LabMailRoute = LabMailRouteImport.update({
   id: '/lab/mail',
   path: '/lab/mail',
@@ -395,6 +401,7 @@ export interface FileRoutesByFullPath {
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
+  '/lab/lineup': typeof LabLineupRoute
   '/lab/mail': typeof LabMailRoute
   '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
@@ -452,6 +459,7 @@ export interface FileRoutesByTo {
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
+  '/lab/lineup': typeof LabLineupRoute
   '/lab/mail': typeof LabMailRoute
   '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
@@ -512,6 +520,7 @@ export interface FileRoutesById {
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
   '/lab/cast': typeof LabCastRoute
+  '/lab/lineup': typeof LabLineupRoute
   '/lab/mail': typeof LabMailRoute
   '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
@@ -573,6 +582,7 @@ export interface FileRouteTypes {
     | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
+    | '/lab/lineup'
     | '/lab/mail'
     | '/lab/screens'
     | '/lesson/$lessonId'
@@ -630,6 +640,7 @@ export interface FileRouteTypes {
     | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
+    | '/lab/lineup'
     | '/lab/mail'
     | '/lab/screens'
     | '/lesson/$lessonId'
@@ -689,6 +700,7 @@ export interface FileRouteTypes {
     | '/course/$shiftId'
     | '/drills/$drillId'
     | '/lab/cast'
+    | '/lab/lineup'
     | '/lab/mail'
     | '/lab/screens'
     | '/lesson/$lessonId'
@@ -748,6 +760,7 @@ export interface RootRouteChildren {
   ApiWorldRoute: typeof ApiWorldRoute
   CourseShiftIdRoute: typeof CourseShiftIdRoute
   LabCastRoute: typeof LabCastRoute
+  LabLineupRoute: typeof LabLineupRoute
   LabMailRoute: typeof LabMailRoute
   LabScreensRoute: typeof LabScreensRoute
   LessonLessonIdRoute: typeof LessonLessonIdRoute
@@ -1066,6 +1079,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabCastRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lab/lineup': {
+      id: '/lab/lineup'
+      path: '/lab/lineup'
+      fullPath: '/lab/lineup'
+      preLoaderRoute: typeof LabLineupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lab/mail': {
       id: '/lab/mail'
       path: '/lab/mail'
@@ -1233,6 +1253,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWorldRoute: ApiWorldRoute,
   CourseShiftIdRoute: CourseShiftIdRoute,
   LabCastRoute: LabCastRoute,
+  LabLineupRoute: LabLineupRoute,
   LabMailRoute: LabMailRoute,
   LabScreensRoute: LabScreensRoute,
   LessonLessonIdRoute: LessonLessonIdRoute,
