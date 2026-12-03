@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type Ref } from "react";
 import { CastActor } from "@/game/cast";
+import { GenChar } from "@/game/genchar";
 import { useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox, useTexture } from "@react-three/drei";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
@@ -1083,7 +1084,12 @@ export function People() {
         <pointLight position={[0, 1.55, 0.48]} color="#ffd2b0" intensity={2.2} distance={2.2} decay={2} />
       </group>
       <group ref={guy}>
-        <Human gait="idle" tint="#8d3d28" hair="#1a120e" scale={1.12} phase={1.4} speedOf={() => guyMotion.current.speed} />
+        <GenChar
+          url="/assets/models/cast/courier.glb"
+          height={1.8}
+          speedOf={() => guyMotion.current.speed}
+          fallback={<Human gait="idle" tint="#8d3d28" hair="#1a120e" scale={1.12} phase={1.4} speedOf={() => guyMotion.current.speed} />}
+        />
         <CourierBadge />
       </group>
       {/* Receptionist stands behind the desk (desk front at z -7.0, chair at -8.9), facing the entrance. */}
