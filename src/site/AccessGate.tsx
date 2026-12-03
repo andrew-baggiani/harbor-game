@@ -1,5 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Me } from "@/site/portal-api";
+import { lockFor, shiftName } from "@/content/week/order";
+
+/** Where a shift lives, in the same mode (game or click-through) as the page asking. */
+export function shiftHref(id: string, course: boolean): string {
+  if (id === "sunday") return "/week/sunday";
+  if (course) return `/course/${id}`;
+  return id === "monday" ? "/play" : `/week/${id}`;
+}
 
 /**
  * The game is for teams with a workspace (paid, trial, partner NFR, or a pre-billing pilot). Visitors get a
@@ -10,7 +18,7 @@ import type { Me } from "@/site/portal-api";
  */
 export const FREE_SHIFTS: string[] = [];
 
-type State = "checking" | "allowed" | "visitor" | "lapsed";
+type State = "checking" | "allowed" | "visitor" | "lapsed" | { locked: string };
 
 export function AccessGate({ shift, children }: { shift: string; children: ReactNode }) {
   const [state, setState] = useState<State>("checking");
@@ -25,7 +33,11 @@ export function AccessGate({ shift, children }: { shift: string; children: React
       .then((r) => (r.ok ? (r.json() as Promise<Me>) : null))
       .then((me) => {
         if (!live) return;
-        if (me?.canPlay) setState("allowed");
+        if (me?.canPlay) {
+          // Shifts open in order; admins and partners see them all.
+          const lock = me.allShifts ? { open: true as const } : lockFor(shift, me.done ?? []);
+          setState(lock.open ? "allowed" : { locked: lock.needs });
+        }
         else setState(me?.user ? "lapsed" : "visitor");
       })
       .catch(() => live && setState("visitor"));
@@ -36,6 +48,28 @@ export function AccessGate({ shift, children }: { shift: string; children: React
 
   if (state === "allowed") return <>{children}</>;
   if (state === "checking") return <div className="h-dvh w-full bg-[#07090e]" aria-busy="true" />;
+  if (typeof state === "object") {
+    const course = typeof window !== "undefined" && window.location.pathname.startsWith("/course/");
+    return (
+      <div className="flex min-h-dvh w-full items-center justify-center bg-[#07090e] p-6 font-ui text-[#f4f0e6]">
+        <div className="w-full max-w-lg">
+          <p className="font-game text-xs tracking-[0.24em] text-[#c4a574]">DRY RUN CYBER</p>
+          <h1 className="mt-3 font-display text-4xl leading-tight">{shiftName(shift)} opens after {shiftName(state.locked)}.</h1>
+          <p className="mt-4 text-[#d8d2c4]">
+            The week runs in order, and each night picks up from the one before. Finish {shiftName(state.locked)} and this one unlocks.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <a href={shiftHref(state.locked, course)} className="rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]">
+              GO TO {shiftName(state.locked).toUpperCase()}
+            </a>
+            <a href="/week" className="rounded-full border border-white/20 px-5 py-3 text-sm hover:border-white/40">
+              See the week
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const next = typeof window !== "undefined" ? window.location.pathname : "/play";
   return (

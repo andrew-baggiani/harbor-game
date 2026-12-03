@@ -4,6 +4,30 @@ import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { readFinds, readWeek, type WeekRecord } from "@/game/weekplay/progress";
 import { shiftById } from "@/content/week";
 import { FINDS, placeOf } from "@/content/week/play";
+import { lockFor, nextShift, shiftName, type Lock } from "@/content/week/order";
+import type { Me } from "@/site/portal-api";
+
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
+      <path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A shift card: a link when it's open, a quiet locked tile when it isn't. */
+function Card({ href, lock, className, children }: { href: string; lock: Lock; className: string; children: React.ReactNode }) {
+  if (lock.open) return <a href={href} className={className}>{children}</a>;
+  return (
+    <div aria-disabled="true" className={`${className} pointer-events-none opacity-45`}>
+      {children}
+      <p className="mt-3 flex items-center gap-1.5 font-game text-xs tracking-[0.14em] text-[#a8a59c]">
+        <LockIcon /> OPENS AFTER {shiftName(lock.after).toUpperCase()}
+      </p>
+    </div>
+  );
+}
 
 /** Security finds still hidden in a shift's rooms, once it has been played. */
 function findsLeft(id: string, seen: Record<string, string[]>): number {
@@ -29,7 +53,12 @@ function WeekHub() {
   const [done, setDone] = useState<Record<string, WeekRecord>>({});
   const [seen, setSeen] = useState<Record<string, string[]>>({});
   const [mode, setMode] = useState<Mode>("game");
+  const [server, setServer] = useState<{ done: string[]; all: boolean }>({ done: [], all: false });
   useEffect(() => {
+    fetch("/api/me", { credentials: "same-origin" })
+      .then((r) => (r.ok ? (r.json() as Promise<Me>) : null))
+      .then((me) => me?.user && setServer({ done: me.done ?? [], all: !!me.allShifts }))
+      .catch(() => {});
     setDone(readWeek());
     setSeen(readFinds());
     try {
@@ -47,6 +76,12 @@ function WeekHub() {
     }
   };
 
+  // The server's record wins; this browser's passes fill in for a learner who isn't signed in yet.
+  const finished = [...new Set([...server.done, ...Object.entries(done).filter(([, r]) => r.passed).map(([id]) => id)])];
+  const lock = (id: string): Lock => (server.all ? { open: true } : lockFor(id, finished));
+  const upNext = nextShift(finished);
+  const upNextHref = upNext ? hrefFor(upNext === "monday" ? "/play" : `/week/${upNext}`, mode) : null;
+
   return (
     <div className="min-h-dvh bg-[#07090e] px-5 py-10 text-[#f4f0e6] sm:px-10">
       <div className="mx-auto max-w-5xl">
@@ -56,7 +91,16 @@ function WeekHub() {
         <h1 className="mt-3 font-display text-5xl sm:text-6xl">The week</h1>
         <p className="mt-3 max-w-xl text-[#d8d2c4]">
           Five night shifts, two weekend games, two AI shifts for everyone, and a short track for whatever your job hands you. Each one maps to its own block of required training.
+          They open in order: finish one and the next unlocks.
         </p>
+        {upNext && upNextHref && (
+          <a
+            href={upNextHref}
+            className="mt-6 inline-flex items-center gap-3 rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c] transition hover:brightness-110"
+          >
+            {finished.length ? "CONTINUE" : "START"}: {shiftName(upNext).toUpperCase()}
+          </a>
+        )}
 
         <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:flex sm:items-center sm:justify-between sm:gap-6">
           <div>
@@ -88,7 +132,7 @@ function WeekHub() {
             const rec = done[idOf(s.href)];
             return (
               <li key={s.day}>
-                <a href={hrefFor(s.href, mode)} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
+                <Card href={hrefFor(s.href, mode)} lock={lock(idOf(s.href))} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">{s.day.toUpperCase()}</span>
                     {rec?.passed ? (
@@ -102,14 +146,15 @@ function WeekHub() {
                   {rec && findsLeft(idOf(s.href), seen) > 0 && (
                     <p className="mt-3 font-game text-xs tracking-[0.14em] text-[#8fe0b4]">{findsLeft(idOf(s.href), seen)} FINDS STILL HIDDEN</p>
                   )}
-                </a>
+                </Card>
               </li>
             );
           })}
         </ol>
 
-        <a
+        <Card
           href={hrefFor(AI_ENTRY.href, mode)}
+          lock={lock(AI_ENTRY.id)}
           className="mt-14 block rounded-2xl border border-[#c4a574]/40 bg-gradient-to-br from-[#c4a574]/[0.10] to-transparent p-6 transition hover:border-[#c4a574]"
         >
           <div className="flex items-baseline justify-between gap-2">
@@ -125,10 +170,11 @@ function WeekHub() {
             The assistant you were given, the answers it invents, the apps that want your mailbox, and the people using AI against you.
           </p>
           <p className="mt-2 text-sm text-[#a8a59c]">{AI_ENTRY.topics.replaceAll(" · ", ", ")}.</p>
-        </a>
+        </Card>
 
-        <a
+        <Card
           href={hrefFor(AGENTS_ENTRY.href, mode)}
+          lock={lock(AGENTS_ENTRY.id)}
           className="mt-4 block rounded-2xl border border-[#c4a574]/40 bg-gradient-to-br from-[#c4a574]/[0.10] to-transparent p-6 transition hover:border-[#c4a574]"
         >
           <div className="flex items-baseline justify-between gap-2">
@@ -144,7 +190,7 @@ function WeekHub() {
             When the AI stops answering and starts doing: logging in, sending mail, installing connectors and following links. One assistant stars in each scene.
           </p>
           <p className="mt-2 text-sm text-[#a8a59c]">{AGENTS_ENTRY.topics.replaceAll(" · ", ", ")}.</p>
-        </a>
+        </Card>
 
         <h2 className="mt-14 font-display text-3xl">Role tracks</h2>
         <p className="mt-2 max-w-xl text-[#a8a59c]">For people with a security duty in their job. Your admin assigns these, or take any that fits.</p>
@@ -153,14 +199,14 @@ function WeekHub() {
             const rec = done[t.id];
             return (
               <li key={t.id}>
-                <a href={hrefFor(t.href, mode)} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
+                <Card href={hrefFor(t.href, mode)} lock={lock(t.id)} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">{t.day.toUpperCase()}</span>
                     {rec?.passed && <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE</span>}
                   </div>
                   <p className="mt-2 font-display text-2xl">{t.title}</p>
                   <p className="mt-2 text-sm text-[#a8a59c]">{t.topics.replaceAll(" · ", ", ")}.</p>
-                </a>
+                </Card>
               </li>
             );
           })}

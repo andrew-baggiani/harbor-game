@@ -5,6 +5,7 @@ import { newId, newToken, sha256 } from "@/server/crypto";
 import { partnerPaid, pilotProblem, seatProblem, startClientPilot, startTrial } from "@/server/billing";
 import { choiceOf } from "@/game/scenarios";
 import { SHIFT_IDS, weekChoiceOf } from "@/content/week";
+import { lockFor, shiftName } from "@/content/week/order";
 import { ensurePilot, isBusinessEmail } from "@/server/pilot";
 
 const now = () => Date.now();
@@ -590,6 +591,17 @@ export async function exportEvents(db: D1Database, a: Access, orgId: string) {
 
 export type EventInput = { runId: string; choiceId?: string; complete?: boolean; shift?: string; timing?: unknown };
 
+/** Shifts this person has finished (passed), in either the game or the click-through. */
+export async function finishedShifts(db: D1Database, userId: string): Promise<string[]> {
+  const rows = await db.prepare("SELECT DISTINCT shift FROM events WHERE user_id = ? AND kind = 'shift_complete'").bind(userId).all<{ shift: string }>();
+  return (rows.results ?? []).map((r) => r.shift);
+}
+
+/** Admins, partners and the owner see every shift (to set up and demo); learners take them in order. */
+export function skipsOrder(a: Access, owner: boolean): boolean {
+  return owner || a.memberships.some((m) => m.role === "partner_admin" || m.role === "org_admin");
+}
+
 /** Client-reported time split for a finished shift. Clamped: it's informational, never scored. */
 function cleanTiming(t: unknown): { onTask: number; exploring: number; finds: number; findsTotal: number; mode: "game" | "course" } | null {
   if (!t || typeof t !== "object") return null;
@@ -599,7 +611,7 @@ function cleanTiming(t: unknown): { onTask: number; exploring: number; finds: nu
 }
 
 /** Scored on the server from the scenario content: the client only says which choice it made. */
-export async function recordEvent(db: D1Database, a: Access, input: EventInput) {
+export async function recordEvent(db: D1Database, a: Access, input: EventInput, staff = false) {
   const orgId = homeOrg(a);
   if (!orgId) throw new Forbidden("Not a learner in any org");
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.runId)) throw new Forbidden("Bad run id");
@@ -610,6 +622,11 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput) 
     const shift = input.shift ?? "monday";
     const timing = cleanTiming(input.timing);
     if (!(SHIFT_IDS as readonly string[]).includes(shift) || shift === "reminder") throw new Forbidden("Unknown shift");
+    // Shifts unlock in order: a completion for one that isn't open yet doesn't count.
+    if (!staff) {
+      const lock = lockFor(shift, await finishedShifts(db, a.user.id));
+      if (!lock.open) throw new Forbidden(`Finish ${shiftName(lock.needs)} first`);
+    }
     const statement = {
       actor,
       verb: { id: "http://adlnet.gov/expapi/verbs/completed", display: { "en-US": "completed" } },
