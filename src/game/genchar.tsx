@@ -55,6 +55,7 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
       mixer.stopAllAction();
     };
   }, [gltf, mixer]);
+  const arms = useMemo(() => findArms(root), [root]);
   const blend = useRef({ walk: 0, run: 0 });
   useFrame((_, dt) => {
     const v = speedOf?.() ?? 0;
@@ -77,6 +78,150 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
       run.setEffectiveTimeScale(Math.max(0.7, Math.min(1.6, v / 3.6 || 1)));
     }
     mixer.update(Math.min(dt, 0.05));
+    relaxArms(root, arms);
   });
   return <primitive object={root} />;
+}
+
+/**
+ * The generator builds every body in an A-pose and the stock clips keep that spread, so arms float out from the hips
+ * like a gunslinger. After the clips play, pull each arm segment in toward the body's side line: only the sideways part
+ * of its direction shrinks, so walk and jog swing (forward/back) is untouched. Axis-free: works on any of these rigs.
+ */
+type Seg = { bone: THREE.Bone; child: THREE.Bone; keep: number; side: number; palm?: { hand: THREE.Bone; n: THREE.Vector3 } };
+
+// How much of the sideways spread to keep (0 = glued to the side seam, 1 = as animated), and the least it may keep
+// so hands clear the hips.
+const UPPER_KEEP = 0.3;
+const FORE_KEEP = 0.45;
+const MIN_OUT = 0.1;
+
+function findArms(root: THREE.Object3D): Seg[] {
+  const by = new Map<string, THREE.Bone>();
+  root.traverse((o) => {
+    if ((o as THREE.Bone).isBone) by.set(o.name.replace(/^mixamorig:?/i, "").toLowerCase(), o as THREE.Bone);
+  });
+  const segs: Seg[] = [];
+  for (const [side, s] of [["left", 1], ["right", -1]] as const) {
+    const arm = by.get(`${side}arm`);
+    const fore = by.get(`${side}forearm`);
+    const hand = by.get(`${side}hand`);
+    if (arm && fore) segs.push({ bone: arm, child: fore, keep: UPPER_KEEP, side: s });
+    if (fore && hand) segs.push({ bone: fore, child: hand, keep: FORE_KEEP, side: s, palm: palmOf(root, hand) });
+  }
+  return segs;
+}
+
+/**
+ * No finger bones on these rigs, so the hand's shape is baked into the mesh: an open, flat hand. Find that flat plane
+ * once (the axis the hand's vertices vary least along, in the hand bone's own space) so the forearm can be turned
+ * until the hand lies flat against the thigh instead of showing its palm to the room.
+ */
+function palmOf(root: THREE.Object3D, hand: THREE.Bone) {
+  const pts: THREE.Vector3[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || pts.length) return;
+    const bi = m.skeleton.bones.indexOf(hand);
+    if (bi < 0) return;
+    const pos = m.geometry.getAttribute("position");
+    const si = m.geometry.getAttribute("skinIndex");
+    const sw = m.geometry.getAttribute("skinWeight");
+    if (!pos || !si || !sw) return;
+    const toBone = new THREE.Matrix4().multiplyMatrices(m.skeleton.boneInverses[bi], m.bindMatrix);
+    for (let i = 0; i < pos.count; i++) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k);
+      if (w > 0.6) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(toBone));
+    }
+  });
+  if (pts.length < 20) return undefined;
+  const c = new THREE.Vector3();
+  for (const p of pts) c.add(p);
+  c.divideScalar(pts.length);
+  const C = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (const p of pts) {
+    const d = [p.x - c.x, p.y - c.y, p.z - c.z];
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) C[r * 3 + q] += d[r] * d[q];
+  }
+  const mul = (v: THREE.Vector3) => new THREE.Vector3(C[0] * v.x + C[1] * v.y + C[2] * v.z, C[3] * v.x + C[4] * v.y + C[5] * v.z, C[6] * v.x + C[7] * v.y + C[8] * v.z);
+  const power = (v: THREE.Vector3, minus?: THREE.Vector3) => {
+    for (let i = 0; i < 40; i++) {
+      if (minus) v.addScaledVector(minus, -v.dot(minus));
+      v = mul(v).normalize();
+    }
+    if (minus) v.addScaledVector(minus, -v.dot(minus)).normalize();
+    return v;
+  };
+  const e1 = power(new THREE.Vector3(1, 0.3, 0.2).normalize());
+  const e2 = power(new THREE.Vector3(0.2, 1, 0.3).normalize(), e1);
+  return { hand, n: new THREE.Vector3().crossVectors(e1, e2).normalize() };
+}
+
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _cur = new THREE.Vector3();
+const _tgt = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _wq = new THREE.Quaternion();
+const _pq = new THREE.Quaternion();
+const _inv = new THREE.Matrix4();
+
+function relaxArms(root: THREE.Object3D, segs: Seg[]) {
+  if (!segs.length) return;
+  root.updateMatrixWorld(true);
+  _inv.copy(root.matrixWorld).invert();
+  for (const g of segs) {
+    // Re-read positions each segment: fixing the upper arm moves the forearm.
+    g.bone.updateMatrixWorld(true);
+    g.bone.getWorldPosition(_a);
+    g.child.getWorldPosition(_b);
+    _cur.subVectors(_b, _a).normalize();
+    // Into the body's own frame (x = sideways, y = up, z = facing).
+    _tgt.copy(_cur).transformDirection(_inv);
+    const out = _tgt.x * g.side; // outward spread, positive away from the body
+    if (out <= MIN_OUT) continue;
+    _tgt.x = g.side * Math.max(MIN_OUT, out * g.keep);
+    _tgt.transformDirection(root.matrixWorld);
+    _q.setFromUnitVectors(_cur, _tgt);
+    g.bone.getWorldQuaternion(_wq);
+    _wq.premultiply(_q);
+    (g.bone.parent ?? root).getWorldQuaternion(_pq);
+    g.bone.quaternion.copy(_pq.invert().multiply(_wq));
+    if (g.palm) turnPalm(root, g);
+  }
+}
+
+const _n = new THREE.Vector3();
+const _ax = new THREE.Vector3();
+const _side = new THREE.Vector3();
+const _hq = new THREE.Quaternion();
+const PALM_MAX = (85 * Math.PI) / 180;
+
+// Twist the forearm about its own length so the hand's flat plane faces sideways (toward the thigh). The plane has no
+// front or back we can tell from vertices alone, so take whichever side is the shorter turn.
+function turnPalm(root: THREE.Object3D, g: Seg) {
+  const palm = g.palm!;
+  g.bone.updateMatrixWorld(true);
+  g.bone.getWorldPosition(_a);
+  g.child.getWorldPosition(_b);
+  _ax.subVectors(_b, _a).normalize();
+  palm.hand.getWorldQuaternion(_hq);
+  _n.copy(palm.n).applyQuaternion(_hq);
+  _side.set(1, 0, 0).transformDirection(root.matrixWorld);
+  // Both onto the plane across the forearm.
+  _n.addScaledVector(_ax, -_n.dot(_ax));
+  _side.addScaledVector(_ax, -_side.dot(_ax));
+  if (_n.lengthSq() < 1e-6 || _side.lengthSq() < 1e-6) return;
+  _n.normalize();
+  _side.normalize();
+  if (_n.dot(_side) < 0) _side.negate();
+  let ang = Math.acos(Math.min(1, Math.max(-1, _n.dot(_side))));
+  if (_tgt.crossVectors(_n, _side).dot(_ax) < 0) ang = -ang;
+  ang = Math.max(-PALM_MAX, Math.min(PALM_MAX, ang));
+  _q.setFromAxisAngle(_ax, ang);
+  g.bone.getWorldQuaternion(_wq);
+  _wq.premultiply(_q);
+  (g.bone.parent ?? root).getWorldQuaternion(_pq);
+  g.bone.quaternion.copy(_pq.invert().multiply(_wq));
 }
