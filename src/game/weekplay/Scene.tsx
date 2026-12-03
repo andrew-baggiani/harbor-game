@@ -48,6 +48,7 @@ const CAST_LOOK: Record<CastSlot, { color: string; accent: string }> = {
   "at-home": { color: "#7a5c48", accent: "#d9cbb5" },
   "night-desk": { color: "#1d2433", accent: "#d0b37a" },
   "admin-peer": { color: "#3d4a3f", accent: "#9fd4b0" },
+  "next-desk": { color: "#5a5a3a", accent: "#c4a574" },
   caller: { color: "#333", accent: "#333" },
 };
 

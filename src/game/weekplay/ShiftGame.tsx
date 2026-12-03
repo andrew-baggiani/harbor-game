@@ -572,10 +572,10 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           />
         )}
         {/* The coworker at the next desk who talks to you on floor 14 (the kayak, the chair spins) is always there to see,
-            unless they're already standing at the current beat. */}
-        {place === "f14" && roomSet === "floor" && !(castSpot && castBeat?.cast === "desk-coworker") && set.spots.nextdesk && (
+            unless a beat is using that very spot. */}
+        {place === "f14" && roomSet === "floor" && castSpot !== set.spots.nextdesk && set.spots.nextdesk && (
           <CastFigure
-            slot="desk-coworker"
+            slot="next-desk"
             x={set.spots.nextdesk.fx ?? set.spots.nextdesk.x}
             z={set.spots.nextdesk.fz ?? set.spots.nextdesk.z}
             y={set.harbor?.y ?? 0}

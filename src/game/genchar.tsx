@@ -61,7 +61,8 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
     const v = speedOf?.() ?? 0;
     const { idle, walk, run } = acts.current;
     // Standing -> walking (about 1.4 m/s) -> jogging (from about 3 m/s, when there's a jog clip).
-    const wantWalk = Math.min(1, v / 1.2);
+    // A body with only a walk clip (street extras) always walks.
+    const wantWalk = idle ? Math.min(1, v / 1.2) : 1;
     const wantRun = run ? Math.min(1, Math.max(0, (v - 2.4) / 1.6)) : 0;
     const k = 1 - Math.exp(-8 * dt);
     blend.current.walk += (wantWalk - blend.current.walk) * k;

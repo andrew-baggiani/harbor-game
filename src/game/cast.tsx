@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { CastSlot } from "@/content/week/types";
 import { useGLTFOnce } from "@/game/models";
+import { GenChar } from "@/game/genchar";
 
 /**
  * Real characters (MetaHumans converted by /home/claude/june/build_june.py) by cast slot.
@@ -13,12 +14,30 @@ const FILES: Partial<Record<CastSlot, string>> = {
   // "night-desk": "/assets/models/cast/june.glb",  // off until she meets the bar (see chat 2026-11-17)
 };
 
+/**
+ * Generated characters (image -> 3D -> rig -> idle, see scripts/pack-character.mjs), per docs/cast-sheet.md.
+ * These win over FILES. Height in metres.
+ */
+const CAST = "/assets/models/cast/";
+const GEN: Partial<Record<CastSlot, { url: string; height: number }>> = {
+  "dock-runner": { url: CAST + "courier.glb", height: 1.8 },
+  "desk-coworker": { url: CAST + "maya.glb", height: 1.66 },
+  "night-desk": { url: CAST + "night-desk.glb", height: 1.68 },
+  contractor: { url: CAST + "contractor.glb", height: 1.78 },
+  "last-day": { url: CAST + "last-day.glb", height: 1.76 },
+  "at-home": { url: CAST + "at-home.glb", height: 1.66 },
+  "admin-peer": { url: CAST + "admin-peer.glb", height: 1.73 },
+  "next-desk": { url: CAST + "next-desk.glb", height: 1.8 },
+};
+
 export function hasCast(slot: CastSlot) {
-  return !!FILES[slot];
+  return !!GEN[slot] || !!FILES[slot];
 }
 
 /** A cast member, or the fallback while loading / when the slot has no character yet. */
 export function CastActor({ slot, fallback, talking = false }: { slot: CastSlot; fallback: ReactNode; talking?: boolean }) {
+  const gen = GEN[slot];
+  if (gen) return <GenChar url={gen.url} height={gen.height} fallback={fallback} />;
   const url = FILES[slot];
   if (!url) return <>{fallback}</>;
   return (

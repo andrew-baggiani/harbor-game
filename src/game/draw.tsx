@@ -1101,16 +1101,18 @@ export function People() {
         <CastActor slot="night-desk" fallback={<Human gait="idle" tint="#2f6a4a" hair="#e0c07a" scale={0.92} phase={0.8} />} />
       </group>
       <group position={[3.35, OFFICE_Y, -14.55]} rotation={[0, Math.PI, 0]}>
-        <Human gait="idle" tint="#6e2438" hair="#2a160e" scale={0.86} phase={2.2} />
+        <GenChar url="/assets/models/cast/maya.glb" height={1.66} fallback={<Human gait="idle" tint="#6e2438" hair="#2a160e" scale={0.86} phase={2.2} />} />
       </group>
-      <Walker origin={-40} span={16} z={2.6} speed={1.05} tint="#4e6a38" hair="#14110e" phase={0.3} scale={1.08} />
-      <Walker origin={-6} span={8} z={3.1} speed={0.7} tint="#8a6230" hair="#d9d4cc" phase={1.7} scale={0.9} />
-      <Walker origin={28} span={14} z={2.4} speed={0.9} tint="#2a4a55" hair="#6a3a22" phase={2.6} scale={1.05} />
+      <Walker url="ped-a.glb" height={1.75} origin={-40} span={16} z={2.6} speed={1.05} tint="#4e6a38" hair="#14110e" phase={0.3} scale={1.08} />
+      <Walker url="ped-b.glb" height={1.63} origin={-6} span={8} z={3.1} speed={0.7} tint="#8a6230" hair="#d9d4cc" phase={1.7} scale={0.9} />
+      <Walker url="contractor.glb" height={1.78} origin={28} span={14} z={2.4} speed={0.9} tint="#2a4a55" hair="#6a3a22" phase={2.6} scale={1.05} />
     </group>
   );
 }
 
 function Walker({
+  url,
+  height,
   origin,
   span,
   z,
@@ -1120,6 +1122,8 @@ function Walker({
   phase,
   scale,
 }: {
+  url: string;
+  height: number;
   origin: number;
   span: number;
   z: number;
@@ -1139,7 +1143,12 @@ function Walker({
   });
   return (
     <group ref={ref}>
-      <Human gait="walk" speed={speed} tint={tint} hair={hair} phase={phase} scale={scale} />
+      <GenChar
+        url={`/assets/models/cast/${url}`}
+        height={height}
+        speedOf={() => speed}
+        fallback={<Human gait="walk" speed={speed} tint={tint} hair={hair} phase={phase} scale={scale} />}
+      />
     </group>
   );
 }
