@@ -30,7 +30,7 @@ import {
 import { AppScreen } from "@/game/apps/AppScreen";
 import { ChangeCharacter } from "@/game/PlayerPicker";
 import { screenFor } from "@/content/week/screens";
-import { Alarm, BeatProp, CastFigure, PlayerBody, Decor, FindProp, Inspect, Papers, Poke, Puff, Room, ToyDots, Walker, approach, heldKind, player, propVerb, type Nearby } from "@/game/weekplay/Scene";
+import { Alarm, BeaconProbe, BeatProp, beacon, CastFigure, PlayerBody, Decor, FindProp, Inspect, Papers, Poke, Puff, Room, ToyDots, Walker, approach, heldKind, player, propVerb, type Nearby } from "@/game/weekplay/Scene";
 import { HarborStage, MonitorArt, NightStage } from "@/game/weekplay/HarborStage";
 import { EMPTY_WORLD, WEEK_DAYS, changedSince, planted, seedStory, stageFor, type WorldState } from "@/content/week/world";
 import { reportToIt } from "@/game/world";
@@ -604,6 +604,7 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
         <Suspense fallback={null}>
           <PlayerBody floor={set.harbor?.y ?? 0} />
         </Suspense>
+        <BeaconProbe spot={spot ? { x: spot.x, y: set.harbor?.y ?? 0, z: spot.z } : null} />
         <Walker
           set={set}
           target={spot ? { ...approach(spot), lx: spot.x, ly: spot.py, lz: spot.z } : null}
@@ -634,6 +635,7 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
       <PerfOverlay />
 
       <LookLayer active={phase === "play"} />
+      {spot && !near && <Waypoint label={spot.label} />}
       <div className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-500 ${fade ? "opacity-100" : "opacity-0"}`} />
 
       <header className="pointer-events-none absolute left-4 top-4 right-4 flex items-start justify-between gap-4">
@@ -1296,3 +1298,49 @@ type ShiftSave = {
   exploring: number;
   at?: Record<string, number>;
 };
+
+/**
+ * Keeps the gold beam findable: a pin over it while it's on screen, and pinned to the screen's edge (pointing the way)
+ * when it's off to the side or behind you, with the distance. Same as Monday's.
+ */
+function Waypoint({ label }: { label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const dist = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      const el = ref.current;
+      if (el) {
+        if (!beacon.on || beacon.dist < 1.6) el.style.opacity = "0";
+        else {
+          el.style.opacity = "1";
+          let x = beacon.sx;
+          let y = beacon.sy;
+          if (beacon.behind) {
+            x = 1 - x;
+            y = 0.86;
+          }
+          const edge = beacon.behind || x < 0.1 || x > 0.9 || y < 0.14 || y > 0.82;
+          x = Math.min(0.9, Math.max(0.1, x));
+          y = Math.min(0.82, Math.max(0.14, y));
+          el.style.left = `${x * 100}%`;
+          el.style.top = `${y * 100}%`;
+          el.dataset.edge = edge ? (x <= 0.1 ? "left" : x >= 0.9 ? "right" : beacon.behind || y >= 0.82 ? "down" : "up") : "";
+          if (dist.current) dist.current.textContent = `${Math.round(beacon.dist)} m`;
+        }
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    <div ref={ref} className="waypoint pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center" style={{ opacity: 0 }}>
+      <span className="waypoint-arrow" aria-hidden="true" />
+      <div className="mx-auto h-7 w-px bg-[#c4a574]" />
+      <div className="mx-auto -mt-px h-1.5 w-1.5 rounded-full bg-[#c4a574]" />
+      <p className="mt-1.5 font-game text-[11px] tracking-[0.2em] text-[#c4a574] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{label.toUpperCase()}</p>
+      <p ref={dist} className="font-display text-sm tabular-nums text-[#f4f0e6]" />
+    </div>
+  );
+}

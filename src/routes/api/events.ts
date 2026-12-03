@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { guard, requireAccess } from "@/server/auth";
-import { recordEvent } from "@/server/db";
+import { recordEvent, skipsOrder } from "@/server/db";
+import { isOwner } from "@/server/billing";
 import { bad, json, readJson } from "@/server/http";
 import { worldChoice } from "@/server/world";
 
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/api/events")({
             complete: !!body.complete,
             shift: typeof body.shift === "string" ? body.shift : undefined,
             timing: body.timing,
-          });
+          }, skipsOrder(ctx.access, isOwner(ctx.env, ctx.access)));
           // Monday choices can plant (or start over) the learner's week. Never blocks the record.
           if (body.choiceId && out.recorded) await worldChoice(ctx.db, ctx.access.user.id, body.choiceId, body.runId).catch(() => {});
           return json({ ok: true, points: out.points, recorded: out.recorded });

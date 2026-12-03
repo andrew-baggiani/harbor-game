@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { context } from "@/server/auth";
-import { homeOrg } from "@/server/db";
+import { finishedShifts, homeOrg, skipsOrder } from "@/server/db";
 import { canPlay, isOwner } from "@/server/billing";
 import { json } from "@/server/http";
 import { brandForOrg } from "@/server/brand";
@@ -14,10 +14,14 @@ export const Route = createFileRoute("/api/me")({
         if (ctx instanceof Response || !ctx.access) return json({ user: null });
         const { user, memberships } = ctx.access;
         const learnerOrg = memberships.some((m) => m.role === "learner") ? homeOrg(ctx.access) : null;
+        const owner = isOwner(ctx.env, ctx.access);
         return json({
           user: { id: user.id, email: user.email },
           canPlay: await canPlay(ctx.db, ctx.env, ctx.access),
-          owner: isOwner(ctx.env, ctx.access),
+          owner,
+          // Shifts unlock in order (src/content/week/order.ts): what this person has finished, and whether they skip it.
+          done: await finishedShifts(ctx.db, user.id),
+          allShifts: skipsOrder(ctx.access, owner),
           learnerOrg,
           // The MSP's own name and logo, for the learner's screens.
           brand: await brandForOrg(ctx.db, learnerOrg),

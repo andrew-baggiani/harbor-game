@@ -982,3 +982,24 @@ export function Inspect({ beat, set, flipped, open }: { beat: WeekBeat; set: Roo
     </group>
   );
 }
+
+/** Where the gold beam is on screen this frame, for the HUD's edge pointer (written by BeaconProbe). */
+export const beacon = { on: false, sx: 0.5, sy: 0.5, behind: false, dist: 0 };
+const _bp = new THREE.Vector3();
+
+/** Projects the current beat's spot to the screen each frame, after the camera has moved. */
+export function BeaconProbe({ spot }: { spot: { x: number; y: number; z: number } | null }) {
+  useFrame(({ camera }) => {
+    if (!spot) {
+      beacon.on = false;
+      return;
+    }
+    _bp.set(spot.x, spot.y + 1.3, spot.z).project(camera);
+    beacon.on = true;
+    beacon.behind = _bp.z > 1;
+    beacon.sx = _bp.x * 0.5 + 0.5;
+    beacon.sy = -_bp.y * 0.5 + 0.5;
+    beacon.dist = Math.hypot(player.x - spot.x, player.z - spot.z);
+  });
+  return null;
+}

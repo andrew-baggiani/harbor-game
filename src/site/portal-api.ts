@@ -8,7 +8,7 @@ export type Membership = {
   displayName: string | null;
 };
 export type Brand = { name: string; logo: string | null };
-export type Me = { user: { id: string; email: string } | null; learnerOrg?: string | null; memberships?: Membership[]; canPlay?: boolean; owner?: boolean; brand?: Brand | null };
+export type Me = { user: { id: string; email: string } | null; learnerOrg?: string | null; memberships?: Membership[]; canPlay?: boolean; owner?: boolean; done?: string[]; allShifts?: boolean; brand?: Brand | null };
 export type Learner = {
   userId: string;
   email: string;
