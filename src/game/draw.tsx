@@ -1926,6 +1926,8 @@ function cabCamWanted() {
 export function Rig() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const gl = useThree((s) => s.gl);
+  // Priority -1: step the world and place the camera before anything draws from it this frame (the player's body,
+  // the courier, walkers). Run after them, bodies lagged the camera by a frame and shook while you moved.
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     step(dt);
@@ -2008,6 +2010,6 @@ export function Rig() {
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
       camera.updateProjectionMatrix();
     }
-  });
+  }, -1);
   return null;
 }
