@@ -1,7 +1,7 @@
-import { Canvas } from "@react-three/fiber";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import type * as THREE from "three";
 import { GenChar } from "@/game/genchar";
-import { Human } from "@/game/human";
 import { PLAYERS, readPlayer, savePlayer, type PlayerDef, type PlayerId } from "@/game/players";
 
 // "Pick who you are": the four playable people standing side by side on one stage. Shown before the first night,
@@ -41,15 +41,19 @@ export function PlayerPicker({ onPick, current }: { onPick: (p: PlayerDef) => vo
             <meshStandardMaterial color="#1b2029" />
           </mesh>
           {PLAYERS.map((p, i) => (
-            <group key={p.id} position={[(i - (PLAYERS.length - 1) / 2) * SPACING, 0, hover === p.id ? 0.35 : 0]}>
-              <Stand>
-                <GenChar url={p.url} height={p.height} fallback={<Human gait="idle" tint="#2a3442" hair="#2a1d14" phase={i} />} />
-              </Stand>
-              {/* An invisible column to point at and click. */}
-              <mesh position={[0, 0.9, 0]} onPointerOver={() => setHover(p.id)} onClick={() => pick(p)} visible={false}>
-                <boxGeometry args={[0.9, 1.9, 0.6]} />
-              </mesh>
-            </group>
+            <Stepper key={p.id} x={(i - (PLAYERS.length - 1) / 2) * SPACING} forward={hover === p.id}>
+              {(speedOf) => (
+                <>
+                  <Stand>
+                    <GenChar url={p.url} height={p.height} speedOf={speedOf} fallback={null} />
+                  </Stand>
+                  {/* An invisible column to point at and click. */}
+                  <mesh position={[0, 0.9, 0]} onPointerOver={() => setHover(p.id)} onClick={() => pick(p)} visible={false}>
+                    <boxGeometry args={[0.9, 1.9, 0.6]} />
+                  </mesh>
+                </>
+              )}
+            </Stepper>
           ))}
         </Canvas>
       </div>
@@ -70,6 +74,30 @@ export function PlayerPicker({ onPick, current }: { onPick: (p: PlayerDef) => vo
       </div>
     </div>
   );
+}
+
+/** The hovered person takes a real step toward you (walking), and steps back when you move on. */
+const STEP = 0.42; // metres
+const STEP_SPEED = 0.9; // m/s, an easy pace
+
+function Stepper({ x, forward, children }: { x: number; forward: boolean; children: (speedOf: () => number) => ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  const z = useRef(0);
+  const v = useRef(0);
+  useFrame((_, dt) => {
+    const target = forward ? STEP : 0;
+    const d = target - z.current;
+    // Ease in and out of the step so it starts and lands like a footfall, not a slide.
+    const want = Math.abs(d) < 0.005 ? 0 : Math.sign(d) * Math.min(STEP_SPEED, Math.abs(d) * 4 + 0.25);
+    v.current += (want - v.current) * Math.min(1, dt * 10);
+    z.current += v.current * Math.min(dt, 0.05);
+    if (Math.sign(target - z.current) !== Math.sign(d)) {
+      z.current = target;
+      v.current = 0;
+    }
+    if (ref.current) ref.current.position.set(x, 0, z.current);
+  });
+  return <group ref={ref}>{children(() => v.current)}</group>;
 }
 
 function Stand({ children }: { children: ReactNode }) {

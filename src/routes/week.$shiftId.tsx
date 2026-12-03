@@ -1,5 +1,6 @@
 import { AccessGate } from "@/site/AccessGate";
 import { PlayerGate } from "@/game/PlayerPicker";
+import { playersFirst } from "@/game/players";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ComponentType } from "react";
 import { shiftById, shiftLabel } from "@/content/week";
@@ -41,9 +42,11 @@ function ShiftPage() {
     let live = true;
     if (id === "sunday") void import("@/game/weekplay/SundaySort").then((m) => live && setSorter(() => m.SundaySort));
     else {
-      void import("@/game/weekplay/ShiftGame").then((m) => live && setGame(() => m.ShiftGame));
-      void import("@/game/weekplay/worldShift").then((m) => live && setAdapt({ fn: m.worldShift }));
       void import("@/game/world").then((m) => m.loadWorld()).then((w) => live && setWorld(w));
+      void playersFirst().then(() => {
+        void import("@/game/weekplay/ShiftGame").then((m) => live && setGame(() => m.ShiftGame));
+        void import("@/game/weekplay/worldShift").then((m) => live && setAdapt({ fn: m.worldShift }));
+      });
     }
     return () => {
       live = false;
@@ -55,13 +58,7 @@ function ShiftPage() {
   const ready = Game && world && adapt;
   return (
     <AccessGate shift={id}>
-      {ready ? (
-        <PlayerGate>
-          <Game key={id} shift={adapt.fn(shift, stageFor(world, id))} world={world} onExit={exit} />
-        </PlayerGate>
-      ) : (
-        <Loading label={shift.day} />
-      )}
+      <PlayerGate>{ready ? <Game key={id} shift={adapt.fn(shift, stageFor(world, id))} world={world} onExit={exit} /> : <Loading label={shift.day} />}</PlayerGate>
     </AccessGate>
   );
 }

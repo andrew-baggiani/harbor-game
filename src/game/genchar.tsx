@@ -58,7 +58,9 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
   const arms = useMemo(() => findArms(root), [root]);
   const blend = useRef({ walk: 0, run: 0 });
   useFrame((_, dt) => {
-    const v = speedOf?.() ?? 0;
+    const signed = speedOf?.() ?? 0;
+    const back = signed < 0;
+    const v = Math.abs(signed);
     const { idle, walk, run } = acts.current;
     // Standing -> walking (about 1.4 m/s) -> jogging (from about 3 m/s, when there's a jog clip).
     // A body with only a walk clip (street extras) always walks.
@@ -72,7 +74,7 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
     if (idle) idle.setEffectiveWeight(1 - w);
     if (walk) {
       walk.setEffectiveWeight(w * (1 - r));
-      walk.setEffectiveTimeScale(Math.max(0.6, Math.min(1.8, v / 1.4 || 1)));
+      walk.setEffectiveTimeScale((back ? -1 : 1) * Math.max(0.6, Math.min(1.8, v / 1.4 || 1)));
     }
     if (run) {
       run.setEffectiveWeight(w * r);
