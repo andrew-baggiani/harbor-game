@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { useGLTFOnce } from "@/game/models";
+import { loadGLTF, useGLTFOnce } from "@/game/models";
 
 /**
  * Generated characters: image -> 3D -> auto-rig -> idle and walk clips (Higgsfield / Meshy), merged into one GLB with
@@ -58,7 +58,9 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
   const arms = useMemo(() => findArms(root), [root]);
   const blend = useRef({ walk: 0, run: 0 });
   useFrame((_, dt) => {
-    const v = speedOf?.() ?? 0;
+    const signed = speedOf?.() ?? 0;
+    const back = signed < 0;
+    const v = Math.abs(signed);
     const { idle, walk, run } = acts.current;
     // Standing -> walking (about 1.4 m/s) -> jogging (from about 3 m/s, when there's a jog clip).
     // A body with only a walk clip (street extras) always walks.
@@ -72,7 +74,7 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
     if (idle) idle.setEffectiveWeight(1 - w);
     if (walk) {
       walk.setEffectiveWeight(w * (1 - r));
-      walk.setEffectiveTimeScale(Math.max(0.6, Math.min(1.8, v / 1.4 || 1)));
+      walk.setEffectiveTimeScale((back ? -1 : 1) * Math.max(0.6, Math.min(1.8, v / 1.4 || 1)));
     }
     if (run) {
       run.setEffectiveWeight(w * r);
@@ -225,4 +227,45 @@ function turnPalm(root: THREE.Object3D, g: Seg) {
   _wq.premultiply(_q);
   (g.bone.parent ?? root).getWorldQuaternion(_pq);
   g.bone.quaternion.copy(_pq.invert().multiply(_wq));
+}
+
+/**
+ * Loads every character the scene may show and compiles their shaders and uploads their textures up front, off
+ * screen. Without this, each person's first appearance (a beat starting, walking into a room) paid for a download,
+ * a texture upload and a shader compile in the middle of play: a visible hitch, and a stand-in body popping into
+ * the real one.
+ */
+export function CharacterWarmup({ urls }: { urls: string[] }) {
+  const { gl, scene, camera } = useThree();
+  const key = urls.join("|");
+  useEffect(() => {
+    let cancelled = false;
+    const list = key.split("|").filter(Boolean);
+    Promise.allSettled(list.map((u) => loadGLTF(u))).then(async (results) => {
+      if (cancelled) return;
+      const group = new THREE.Group();
+      for (const r of results) {
+        if (r.status !== "fulfilled") continue;
+        const c = clone(r.value.scene);
+        c.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          m.castShadow = true;
+          for (const mat of ([] as THREE.Material[]).concat(m.material)) {
+            for (const v of Object.values(mat)) if ((v as THREE.Texture)?.isTexture) gl.initTexture(v as THREE.Texture);
+          }
+        });
+        group.add(c);
+      }
+      try {
+        await gl.compileAsync(group, camera, scene);
+      } catch {
+        /* a warm-up is a nicety; the real render compiles anyway */
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [gl, scene, camera, key]);
+  return null;
 }

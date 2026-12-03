@@ -101,14 +101,22 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
   // The clock: ask for a frame when one is due.
   useEffect(() => {
     let raf = 0;
-    let last = 0;
+    let prev = 0;
+    let vsync = 1000 / 60; // measured screen refresh interval (smoothed)
+    let tick = 0;
     let shadowTick = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      if (prev) {
+        const d = now - prev;
+        if (d > 3 && d < 40) vsync += (d - vsync) * 0.05;
+      }
+      prev = now;
+      // Draw on every Nth refresh so frames land evenly: 60 Hz -> every refresh, 120 Hz -> every 2nd, 144 Hz -> every
+      // 2nd (72 fps), 75 Hz -> every one. Timing by milliseconds instead skipped refreshes unevenly (judder).
       const fps = usePerf.getState().idle ? 30 : 60;
-      // A little slack so a 60 Hz screen still gets every frame.
-      if (now - last < 1000 / fps - 2) return;
-      last = now;
+      const every = Math.max(1, Math.round(1000 / fps / vsync));
+      if (++tick % every !== 0) return;
       if (++shadowTick % 4 === 0) gl.shadowMap.needsUpdate = true;
       invalidate();
     };
@@ -253,8 +261,11 @@ function LightBudget() {
           return { l, sameFloor, d: Math.hypot(tmp.x - walker.x, tmp.z - walker.z) };
         })
         .sort((a, b) => Number(b.sameFloor) - Number(a.sameFloor) || a.d - b.d);
+      // Always exactly MAX_LIGHTS on (nearest on this floor first, then the nearest others): three.js recompiles every
+      // lit shader whenever the number of visible lights changes, which froze the game for a beat on each change.
+      // Keeping the count fixed means walking between floors and rooms never triggers that.
       ranked.forEach((r, i) => {
-        r.l.visible = r.sameFloor && i < MAX_LIGHTS;
+        r.l.visible = i < MAX_LIGHTS;
       });
     }, 500);
     return () => window.clearInterval(id);

@@ -3,6 +3,9 @@ import { ChangeCharacter } from "@/game/PlayerPicker";
 import { watchAway } from "@/game/save";
 import { walker } from "@/game/layout";
 import { PerfDriver, PerfOverlay, usePerf, useQuality } from "@/game/perf";
+import { CharacterWarmup } from "@/game/genchar";
+import { MONDAY_CAST_URLS } from "@/game/cast";
+import { readPlayer } from "@/game/players";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { MONDAY_FINDS, MONDAY_TOYS } from "@/content/week/play";
 import { presses as mondayPresses, useMondayPlay } from "@/game/mondayPlay";
@@ -109,6 +112,7 @@ export function Harbor({ callsign, onDone }: { callsign: string; onDone: (score:
         <Rain />
         <Rig />
         <PerfDriver />
+        <CharacterWarmup urls={[...MONDAY_CAST_URLS, readPlayer()?.url ?? ""]} />
         <ToneFallback />
         <MondayIdle />
         <MondayKeep />

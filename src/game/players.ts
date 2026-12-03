@@ -1,3 +1,4 @@
+import { loadGLTF } from "@/game/models";
 // Who the learner plays: four people, picked on the first night and changeable from the pause menu. Only the look
 // changes; names in the story, voices and choices stay the same. Generated characters (see src/game/genchar.tsx).
 
@@ -30,4 +31,15 @@ export function savePlayer(id: PlayerId) {
     /* a session without storage just asks again next time */
   }
   window.dispatchEvent(new Event("drc-player"));
+}
+
+/**
+ * When nobody has been picked yet, the "Who are you?" screen is the first thing on screen, so its four people load
+ * before anything else; the heavy world downloads start once they're in (or after a few seconds regardless).
+ * Resolves at once for a returning player.
+ */
+export function playersFirst(): Promise<void> {
+  if (typeof window === "undefined" || readPlayer()) return Promise.resolve();
+  const all = Promise.allSettled(PLAYERS.map((p) => loadGLTF(p.url))).then(() => undefined);
+  return Promise.race([all, new Promise<void>((r) => window.setTimeout(r, 6000))]);
 }
