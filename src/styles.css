@@ -467,3 +467,8 @@ html.reveal-on .site .section-head {
 .waypoint[data-edge="down"] .waypoint-arrow { transform: rotate(180deg); }
 @keyframes waypoint-nudge { 50% { translate: 0 -3px; } }
 @media (prefers-reduced-motion: reduce) { .waypoint .waypoint-arrow { animation: none; } }
+
+/* Site chat: typing dots. */
+.chat-dot { animation: chat-dot 1s ease-in-out infinite; }
+@keyframes chat-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .chat-dot { animation: none; } }

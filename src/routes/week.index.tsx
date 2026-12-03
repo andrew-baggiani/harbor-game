@@ -4,7 +4,7 @@ import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { readFinds, readWeek, type WeekRecord } from "@/game/weekplay/progress";
 import { shiftById } from "@/content/week";
 import { FINDS, placeOf } from "@/content/week/play";
-import { lockFor, nextShift, shiftName, type Lock } from "@/content/week/order";
+import { lockFor, minutesFor, nextShift, shiftName, weekMinutes, type Lock } from "@/content/week/order";
 import type { Me } from "@/site/portal-api";
 
 function LockIcon() {
@@ -91,7 +91,8 @@ function WeekHub() {
         <h1 className="mt-3 font-display text-5xl sm:text-6xl">The week</h1>
         <p className="mt-3 max-w-xl text-[#d8d2c4]">
           Five night shifts, two weekend games, two AI shifts for everyone, and a short track for whatever your job hands you. Each one maps to its own block of required training.
-          They open in order: finish one and the next unlocks.
+          They open in order: finish one and the next unlocks. The whole week takes about {Math.round(weekMinutes(mode) / 5) * 5} minutes
+          {mode === "game" ? " in the game" : " as a click-through"}, one shift at a time, whenever suits you.
         </p>
         {upNext && upNextHref && (
           <a
@@ -134,7 +135,9 @@ function WeekHub() {
               <li key={s.day}>
                 <Card href={hrefFor(s.href, mode)} lock={lock(idOf(s.href))} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">{s.day.toUpperCase()}</span>
+                    <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
+                      {s.day.toUpperCase()} <span className="ml-1 text-[#a8a59c]">· {minutesFor(idOf(s.href), mode)} MIN</span>
+                    </span>
                     {rec?.passed ? (
                       <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE · {rec.best}%</span>
                     ) : rec ? (
@@ -158,7 +161,9 @@ function WeekHub() {
           className="mt-14 block rounded-2xl border border-[#c4a574]/40 bg-gradient-to-br from-[#c4a574]/[0.10] to-transparent p-6 transition hover:border-[#c4a574]"
         >
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">{AI_ENTRY.day.toUpperCase()}</span>
+            <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
+              {AI_ENTRY.day.toUpperCase()} <span className="ml-1 text-[#a8a59c]">· {minutesFor(AI_ENTRY.id, mode)} MIN</span>
+            </span>
             {done[AI_ENTRY.id]?.passed ? (
               <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE · {done[AI_ENTRY.id].best}%</span>
             ) : (
@@ -178,7 +183,9 @@ function WeekHub() {
           className="mt-4 block rounded-2xl border border-[#c4a574]/40 bg-gradient-to-br from-[#c4a574]/[0.10] to-transparent p-6 transition hover:border-[#c4a574]"
         >
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">{AGENTS_ENTRY.day.toUpperCase()}</span>
+            <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
+              {AGENTS_ENTRY.day.toUpperCase()} <span className="ml-1 text-[#a8a59c]">· {minutesFor(AGENTS_ENTRY.id, mode)} MIN</span>
+            </span>
             {done[AGENTS_ENTRY.id]?.passed ? (
               <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE · {done[AGENTS_ENTRY.id].best}%</span>
             ) : (
@@ -201,7 +208,9 @@ function WeekHub() {
               <li key={t.id}>
                 <Card href={hrefFor(t.href, mode)} lock={lock(t.id)} className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60 hover:bg-white/[0.06]">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">{t.day.toUpperCase()}</span>
+                    <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
+                      {t.day.toUpperCase()} <span className="ml-1 text-[#a8a59c]">· {minutesFor(t.id, mode)} MIN</span>
+                    </span>
                     {rec?.passed && <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE</span>}
                   </div>
                   <p className="mt-2 font-display text-2xl">{t.title}</p>

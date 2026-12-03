@@ -43,3 +43,33 @@ export function nextShift(done: Iterable<string>): string | null {
   const finished = new Set(done);
   return SHIFT_ORDER.find((s) => !finished.has(s)) ?? null;
 }
+
+/**
+ * Rough minutes per shift in the 3D game: Monday's nine decisions run about twenty minutes, so about two minutes a
+ * decision with the walking, plus the short knowledge check. The click-through runs about 60% of this. Estimates,
+ * shown to learners and buyers; the real time per person is in each completion record.
+ */
+export const MINUTES: Record<string, number> = {
+  monday: 20,
+  tuesday: 12,
+  wednesday: 10,
+  thursday: 12,
+  friday: 10,
+  saturday: 12,
+  sunday: 2,
+  ai: 18,
+  agents: 16,
+  "track-admin": 12,
+  "track-finance": 10,
+  "track-helpdesk": 10,
+};
+
+export function minutesFor(id: string, mode: "game" | "course" = "game"): number {
+  const m = MINUTES[id] ?? 10;
+  return mode === "course" && id !== "sunday" ? Math.max(2, Math.round(m * 0.6)) : m;
+}
+
+/** The whole required week (not the role tracks), in minutes. */
+export function weekMinutes(mode: "game" | "course" = "game"): number {
+  return SHIFT_ORDER.reduce((sum, id) => sum + minutesFor(id, mode), 0);
+}
