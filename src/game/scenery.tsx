@@ -41,7 +41,13 @@ type Entry = {
   tree?: MeshBVH;
   dynamic: boolean;
   box: THREE.Box3;
+  /** Smaller than a person in every direction: the walker still bumps into it, the camera ignores it. */
+  small?: boolean;
 };
+
+const _size = new THREE.Vector3();
+/** Under this on its longest side (metres), a collider doesn't stop the camera. */
+const CAMERA_IGNORES = 0.9;
 
 const colliders: Entry[] = [];
 let ready = false;
@@ -102,9 +108,11 @@ const _localRay = new THREE.Ray();
 const _boxHit = new THREE.Vector3();
 
 /**
- * Distance from the focus point toward the camera before the first collider.
- * Returns the full length when nothing is in the way. Used to keep the follow
- * camera on the player's side of walls.
+ * Distance from the focus point toward the camera before the first collider, or Infinity when nothing is in the way
+ * (callers used to compare the returned full length against their own, and floating-point noise between the two read
+ * as a hit on some frames: the camera pumped in and out as you walked). Small props are ignored: the camera may pass a
+ * chair or a bin, but ducking in front of each one is what made it twitch along desks. Used to keep the follow camera
+ * on the player's side of walls.
  */
 export function cameraReach(fx: number, fy: number, fz: number, tx: number, ty: number, tz: number): number {
   _rayD.set(tx - fx, ty - fy, tz - fz);
@@ -113,9 +121,9 @@ export function cameraReach(fx: number, fy: number, fz: number, tx: number, ty: 
   _rayD.divideScalar(len);
   _rayO.set(fx, fy, fz);
   _ray.set(_rayO, _rayD);
-  let best = len;
+  let best = Infinity;
   for (const entry of colliders) {
-    if (!entry.object.visible) continue;
+    if (entry.small || !entry.object.visible) continue;
     if (entry.kind === "box") {
       const box = entry.dynamic ? entry.box.setFromObject(entry.object) : entry.box;
       if (box.isEmpty() || box.containsPoint(_rayO)) continue;
@@ -236,14 +244,18 @@ function collect(root: THREE.Object3D) {
     if (data.role === "glazing" || data.role === "vehicle" || data.role === "speed_gate_bank") return;
     const dynamic = data.role === "door" || data.role === "elevator_door";
     if (data.collider === "box") {
-      colliders.push({ object: obj, kind: "box", dynamic, box: new THREE.Box3().setFromObject(obj) });
+      const box = new THREE.Box3().setFromObject(obj);
+      const small = !dynamic && !box.isEmpty() && Math.max(...box.getSize(_size).toArray()) < CAMERA_IGNORES;
+      colliders.push({ object: obj, kind: "box", dynamic, box, small });
       return;
     }
     obj.traverse((child) => {
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh) return;
       const tree = new MeshBVH(mesh.geometry);
-      colliders.push({ object: obj, kind: "mesh", mesh, tree, dynamic: false, box: new THREE.Box3() });
+      const box = new THREE.Box3().setFromObject(mesh);
+      const small = !box.isEmpty() && Math.max(...box.getSize(_size).toArray()) < CAMERA_IGNORES;
+      colliders.push({ object: obj, kind: "mesh", mesh, tree, dynamic: false, box: new THREE.Box3(), small });
     });
   });
 }

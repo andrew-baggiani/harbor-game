@@ -1010,6 +1010,12 @@ function publishProbe() {
       car: { ...fleet[0] },
       driving: world.driving,
       reach: { ...world.reach },
+      // Camera distance from the head pivot, for measuring zoom pumping in automated runs.
+      camDist: Math.hypot(world.camX - world.px, world.camY - (world.py + 1.38), world.camZ - world.pz),
+      cam: [world.camX, world.camY, world.camZ],
+      face: world.face,
+      cabY: world.cabY,
+      elevDoor: world.elevDoor,
     }),
   };
 }

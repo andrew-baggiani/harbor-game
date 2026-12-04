@@ -9,6 +9,7 @@ import { CastActor } from "@/game/cast";
 import { Human } from "@/game/human";
 import { PlayerAvatar } from "@/game/PlayerAvatar";
 import { blocked, walker } from "@/game/layout";
+import { makeBoom, stepBoom } from "@/game/camboom";
 import { roomBlocked } from "@/game/weekplay/BakedRoom";
 import { blockedIn, type RoomSet, type Spot } from "@/game/weekplay/sets";
 
@@ -342,6 +343,7 @@ export function Walker({
   const { camera, scene } = useThree();
   const lastNear = useRef(false);
   const lastItem = useRef<string | null>(null);
+  const boom = useRef(makeBoom(CAM.dist));
   useEffect(() => {
     camera.rotation.order = "YXZ";
   }, [camera]);
@@ -404,17 +406,15 @@ export function Walker({
     walker.y = floor;
     walker.z = player.z;
     // Orbit a point at head height over the right shoulder, looking where the player looks. Pull in when a wall
-    // or desk is between the player and the camera (marching the floor plan, cheaper than a raycast every frame),
-    // and ease back out so grazing a wall doesn't flicker.
+    // or desk is between the player and the camera (marching the floor plan, cheaper than a raycast every frame).
     const cp = Math.cos(player.pitch);
     const fx = -sin * cp, fy = Math.sin(player.pitch), fz = -cos * cp;
     const px = player.x + cos * CAM.shoulder, pz = player.z - sin * CAM.shoulder, py = floor + CAM.pivot;
-    let room = CAM.dist;
+    // Where the first wall starts along the boom (floor-plan march, then a short binary search to find its edge).
+    let wall = Infinity;
     for (let i = 1; i <= 12; i++) {
       const t = (CAM.dist * i) / 12;
       if (hit(px - fx * t, pz - fz * t)) {
-        // Narrow down to where the wall actually starts: stepping in 22 cm jumps made the camera hop as you walked
-        // along a wall.
         let lo = (CAM.dist * (i - 1)) / 12;
         let hi = t;
         for (let n = 0; n < 5; n++) {
@@ -422,13 +422,16 @@ export function Walker({
           if (hit(px - fx * mid, pz - fz * mid)) hi = mid;
           else lo = mid;
         }
-        room = Math.max(CAM.min, lo - 0.3);
+        wall = lo;
         break;
       }
     }
     const ceiling = set.h ? floor + set.h - 0.15 : Infinity;
-    if (fy < 0) room = Math.min(room, Math.max(CAM.min, (ceiling - py) / -fy));
-    player.camDist = room < player.camDist ? room : player.camDist + (room - player.camDist) * (1 - Math.exp(-4 * dt));
+    if (fy < 0) wall = Math.min(wall, (ceiling - py) / -fy + 0.3);
+    // Pull in fast, hold, ease back out slowly (camboom.ts): walking along a wall no longer pumps the zoom.
+    const soft = wall < Infinity ? Math.max(CAM.min, wall - 0.3) : CAM.dist;
+    const hard = wall < Infinity ? Math.max(CAM.min, wall - 0.12) : CAM.dist;
+    player.camDist = stepBoom(boom.current, CAM.dist, soft, hard, dt);
     camera.position.set(px - fx * player.camDist, py - fy * player.camDist, pz - fz * player.camDist);
     camera.rotation.set(player.pitch, player.yaw, 0);
     const lean = player.lean;
