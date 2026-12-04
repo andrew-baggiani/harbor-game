@@ -47,7 +47,8 @@ COMPLIANCE RECORD
 - It is training and its record, not a guarantee against breaches or of passing an audit.
 
 FOR ADMINS
-- Admin portal: invite people, set due dates, send reminders, track progress, optional team leaderboard (display names only), evidence pack and CSV exports.
+- Admin portal: invite people, send reminders, track progress, optional team leaderboard (display names only), evidence pack and CSV exports.
+- Training program, per client: the work week (Monday to Friday, about 64 minutes) is always required; the weekend, AI at work and AI agents are each switched on or off (anything off stays available as an optional extra). Pace: monthly (one shift a month, the default, about 10 to 15 minutes a month), weekly, or a sprint (everything due within 2 to 6 weeks of joining, or by a fixed date such as an audit). Dates count from the day each person is invited, so new hires are enrolled automatically with the same runway. MSPs set a default program for all new clients; each client's admin can change theirs. Role tracks are assigned per person. The recommended default is the work week, the weekend and AI at work, monthly.
 - Sign-in is a one-time link to a work email. No passwords.
 
 PRICING

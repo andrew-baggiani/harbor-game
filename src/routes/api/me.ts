@@ -4,6 +4,7 @@ import { finishedShifts, homeOrg, skipsOrder } from "@/server/db";
 import { canPlay, isOwner } from "@/server/billing";
 import { json } from "@/server/http";
 import { brandForOrg } from "@/server/brand";
+import { learnerProgram } from "@/server/program";
 
 // Who is signed in, and where they belong. { user: null } for anonymous visitors.
 export const Route = createFileRoute("/api/me")({
@@ -22,6 +23,8 @@ export const Route = createFileRoute("/api/me")({
           // Shifts unlock in order (src/content/week/order.ts): what this person has finished, and whether they skip it.
           done: await finishedShifts(ctx.db, user.id),
           allShifts: skipsOrder(ctx.access, owner),
+          // Their org's training program and the day their schedule started.
+          program: learnerOrg ? await learnerProgram(ctx.db, user.id, learnerOrg) : null,
           learnerOrg,
           // The MSP's own name and logo, for the learner's screens.
           brand: await brandForOrg(ctx.db, learnerOrg),

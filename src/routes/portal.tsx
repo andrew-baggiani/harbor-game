@@ -244,6 +244,7 @@ function SideNav({
             <NavItem icon={<Home />} label="Overview" current={view.kind === "partner" && view.section === "overview"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "overview" })} />
             <NavItem icon={<Building />} label="Clients" badge={orgs ? String(orgs.length) : undefined} current={view.kind === "partner" && view.section === "clients"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "clients" })} />
             <NavItem icon={<Shield />} label="Evidence" current={view.kind === "partner" && view.section === "evidence"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "evidence" })} />
+            <NavItem icon={<Calendar />} label="Default program" current={view.kind === "partner" && view.section === "program"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "program" })} />
 
             <div className="mt-6 px-2">
               <div className="flex items-center justify-between">

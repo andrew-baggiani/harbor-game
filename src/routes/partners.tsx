@@ -22,7 +22,8 @@ export const Route = createFileRoute("/partners")({
 const TERMS = [
   ["$1.25", "per active learner, per month", "Billed monthly to you. Ex-employees and unused seats are never billed. Set your own client price."],
   ["25 seats", "free for your own team (NFR)", "Train your staff and demo it live to prospects, for as long as you're a partner."],
-  ["1 portal", "for every client you manage", "Invite people, set due dates, send reminders and export records per client, from one place."],
+  ["1 portal", "for every client you manage", "Invite people, send reminders and export records per client, from one place."],
+  ["Your program", "per client, or one default for all", "Pick what's required (AI shifts optional) and the pace: monthly, weekly, or a sprint before an audit. New hires enroll themselves on day one."],
 ] as const;
 
 const PILOT = [
@@ -35,7 +36,7 @@ const PILOT = [
 const STEPS = [
   "Apply below with your work email. Founding partners get their portal right away, and client pilots switch on once we confirm you're an MSP, usually the same business day. Personal email addresses are reviewed by hand.",
   "Play Monday's shift with your team on your free seats. It takes about twenty minutes.",
-  "Add your first client. Their team gets an invite with their own company name in it, and you get the record.",
+  "Set your default program once, then add your first client. Their team gets an invite with their own company name in it, the schedule runs itself, and you get the record.",
 ] as const;
 
 function Partners() {
@@ -65,7 +66,7 @@ function Partners() {
         </section>
 
         <section aria-label="Partner terms" className="mx-auto max-w-[1240px] px-6 md:px-10">
-          <dl className="grid gap-10 border-t border-site-rule pt-12 lg:grid-cols-3">
+          <dl className="grid gap-10 border-t border-site-rule pt-12 sm:grid-cols-2 xl:grid-cols-4">
             {TERMS.map(([big, small, body]) => (
               <div key={big}>
                 <dt>

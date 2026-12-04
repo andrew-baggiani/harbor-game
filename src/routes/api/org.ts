@@ -4,6 +4,7 @@ import { addLearners, assertOrgAdmin, createMagicLink, createOrg, normEmail, org
 import { sendMagicLink } from "@/server/email";
 import { bad, isLocal, json, readJson } from "@/server/http";
 import { brandForOrg } from "@/server/brand";
+import { cleanProgram, type Program } from "@/content/week/program";
 
 type Body = {
   action?: "create" | "invite" | "remind" | "campaign" | "settings" | "displayName" | "track";
@@ -16,6 +17,10 @@ type Body = {
   domain?: string;
   emails?: string;
   dueAt?: string | null;
+  /** The training program: required shifts, pace, sprint window in days. */
+  shifts?: string[];
+  pace?: string;
+  windowDays?: number;
   leaderboardEnabled?: boolean;
   displayName?: string | null;
 };
@@ -103,7 +108,13 @@ export const Route = createFileRoute("/api/org")({
           if (body.action === "campaign") {
             const dueAt = body.dueAt ? Date.parse(body.dueAt) : null;
             if (body.dueAt && Number.isNaN(dueAt)) return bad("Bad due date");
-            return json(await setCampaign(db, access, body.orgId, dueAt));
+            const program = cleanProgram({
+              shifts: Array.isArray(body.shifts) ? body.shifts.map(String) : undefined,
+              pace: body.pace as Program["pace"],
+              windowDays: body.windowDays,
+              dueAt,
+            });
+            return json(await setCampaign(db, access, body.orgId, program));
           }
           if (body.action === "settings") {
             await setLeaderboardEnabled(db, access, body.orgId, !!body.leaderboardEnabled);

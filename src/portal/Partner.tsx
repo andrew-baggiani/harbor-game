@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, type Activity, type Brand, type PartnerOrg } from "@/site/portal-api";
 import type { OrgTab } from "@/portal/Org";
+import { ProgramEditor } from "@/portal/ProgramEditor";
+import { DEFAULT_PROGRAM, type Program } from "@/content/week/program";
 import { BillingCard } from "@/portal/Billing";
 import {
   Arrow,
@@ -31,7 +33,7 @@ import {
   type Tone,
 } from "@/portal/ui";
 
-export type PartnerSection = "overview" | "clients" | "evidence";
+export type PartnerSection = "overview" | "clients" | "evidence" | "program";
 
 type Props = {
   partnerId: string;
@@ -50,6 +52,7 @@ export function PartnerHome(props: Props) {
       {props.section === "overview" ? <Overview {...props} onAdd={() => setAdding(true)} /> : null}
       {props.section === "clients" ? <Clients {...props} onAdd={() => setAdding(true)} /> : null}
       {props.section === "evidence" ? <Evidence {...props} /> : null}
+      {props.section === "program" ? <DefaultProgram partnerId={props.partnerId} /> : null}
       <AddClient open={adding} onClose={() => setAdding(false)} partnerId={props.partnerId} onCreated={(id) => { props.reload(); props.openOrg(id); }} />
     </>
   );
@@ -605,5 +608,48 @@ function AddClient({ open, onClose, partnerId, onCreated }: { open: boolean; onC
         </button>
       </form>
     </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ default program for new clients */
+
+function DefaultProgram({ partnerId }: { partnerId: string }) {
+  const toast = useToast();
+  const [value, setValue] = useState<Program | null>(null);
+  useEffect(() => {
+    api<{ defaultProgram: Program }>(`/api/partner?partner=${encodeURIComponent(partnerId)}`)
+      .then((r) => setValue(r.defaultProgram))
+      .catch(() => setValue(DEFAULT_PROGRAM));
+  }, [partnerId]);
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="display text-[clamp(1.8rem,3.6vw,2.6rem)] font-extrabold" style={{ fontStretch: "118%" }}>
+          Default program
+        </h1>
+        <p className="mt-2 max-w-3xl text-site-mist">
+          What every new client starts on, and how fast. Each client's admin (or you, from their page) can still change theirs. Clients who already
+          chose a program keep it.
+        </p>
+      </div>
+      {value ? (
+        <ProgramEditor
+          value={value}
+          allowFixedDate={false}
+          saveLabel="Save default"
+          onSave={async (p) => {
+            try {
+              const r = await api<{ defaultProgram: Program }>("/api/partner", { action: "defaultProgram", partnerId, shifts: p.shifts, pace: p.pace, windowDays: p.windowDays });
+              setValue(r.defaultProgram);
+              toast("Default saved. New clients start on it.");
+            } catch (err) {
+              toast((err as Error).message, "err");
+            }
+          }}
+        />
+      ) : (
+        <div className="aurora h-[300px] animate-pulse" />
+      )}
+    </div>
   );
 }

@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Me } from "@/site/portal-api";
-import { lockFor, shiftName } from "@/content/week/order";
+import { shiftName } from "@/content/week/order";
+import { programLock } from "@/content/week/program";
+
+const dateOf = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
 /** Where a shift lives, in the same mode (game or click-through) as the page asking. */
 export function shiftHref(id: string, course: boolean): string {
@@ -18,7 +21,7 @@ export function shiftHref(id: string, course: boolean): string {
  */
 export const FREE_SHIFTS: string[] = [];
 
-type State = "checking" | "allowed" | "visitor" | "lapsed" | { locked: string };
+type State = "checking" | "allowed" | "visitor" | "lapsed" | { locked: string; opensAt?: number };
 
 export function AccessGate({ shift, children }: { shift: string; children: ReactNode }) {
   const [state, setState] = useState<State>("checking");
@@ -35,8 +38,8 @@ export function AccessGate({ shift, children }: { shift: string; children: React
         if (!live) return;
         if (me?.canPlay) {
           // Shifts open in order; admins and partners see them all.
-          const lock = me.allShifts ? { open: true as const } : lockFor(shift, me.done ?? []);
-          setState(lock.open ? "allowed" : { locked: lock.needs });
+          const lock = me.allShifts ? { open: true as const } : programLock(shift, me.done ?? [], me.program ? { ...me.program, now: Date.now() } : null);
+          setState(lock.open ? "allowed" : { locked: lock.needs, opensAt: "opensAt" in lock ? lock.opensAt : undefined });
         }
         else setState(me?.user ? "lapsed" : "visitor");
       })
@@ -48,6 +51,24 @@ export function AccessGate({ shift, children }: { shift: string; children: React
 
   if (state === "allowed") return <>{children}</>;
   if (state === "checking") return <div className="h-dvh w-full bg-[#07090e]" aria-busy="true" />;
+  if (typeof state === "object" && state.opensAt) {
+    return (
+      <div className="flex min-h-dvh w-full items-center justify-center bg-[#07090e] p-6 font-ui text-[#f4f0e6]">
+        <div className="w-full max-w-lg">
+          <p className="font-game text-xs tracking-[0.24em] text-[#c4a574]">DRY RUN CYBER</p>
+          <h1 className="mt-3 font-display text-4xl leading-tight">{shiftName(shift)} opens {dateOf(state.opensAt)}.</h1>
+          <p className="mt-4 text-[#d8d2c4]">
+            Your team takes the week one shift at a time, on a schedule your admin set. You're all caught up until then.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <a href="/week" className="rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]">
+              SEE YOUR WEEK
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (typeof state === "object") {
     const course = typeof window !== "undefined" && window.location.pathname.startsWith("/course/");
     return (
