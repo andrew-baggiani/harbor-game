@@ -9,7 +9,14 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import * as THREE from "three";
 import type { CheckItem } from "@/game/scenarios";
 import type { FalloutStep, ShiftDef, WeekBeat, WeekChoice } from "@/content/week/types";
-import { checkLearner, currentRun, logDecision, logShiftComplete, newShiftRun, resumeRun } from "@/game/telemetry";
+import {
+  checkLearner,
+  currentRun,
+  logDecision,
+  logShiftComplete,
+  newShiftRun,
+  resumeRun,
+} from "@/game/telemetry";
 import { ago, clearSave, readSave, watchAway, writeSave } from "@/game/save";
 import { saveFinds, saveWeek } from "@/game/weekplay/progress";
 import {
@@ -30,9 +37,38 @@ import {
 import { AppScreen } from "@/game/apps/AppScreen";
 import { ChangeCharacter } from "@/game/PlayerPicker";
 import { screenFor } from "@/content/week/screens";
-import { Alarm, BeaconProbe, BeatProp, beacon, CastFigure, PlayerBody, Decor, FindProp, Inspect, Papers, Poke, Puff, Room, ToyDots, Walker, approach, heldKind, player, propVerb, type Nearby } from "@/game/weekplay/Scene";
+import {
+  Alarm,
+  BeaconProbe,
+  BeatProp,
+  beacon,
+  CastFigure,
+  PlayerBody,
+  Decor,
+  FindProp,
+  Inspect,
+  Papers,
+  Poke,
+  Puff,
+  Room,
+  ToyDots,
+  Walker,
+  approach,
+  heldKind,
+  player,
+  propVerb,
+  type Nearby,
+} from "@/game/weekplay/Scene";
 import { HarborStage, MonitorArt, NightStage } from "@/game/weekplay/HarborStage";
-import { EMPTY_WORLD, WEEK_DAYS, changedSince, planted, seedStory, stageFor, type WorldState } from "@/content/week/world";
+import {
+  EMPTY_WORLD,
+  WEEK_DAYS,
+  changedSince,
+  planted,
+  seedStory,
+  stageFor,
+  type WorldState,
+} from "@/content/week/world";
 import { reportToIt } from "@/game/world";
 import { worldSet } from "@/game/weekplay/worldShift";
 import { BakedRoom, setRoomBounds } from "@/game/weekplay/BakedRoom";
@@ -58,6 +94,8 @@ type Bark = { id: number; who: string; text: string; tone: Tone };
 /** Fallout plays at 0.4x the scripted seconds so the player sees it while walking to the next beat. */
 const PACE = 400;
 const PASS = 0.8;
+/** Only runs resumed from before the check was removed show a check score. */
+const phaseHadCheck = (r: { ratio: number; passed: boolean }) => r.ratio < 1 || !r.passed;
 
 function shuffle<T>(list: T[]): T[] {
   const out = [...list];
@@ -73,7 +111,15 @@ function propImage(beat: WeekBeat, flipped: boolean): string | null {
   return file ? `/assets/textures/${file}` : null;
 }
 
-export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDef; onExit: () => void; world?: WorldState }) {
+export function ShiftGame({
+  shift,
+  onExit,
+  world: startWorld,
+}: {
+  shift: ShiftDef;
+  onExit: () => void;
+  world?: WorldState;
+}) {
   // The week so far (src/content/week/world.ts). Read once for the room; calls to IT update it.
   const [world, setWorld] = useState<WorldState>(startWorld ?? EMPTY_WORLD);
   const [stage] = useState(() => stageFor(startWorld ?? EMPTY_WORLD, shift.id));
@@ -94,7 +140,9 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
   const [near, setNear] = useState(false);
   const [fade, setFade] = useState(false);
   const [roomSet, setRoomSet] = useState(shift.beats[0].set);
-  const [result, setResult] = useState<{ score: number; ratio: number; passed: boolean } | null>(null);
+  const [result, setResult] = useState<{ score: number; ratio: number; passed: boolean } | null>(
+    null,
+  );
   const timers = useRef<number[]>([]);
   const barkId = useRef(0);
   const [nearItem, setNearItem] = useState<string | null>(null);
@@ -108,14 +156,22 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
     const key = (fxId.current += 1);
     setFx((list) => [...list.slice(-5), { ...f, key }]);
     // Papers stay on the floor for a while; the alarm is gone after its pulses.
-    timers.current.push(window.setTimeout(() => setFx((list) => list.filter((x) => x.key !== key)), f.kind === "papers" ? 30000 : 4000));
+    timers.current.push(
+      window.setTimeout(
+        () => setFx((list) => list.filter((x) => x.key !== key)),
+        f.kind === "papers" ? 30000 : 4000,
+      ),
+    );
   }, []);
   const lastProgress = useRef(Date.now());
   const greeted = useRef(false);
   const chatter = useRef(0);
 
   const beat = shift.beats[Math.min(index, shift.beats.length - 1)];
-  const set = useMemo(() => worldSet(SETS[roomSet], roomSet, shift.id, stage), [roomSet, shift.id, stage]);
+  const set = useMemo(
+    () => worldSet(SETS[roomSet], roomSet, shift.id, stage),
+    [roomSet, shift.id, stage],
+  );
   const spot = phase === "play" && beat.set === roomSet ? set.spots[beat.spot] : null;
   // Save after every decision and find, so a closed tab or a crash costs nothing.
   useEffect(() => {
@@ -151,7 +207,9 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
 
   const resume = (s: ShiftSave) => {
     resumeRun(s.runId);
-    const byId = new Map(shift.beats.flatMap((b) => b.scenario.choices.map((c) => [c.id, c] as const)));
+    const byId = new Map(
+      shift.beats.flatMap((b) => b.scenario.choices.map((c) => [c.id, c] as const)),
+    );
     const p: Record<string, WeekChoice> = {};
     for (const [k, id] of Object.entries(s.picked)) {
       const c = byId.get(id);
@@ -192,7 +250,12 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
     return FINDS.filter((f) => places.has(f.place));
   }, [shift]);
   const items = useMemo<Nearby[]>(
-    () => [...toysHere.map((t) => ({ id: t.id, x: t.x, z: t.z, r: t.r ?? 1.3 })), ...findsHere.filter((f) => !found[f.id]).map((f) => ({ id: f.id, x: f.x, z: f.z, r: f.r ?? 1.3 }))],
+    () => [
+      ...toysHere.map((t) => ({ id: t.id, x: t.x, z: t.z, r: t.r ?? 1.3 })),
+      ...findsHere
+        .filter((f) => !found[f.id])
+        .map((f) => ({ id: f.id, x: f.x, z: f.z, r: f.r ?? 1.3 })),
+    ],
     [toysHere, findsHere, found],
   );
   const itemToy = nearItem ? toysHere.find((t) => t.id === nearItem) : undefined;
@@ -215,7 +278,8 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
     placePlayer(shift.beats[0].set);
     const down = (e: KeyboardEvent) => {
       player.keys.add(e.code);
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code))
+        e.preventDefault();
     };
     const up = (e: KeyboardEvent) => player.keys.delete(e.code);
     const blur = () => player.keys.clear();
@@ -235,7 +299,9 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
     const id = (barkId.current += 1);
     const tone: Tone = bad === true ? "bad" : bad === false ? "good" : bad;
     setBarks((list) => [...list.slice(-3), { id, who, text, tone }]);
-    timers.current.push(window.setTimeout(() => setBarks((list) => list.filter((b) => b.id !== id)), 9000));
+    timers.current.push(
+      window.setTimeout(() => setBarks((list) => list.filter((b) => b.id !== id)), 9000),
+    );
   }, []);
 
   /** The player calls IT (the card on the intro, or the phone button). Reporting is always the right move. */
@@ -277,7 +343,13 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
         const press = toyPress(toy, n);
         if (press.line) {
           pushBark(toy.who ?? toy.label, press.line.text, "note");
-          sayLine(press.line.id, press.line.text, PLAY_VOICES[toy.who ?? ""] ?? "narrator", toy.who ?? toy.label, "chatter");
+          sayLine(
+            press.line.id,
+            press.line.text,
+            PLAY_VOICES[toy.who ?? ""] ?? "narrator",
+            toy.who ?? toy.label,
+            "chatter",
+          );
         }
         setPoke({ key: Date.now(), x: toy.x, y: toy.y, z: toy.z });
         if (press.papers)
@@ -289,7 +361,15 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
             z: toy.z + 0.35,
             floor: SETS[roomSet].harbor?.y ?? 0,
           });
-        if (press.puff) addFx({ kind: "puff", set: roomSet, x: toy.x, y: toy.y + 0.4, z: toy.z + 0.25, floor: SETS[roomSet].harbor?.y ?? 0 });
+        if (press.puff)
+          addFx({
+            kind: "puff",
+            set: roomSet,
+            x: toy.x,
+            y: toy.y + 0.4,
+            z: toy.z + 0.25,
+            floor: SETS[roomSet].harbor?.y ?? 0,
+          });
         playSfx(toySfx(toy, press.sfx), 0.7, () => blip(440 + (n % 3) * 90));
         return;
       }
@@ -414,7 +494,11 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.code === "KeyE" || e.code === "Enter" || e.code === "Space") && phase === "play" && !player.paused) {
+      if (
+        (e.code === "KeyE" || e.code === "Enter" || e.code === "Space") &&
+        phase === "play" &&
+        !player.paused
+      ) {
         if (nearItem) pokeItem(nearItem);
         else if (near) open();
       }
@@ -444,7 +528,14 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
             setShakes((m) => ({ ...m, [id]: performance.now() }));
             const floorY = SETS[beat.set].harbor?.y ?? 0;
             if (kind === "alarm") {
-              addFx({ kind: "alarm", set: beat.set, x: sp.x, y: sp.py + 0.25, z: sp.z, floor: floorY });
+              addFx({
+                kind: "alarm",
+                set: beat.set,
+                x: sp.x,
+                y: sp.py + 0.25,
+                z: sp.z,
+                floor: floorY,
+              });
               playSfx("sfx-alarm", 0.45, () => {
                 blip(220);
                 timers.current.push(window.setTimeout(() => blip(180), 220));
@@ -493,16 +584,44 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
       if (b.set !== roomSet) return;
       const cur = bySpot.get(b.spot);
       const live = Math.min(index, shift.beats.length - 1);
-      if (!cur || (i <= live && i > cur.i) || (cur.i > live && i < cur.i)) bySpot.set(b.spot, { b, i });
+      if (!cur || (i <= live && i > cur.i) || (cur.i > live && i < cur.i))
+        bySpot.set(b.spot, { b, i });
     });
     return [...bySpot.values()];
   }, [index, roomSet, shift]);
 
   const castBeat = phase === "play" || phase === "panel" ? beat : null;
-  const castSpot = castBeat && castBeat.cast && !castBeat.voiceOnly && castBeat.set === roomSet ? set.spots[castBeat.spot] : null;
+  const castSpot =
+    castBeat && castBeat.cast && !castBeat.voiceOnly && castBeat.set === roomSet
+      ? set.spots[castBeat.spot]
+      : null;
 
+  /** File the shift. Played shifts end here with no quiz: the decisions on the floor are the assessment. A ratio is only
+   *  passed in when an old saved run still has a knowledge check to finish. */
+  const finish = (ratio: number | null) => {
+    const beatsScore = Math.round(
+      shift.beats.reduce((sum, b) => sum + (picked[b.scenario.id]?.score ?? 0), 0) /
+        shift.beats.length,
+    );
+    const passed = ratio === null || ratio >= PASS;
+    saveWeek(shift.id, beatsScore, passed);
+    saveFinds(shift.id, Object.keys(found));
+    if (passed) clearSave(shift.id);
+    if (passed)
+      logShiftComplete(shift.id, {
+        onTask: timing.current.onTask,
+        exploring: timing.current.exploring,
+        finds: shiftFinds.filter((f) => found[f.id]).length,
+        findsTotal: shiftFinds.length,
+      });
+    setResult({ score: beatsScore, ratio: ratio ?? 1, passed });
+    setPhase("result");
+  };
   return (
-    <div className="relative h-dvh w-full select-none overflow-hidden bg-[#07090e] text-[#f4f0e6]" style={{ touchAction: "none" }}>
+    <div
+      className="relative h-dvh w-full select-none overflow-hidden bg-[#07090e] text-[#f4f0e6]"
+      style={{ touchAction: "none" }}
+    >
       <Canvas
         className="h-full w-full"
         dpr={[1, 1.5]}
@@ -536,15 +655,35 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
         <Decor set={set} />
         {stage === "breach" &&
           roomSet === "floor" &&
-          ["Desk_Monitor_Screens", "Desk_Monitor_Screens_Baked", "Monitor_Desk07_Screen", "MeetingRoom_TV_Screen"].map((n) => (
-            <MonitorArt key={n} name={n} prop={null} idleText="Your files are unavailable." flipped={false} />
+          [
+            "Desk_Monitor_Screens",
+            "Desk_Monitor_Screens_Baked",
+            "Monitor_Desk07_Screen",
+            "MeetingRoom_TV_Screen",
+          ].map((n) => (
+            <MonitorArt
+              key={n}
+              name={n}
+              prop={null}
+              idleText="Your files are unavailable."
+              flipped={false}
+            />
           ))}
         {Object.entries(set.spots)
           .filter(([, sp]) => sp.monitor)
           .map(([key, sp]) => {
             const shown = shownProps.find(({ b }) => b.spot === key);
             const prop = shown && shown.b.prop?.kind === "screen" ? shown.b.prop : null;
-            return <MonitorArt key={key} name={sp.monitor!} prop={prop} idle={set.idle} idleText={set.idleText} flipped={!!(shown && flipped[shown.b.scenario.id])} />;
+            return (
+              <MonitorArt
+                key={key}
+                name={sp.monitor!}
+                prop={prop}
+                idle={set.idle}
+                idleText={set.idleText}
+                flipped={!!(shown && flipped[shown.b.scenario.id])}
+              />
+            );
           })}
         {shownProps.map(({ b, i }) => (
           <BeatProp
@@ -577,19 +716,24 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
         )}
         {/* The coworker at the next desk who talks to you on floor 14 (the kayak, the chair spins) is always there to see,
             unless a beat is using that very spot. */}
-        {place === "f14" && roomSet === "floor" && castSpot !== set.spots.nextdesk && set.spots.nextdesk && (
-          <CastFigure
-            slot="next-desk"
-            x={set.spots.nextdesk.fx ?? set.spots.nextdesk.x}
-            z={set.spots.nextdesk.fz ?? set.spots.nextdesk.z}
-            y={set.harbor?.y ?? 0}
-          />
-        )}
+        {place === "f14" &&
+          roomSet === "floor" &&
+          castSpot !== set.spots.nextdesk &&
+          set.spots.nextdesk && (
+            <CastFigure
+              slot="next-desk"
+              x={set.spots.nextdesk.fx ?? set.spots.nextdesk.x}
+              z={set.spots.nextdesk.fz ?? set.spots.nextdesk.z}
+              y={set.harbor?.y ?? 0}
+            />
+          )}
         {findsHere.map((f) => (
           <FindProp key={f.id} find={f} found={!!found[f.id]} />
         ))}
         {poke && <Poke key={poke.key} x={poke.x} y={poke.y} z={poke.z} />}
-        {phase === "play" && <ToyDots toys={toysHere} poked={presses.current} player={() => player} />}
+        {phase === "play" && (
+          <ToyDots toys={toysHere} poked={presses.current} player={() => player} />
+        )}
         {fx
           .filter((f) => f.set === roomSet)
           .map((f) =>
@@ -615,11 +759,17 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
       </Canvas>
       {away && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#07090e]/80 p-5 font-ui">
-          <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#10141b] p-6 text-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#10141b] p-6 text-center"
+          >
             <h2 className="font-display text-3xl">Paused</h2>
             <p className="mt-3 text-[#d8d2c4]">
-              {away === "idle" ? "You've been away for a few minutes, so the shift paused." : "You switched away, so the shift paused."} Your progress is saved, and
-              time away doesn't count.
+              {away === "idle"
+                ? "You've been away for a few minutes, so the shift paused."
+                : "You switched away, so the shift paused."}{" "}
+              Your progress is saved, and time away doesn't count.
             </p>
             <button
               type="button"
@@ -636,19 +786,27 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
 
       <LookLayer active={phase === "play"} />
       {spot && !near && <Waypoint label={spot.label} />}
-      <div className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-500 ${fade ? "opacity-100" : "opacity-0"}`} />
+      <div
+        className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-500 ${fade ? "opacity-100" : "opacity-0"}`}
+      />
 
       <header className="pointer-events-none absolute left-4 top-4 right-4 flex items-start justify-between gap-4">
         <div>
           <p className="font-game text-xs tracking-[0.22em] text-[#c4a574]">
-            {shift.kind === "track" ? `${shift.day.toUpperCase()} TRACK` : shift.day.toUpperCase()} · {set.name.toUpperCase()}
+            {shift.kind === "track" ? `${shift.day.toUpperCase()} TRACK` : shift.day.toUpperCase()}{" "}
+            · {set.name.toUpperCase()}
           </p>
           <p className="mt-1 font-display text-xl">{shift.title}</p>
-          {phase === "play" && <p className="mt-2 max-w-[22rem] text-sm text-[#d8d2c4]">{beat.objective}</p>}
+          {phase === "play" && (
+            <p className="mt-2 max-w-[22rem] text-sm text-[#d8d2c4]">{beat.objective}</p>
+          )}
         </div>
         <div className="pointer-events-auto flex items-center gap-3">
           {shiftFinds.length > 0 && (
-            <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]" title="Security slip-ups spotted. Optional.">
+            <span
+              className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]"
+              title="Security slip-ups spotted. Optional."
+            >
               FINDS {shiftFinds.filter((f) => found[f.id]).length}/{shiftFinds.length}
             </span>
           )}
@@ -680,7 +838,11 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           >
             Click-through
           </a>
-          <button type="button" onClick={onExit} className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#d8d2c4] hover:bg-white/10">
+          <button
+            type="button"
+            onClick={onExit}
+            className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#d8d2c4] hover:bg-white/10"
+          >
             Leave
           </button>
         </div>
@@ -714,7 +876,8 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           onClick={open}
           className="absolute bottom-10 right-6 rounded-full bg-[#c4a574] sm:bottom-8 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 px-6 py-3 font-game text-base tracking-[0.12em] text-[#14110c] shadow-lg"
         >
-          {beat.cast && !beat.voiceOnly ? "TALK" : propVerb(beat.prop)} <span className="ml-2 hidden opacity-60 sm:inline">SPACE</span>
+          {beat.cast && !beat.voiceOnly ? "TALK" : propVerb(beat.prop)}{" "}
+          <span className="ml-2 hidden opacity-60 sm:inline">SPACE</span>
         </button>
       )}
 
@@ -724,7 +887,8 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           onClick={() => pokeItem(nearItem)}
           className="absolute bottom-10 right-6 rounded-full border border-[#c4a574]/60 bg-[#14110c]/85 sm:bottom-8 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 px-5 py-2.5 font-game text-sm tracking-[0.12em] text-[#e7c48a] shadow-lg backdrop-blur"
         >
-          {itemFind && !found[itemFind.id] ? "CHECK" : "POKE"} · {(itemToy?.label ?? itemFind?.label ?? "").toUpperCase()}{" "}
+          {itemFind && !found[itemFind.id] ? "CHECK" : "POKE"} ·{" "}
+          {(itemToy?.label ?? itemFind?.label ?? "").toUpperCase()}{" "}
           <span className="ml-1 hidden opacity-60 sm:inline">SPACE</span>
         </button>
       )}
@@ -743,7 +907,9 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
             <div
               className={`mt-5 rounded-xl border p-4 ${stage === "breach" ? "border-[#ff7a66]/40 bg-[#2a0f0f]/60" : stage === "contained" ? "border-[#7fd6a8]/30 bg-[#0d1f18]/60" : "border-[#c4a574]/30 bg-[#17140e]/70"}`}
             >
-              <p className="font-game text-xs tracking-[0.18em] text-[#d9bf8f]">{card.title.toUpperCase()}</p>
+              <p className="font-game text-xs tracking-[0.18em] text-[#d9bf8f]">
+                {card.title.toUpperCase()}
+              </p>
               <ul className="mt-2 space-y-1.5 text-[15px] text-[#ece6da]">
                 {card.lines.map((l) => (
                   <li key={l}>{l}</li>
@@ -762,8 +928,9 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
             </div>
           )}
           <p className="mt-5 text-sm text-[#a8a59c]">
-            Walk with WASD or the arrow keys, drag to look. On a phone, use the left thumb pad. The gold light marks what needs you. Press Space to talk, look
-            or poke. Poke around too: things react, and a few security slip-ups are hidden in every room.
+            Walk with WASD or the arrow keys, drag to look. On a phone, use the left thumb pad. The
+            gold light marks what needs you. Press Space to talk, look or poke. Poke around too:
+            things react, and a few security slip-ups are hidden in every room.
           </p>
           <ChangeCharacter className="mt-3 flex items-center gap-3 text-sm text-[#a8a59c] hover:text-[#f4f0e6]" />
           <p className="mt-2 text-sm text-[#a8a59c]">
@@ -804,18 +971,18 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
               </p>
             </div>
           ) : (
-          <button
-            type="button"
-            onClick={() => {
-              unlockAudio();
-              warmSounds();
-              if (needsBriefing()) setBriefing(true);
-              else setPhase("play");
-            }}
-            className="mt-6 rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]"
-          >
-            START THE SHIFT
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                unlockAudio();
+                warmSounds();
+                if (needsBriefing()) setBriefing(true);
+                else setPhase("play");
+              }}
+              className="mt-6 rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]"
+            >
+              START THE SHIFT
+            </button>
           )}
         </Overlay>
       )}
@@ -828,12 +995,29 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
         />
       )}
 
-      {phase === "panel" && <Panel beat={beat} flipped={!!flipped[beat.scenario.id]} pulled={!!beat.prop && beat.set === roomSet} onChoose={choose} />}
+      {phase === "panel" && (
+        <Panel
+          beat={beat}
+          flipped={!!flipped[beat.scenario.id]}
+          pulled={!!beat.prop && beat.set === roomSet}
+          onChoose={choose}
+        />
+      )}
 
       {phase === "wrap" && (
         <Overlay>
-          <h2 className="font-display text-3xl">That's {shift.kind === "track" ? "the track" : shift.kind === "ai" ? "the AI shift" : `${shift.day}`}.</h2>
-          <p className="mt-3 text-[#d8d2c4]">Some of tonight is still playing out. Give it a few seconds, or see how it went.</p>
+          <h2 className="font-display text-3xl">
+            That's{" "}
+            {shift.kind === "track"
+              ? "the track"
+              : shift.kind === "ai"
+                ? "the AI shift"
+                : `${shift.day}`}
+            .
+          </h2>
+          <p className="mt-3 text-[#d8d2c4]">
+            Some of tonight is still playing out. Give it a few seconds, or see how it went.
+          </p>
           <button
             type="button"
             onClick={() => setPhase("debrief")}
@@ -854,36 +1038,21 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
           time={{ ...timing.current }}
           world={world}
           stage={stage}
-          onNext={() => setPhase("check")}
+          onNext={() => finish(null)}
         />
       )}
-      {phase === "check" && (
-        <Check
-          items={shift.check}
-          onDone={(ratio) => {
-            const beatsScore = Math.round(shift.beats.reduce((sum, b) => sum + (picked[b.scenario.id]?.score ?? 0), 0) / shift.beats.length);
-            const passed = ratio >= PASS;
-            saveWeek(shift.id, beatsScore, passed);
-            saveFinds(shift.id, Object.keys(found));
-            if (passed) clearSave(shift.id);
-            if (passed)
-              logShiftComplete(shift.id, {
-                onTask: timing.current.onTask,
-                exploring: timing.current.exploring,
-                finds: shiftFinds.filter((f) => found[f.id]).length,
-                findsTotal: shiftFinds.length,
-              });
-            setResult({ score: beatsScore, ratio, passed });
-            setPhase("result");
-          }}
-        />
-      )}
+      {phase === "check" && <Check items={shift.check} onDone={(ratio) => finish(ratio)} />}
       {phase === "result" && result && (
         <Overlay>
-          <p className="font-game text-xs tracking-[0.22em] text-[#c4a574]">{result.passed ? "SHIFT FILED" : "ALMOST"}</p>
+          <p className="font-game text-xs tracking-[0.22em] text-[#c4a574]">
+            {result.passed ? "SHIFT FILED" : "ALMOST"}
+          </p>
           <h2 className="mt-2 font-display text-4xl">{result.score}%</h2>
           <p className="mt-2 text-[#d8d2c4]">
-            Decisions on the floor. Knowledge check: {Math.round(result.ratio * 100)}% {result.passed ? "(passed)" : `(need ${PASS * 100}%)`}.
+            Decisions on the floor.
+            {phaseHadCheck(result)
+              ? ` Knowledge check: ${Math.round(result.ratio * 100)}% ${result.passed ? "(passed)" : `(need ${PASS * 100}%)`}.`
+              : " Shift filed to your record."}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             {!result.passed && (
@@ -895,7 +1064,11 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
                 RETRY THE CHECK
               </button>
             )}
-            <button type="button" onClick={onExit} className="rounded-full border border-white/20 px-5 py-2.5 font-game tracking-[0.12em]">
+            <button
+              type="button"
+              onClick={onExit}
+              className="rounded-full border border-white/20 px-5 py-2.5 font-game tracking-[0.12em]"
+            >
               BACK TO THE WEEK
             </button>
           </div>
@@ -908,18 +1081,33 @@ export function ShiftGame({ shift, onExit, world: startWorld }: { shift: ShiftDe
 function Overlay({ children }: { children: React.ReactNode }) {
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#07090e]/80 p-5 backdrop-blur-sm">
-      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#10141b] p-6 shadow-2xl">{children}</div>
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#10141b] p-6 shadow-2xl">
+        {children}
+      </div>
     </div>
   );
 }
 
-function Panel({ beat, flipped, pulled, onChoose }: { beat: WeekBeat; flipped: boolean; pulled: boolean; onChoose: (c: WeekChoice) => void }) {
+function Panel({
+  beat,
+  flipped,
+  pulled,
+  onChoose,
+}: {
+  beat: WeekBeat;
+  flipped: boolean;
+  pulled: boolean;
+  onChoose: (c: WeekChoice) => void;
+}) {
   const img = propImage(beat, flipped);
   // The decision's real app screen (Copilot, Outlook, a phone call…), when it has one.
   const screen = screenFor(beat.scenario.id, flipped);
   const tall = beat.prop?.kind === "phone";
   const { prompt } = beat.scenario;
-  const choices = useMemo(() => runOrder(beat.scenario.choices, (c) => c.id), [beat.scenario.choices]);
+  const choices = useMemo(
+    () => runOrder(beat.scenario.choices, (c) => c.id),
+    [beat.scenario.choices],
+  );
   const [zoom, setZoom] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -954,7 +1142,11 @@ function Panel({ beat, flipped, pulled, onChoose }: { beat: WeekBeat; flipped: b
         ))}
       </div>
       {pulled && img && !screen && (
-        <button type="button" onClick={() => setZoom(true)} className="mt-3 text-sm text-[#a8a59c] underline-offset-4 hover:text-[#f4f0e6] hover:underline">
+        <button
+          type="button"
+          onClick={() => setZoom(true)}
+          className="mt-3 text-sm text-[#a8a59c] underline-offset-4 hover:text-[#f4f0e6] hover:underline"
+        >
           Read it up close <span className="hidden opacity-60 sm:inline">(Z)</span>
         </button>
       )}
@@ -964,21 +1156,33 @@ function Panel({ beat, flipped, pulled, onChoose }: { beat: WeekBeat; flipped: b
     // The app on screen, big and readable, with the question beside it. Same look in the room and in the course.
     return (
       <div className="absolute inset-0 z-20 flex items-end justify-center bg-[#07090e]/70 p-3 backdrop-blur-[2px] sm:items-center sm:p-6">
-        <div className={`grid max-h-full w-full gap-4 overflow-y-auto ${screen.kind === "phone" ? "max-w-4xl sm:grid-cols-[minmax(0,320px)_1fr]" : "max-w-[1400px] lg:grid-cols-[minmax(0,1fr)_380px]"} sm:items-center`}>
+        <div
+          className={`grid max-h-full w-full gap-4 overflow-y-auto ${screen.kind === "phone" ? "max-w-4xl sm:grid-cols-[minmax(0,320px)_1fr]" : "max-w-[1400px] lg:grid-cols-[minmax(0,1fr)_380px]"} sm:items-center`}
+        >
           <div>
             <AppScreen screen={screen} maxHeight={screen.kind === "phone" ? 640 : 720} />
             {screen.kind === "desktop" && (
-              <button type="button" onClick={() => setZoom(true)} className="mt-2 text-sm text-[#a8a59c] underline-offset-4 hover:text-[#f4f0e6] hover:underline lg:hidden">
+              <button
+                type="button"
+                onClick={() => setZoom(true)}
+                className="mt-2 text-sm text-[#a8a59c] underline-offset-4 hover:text-[#f4f0e6] hover:underline lg:hidden"
+              >
                 Read it up close
               </button>
             )}
           </div>
-          <div className="rounded-2xl border border-white/10 bg-[#10141b]/95 p-5 shadow-2xl">{question}</div>
+          <div className="rounded-2xl border border-white/10 bg-[#10141b]/95 p-5 shadow-2xl">
+            {question}
+          </div>
         </div>
         {zoom && (
           // Small screens: the desktop app at a readable size, scrolled sideways, tap the close button to go back.
           <div className="absolute inset-0 z-30 flex flex-col bg-[#07090e]/95">
-            <button type="button" onClick={() => setZoom(false)} className="self-end px-4 py-3 text-sm text-[#f4f0e6]">
+            <button
+              type="button"
+              onClick={() => setZoom(false)}
+              className="self-end px-4 py-3 text-sm text-[#f4f0e6]"
+            >
               Close ✕
             </button>
             <div className="min-h-0 flex-1 overflow-auto px-3 pb-6">
@@ -1001,8 +1205,15 @@ function Panel({ beat, flipped, pulled, onChoose }: { beat: WeekBeat; flipped: b
           </div>
         </div>
         {zoom && img && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#07090e]/85 p-4" onClick={() => setZoom(false)}>
-            <img src={img} alt="" className={`rounded-lg border border-white/10 ${tall ? "max-h-[88dvh]" : "max-h-[80dvh] max-w-full object-contain"}`} />
+          <div
+            className="absolute inset-0 z-30 flex items-center justify-center bg-[#07090e]/85 p-4"
+            onClick={() => setZoom(false)}
+          >
+            <img
+              src={img}
+              alt=""
+              className={`rounded-lg border border-white/10 ${tall ? "max-h-[88dvh]" : "max-h-[80dvh] max-w-full object-contain"}`}
+            />
           </div>
         )}
       </>
@@ -1058,7 +1269,8 @@ function Debrief({
     <Overlay>
       <h2 className="font-display text-3xl">Your night</h2>
       <p className="mt-1 text-sm text-[#a8a59c]">
-        {shift.beats.filter((b) => picked[b.scenario.id]?.ok).length} of {shift.beats.length} calls right. Here's what each one set off.
+        {shift.beats.filter((b) => picked[b.scenario.id]?.ok).length} of {shift.beats.length} calls
+        right. Here's what each one set off.
       </p>
       <ol className="relative mt-5 space-y-6 border-l border-white/15 pl-5">
         {shift.beats.map((b) => {
@@ -1069,7 +1281,11 @@ function Debrief({
           const tone = !c ? "#a8a59c" : c.ok ? "#7fd6a8" : "#ff7a66";
           return (
             <li key={b.scenario.id} className="relative">
-              <span aria-hidden="true" className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full ring-4 ring-[#0b0c10]" style={{ background: tone }} />
+              <span
+                aria-hidden="true"
+                className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full ring-4 ring-[#0b0c10]"
+                style={{ background: tone }}
+              />
               <p className="font-game text-xs tracking-[0.16em] text-[#a8a59c]">
                 {when !== undefined && <span className="mr-2 text-[#c4a574]">{clock(when)}</span>}
                 {b.scenario.prompt.who.toUpperCase()}
@@ -1081,21 +1297,30 @@ function Debrief({
                 <ul className="mt-2 space-y-1.5 border-l border-[#ff7a66]/40 pl-3 text-sm">
                   {steps.map((st, i) => (
                     <li key={i} className={st.flip ? "text-[#ffb3a7]" : "text-[#d8d2c4]"}>
-                      {when !== undefined && <span className="mr-2 font-game text-xs tracking-[0.1em] text-[#a8a59c]">{clock(when + (st.at * PACE) / 1000)}</span>}
+                      {when !== undefined && (
+                        <span className="mr-2 font-game text-xs tracking-[0.1em] text-[#a8a59c]">
+                          {clock(when + (st.at * PACE) / 1000)}
+                        </span>
+                      )}
                       <span className="font-semibold">{st.who}:</span> {st.text}
                     </li>
                   ))}
                 </ul>
               )}
               {c && <p className="mt-2 text-[15px] text-[#d8d2c4]">{c.debrief}</p>}
-              {c && !c.ok && right && <p className="mt-1 text-sm text-[#8fe0b4]">Next time: {right.label.toLowerCase()}.</p>}
+              {c && !c.ok && right && (
+                <p className="mt-1 text-sm text-[#8fe0b4]">
+                  Next time: {right.label.toLowerCase()}.
+                </p>
+              )}
             </li>
           );
         })}
       </ol>
       <WeekStory world={world} stage={stage} day={shift.id} />
       <p className="mt-5 text-sm text-[#a8a59c]">
-        On the decisions: {minutes(time.onTask)}. Exploring: {minutes(time.exploring)}. Exploring is recorded separately and never counts against you.
+        On the decisions: {minutes(time.onTask)}. Exploring: {minutes(time.exploring)}. Exploring is
+        recorded separately and never counts against you.
       </p>
       {finds.length > 0 && (
         <div className="mt-6 rounded-xl border border-[#7fd6a8]/25 bg-[#0d1f18]/60 p-4">
@@ -1112,15 +1337,22 @@ function Debrief({
             </ul>
           ) : (
             <p className="mt-2 text-sm text-[#d8d2c4]">
-              None spotted this time. There are {finds.length} security slip-ups hidden in tonight's rooms. Optional, and they don't count against you.
+              None spotted this time. There are {finds.length} security slip-ups hidden in tonight's
+              rooms. Optional, and they don't count against you.
             </p>
           )}
           {got.length > 0 && got.length < finds.length && (
-            <p className="mt-2 text-sm text-[#a8a59c]">{finds.length - got.length} still hiding. Play again to find them.</p>
+            <p className="mt-2 text-sm text-[#a8a59c]">
+              {finds.length - got.length} still hiding. Play again to find them.
+            </p>
           )}
         </div>
       )}
-      <button type="button" onClick={onNext} className="mt-6 rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]">
+      <button
+        type="button"
+        onClick={onNext}
+        className="mt-6 rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]"
+      >
         KNOWLEDGE CHECK
       </button>
     </Overlay>
@@ -1128,23 +1360,44 @@ function Debrief({
 }
 
 /** The week's thread in the debrief: what Monday planted, when it was called in, and what that changed. */
-function WeekStory({ world, stage, day }: { world: WorldState; stage: ReturnType<typeof stageFor>; day: string }) {
+function WeekStory({
+  world,
+  stage,
+  day,
+}: {
+  world: WorldState;
+  stage: ReturnType<typeof stageFor>;
+  day: string;
+}) {
   if (stage === "clean" || !planted(world)) return null;
   const story = seedStory(world);
   const r = world.reported;
-  const when = r ? `${r.day.charAt(0).toUpperCase()}${r.day.slice(1)} at ${new Date(r.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : null;
+  const when = r
+    ? `${r.day.charAt(0).toUpperCase()}${r.day.slice(1)} at ${new Date(r.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+    : null;
   let lines: string[];
   if (r && r.day !== "friday")
-    lines = [story, `You called IT on ${when}. One laptop reimaged, one password reset, and the foothold went nowhere. That call is the whole job.`];
+    lines = [
+      story,
+      `You called IT on ${when}. One laptop reimaged, one password reset, and the foothold went nowhere. That call is the whole job.`,
+    ];
   else if (day === "friday")
     lines = [
       story,
-      r ? `You called IT on ${when}, once it had already gone off. Late still helps: it shortens the outage.` : "Nobody reported it, so it sat quietly all week and went off tonight.",
+      r
+        ? `You called IT on ${when}, once it had already gone off. Late still helps: it shortens the outage.`
+        : "Nobody reported it, so it sat quietly all week and went off tonight.",
       "A call on Tuesday would have meant one reimaged laptop and a password reset, and tonight would have been an ordinary Friday.",
     ];
-  else lines = [story, "Something from that night is still in there. Reporting your own slip is the most useful call there is, and it never counts against you."];
+  else
+    lines = [
+      story,
+      "Something from that night is still in there. Reporting your own slip is the most useful call there is, and it never counts against you.",
+    ];
   return (
-    <div className={`mt-6 rounded-xl border p-4 ${r && r.day !== "friday" ? "border-[#7fd6a8]/25 bg-[#0d1f18]/60" : "border-[#ff7a66]/30 bg-[#2a0f0f]/50"}`}>
+    <div
+      className={`mt-6 rounded-xl border p-4 ${r && r.day !== "friday" ? "border-[#7fd6a8]/25 bg-[#0d1f18]/60" : "border-[#ff7a66]/30 bg-[#2a0f0f]/50"}`}
+    >
       <p className="font-game text-xs tracking-[0.18em] text-[#d9bf8f]">YOUR WEEK</p>
       <ul className="mt-2 space-y-1.5 text-sm text-[#ece6da]">
         {lines.map((l) => (
@@ -1208,7 +1461,11 @@ function Check({ items, onDone }: { items: CheckItem[]; onDone: (ratio: number) 
         })}
       </div>
       {shown && (
-        <button type="button" onClick={next} className="mt-5 rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]">
+        <button
+          type="button"
+          onClick={next}
+          className="mt-5 rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]"
+        >
           {at + 1 >= draw.length ? "FINISH" : "NEXT"}
         </button>
       )}
@@ -1232,7 +1489,10 @@ function LookLayer({ active }: { active: boolean }) {
       onPointerMove={(e) => {
         if (!last.current) return;
         player.yaw -= (e.clientX - last.current.x) * 0.004;
-        player.pitch = Math.max(-0.9, Math.min(0.6, player.pitch - (e.clientY - last.current.y) * 0.003));
+        player.pitch = Math.max(
+          -0.9,
+          Math.min(0.6, player.pitch - (e.clientY - last.current.y) * 0.003),
+        );
         last.current = { x: e.clientX, y: e.clientY };
       }}
       onPointerUp={() => (last.current = null)}
@@ -1277,7 +1537,11 @@ function TouchStick() {
     >
       <div
         className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/25"
-        style={knob ? { transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` } : undefined}
+        style={
+          knob
+            ? { transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }
+            : undefined
+        }
       />
     </div>
   );
@@ -1325,7 +1589,15 @@ function Waypoint({ label }: { label: string }) {
           y = Math.min(0.82, Math.max(0.14, y));
           el.style.left = `${x * 100}%`;
           el.style.top = `${y * 100}%`;
-          el.dataset.edge = edge ? (x <= 0.1 ? "left" : x >= 0.9 ? "right" : beacon.behind || y >= 0.82 ? "down" : "up") : "";
+          el.dataset.edge = edge
+            ? x <= 0.1
+              ? "left"
+              : x >= 0.9
+                ? "right"
+                : beacon.behind || y >= 0.82
+                  ? "down"
+                  : "up"
+            : "";
           if (dist.current) dist.current.textContent = `${Math.round(beacon.dist)} m`;
         }
       }
@@ -1335,11 +1607,17 @@ function Waypoint({ label }: { label: string }) {
     return () => cancelAnimationFrame(id);
   }, []);
   return (
-    <div ref={ref} className="waypoint pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center" style={{ opacity: 0 }}>
+    <div
+      ref={ref}
+      className="waypoint pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center"
+      style={{ opacity: 0 }}
+    >
       <span className="waypoint-arrow" aria-hidden="true" />
       <div className="mx-auto h-7 w-px bg-[#c4a574]" />
       <div className="mx-auto -mt-px h-1.5 w-1.5 rounded-full bg-[#c4a574]" />
-      <p className="mt-1.5 font-game text-[11px] tracking-[0.2em] text-[#c4a574] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{label.toUpperCase()}</p>
+      <p className="mt-1.5 font-game text-[11px] tracking-[0.2em] text-[#c4a574] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
+        {label.toUpperCase()}
+      </p>
       <p ref={dist} className="font-display text-sm tabular-nums text-[#f4f0e6]" />
     </div>
   );

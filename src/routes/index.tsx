@@ -939,7 +939,7 @@ function HowItWorks() {
                 Every choice, its outcome, the time, and the controls it maps to, in the client's
                 training record.
               </li>
-              <li>A short knowledge check at the end. Pass it and the shift counts as complete.</li>
+              <li>Finish the night and the shift counts as complete. The click-through version ends with a short knowledge check instead.</li>
               <li>
                 Wrong answers play out in the room instead of ending the shift. People can replay
                 any shift.
