@@ -791,7 +791,7 @@ export function ToyDots({
       dummy.scale.setScalar(show ? 1 : 0.0001);
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
-      const a = show ? 0.35 + 0.55 * near : 0;
+      const a = show ? 0.5 + 0.5 * near : 0;
       m.setColorAt(i, col.setRGB(0.91 * a, 0.77 * a, 0.54 * a));
     });
     m.instanceMatrix.needsUpdate = true;
@@ -804,7 +804,7 @@ export function ToyDots({
   if (!toys.length) return null;
   return (
     <instancedMesh key={toys.length} ref={mesh} args={[undefined, undefined, toys.length]}>
-      <planeGeometry args={[0.11, 0.11]} />
+      <planeGeometry args={[0.15, 0.15]} />
       <meshBasicMaterial map={sparkTexture()} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
     </instancedMesh>
   );

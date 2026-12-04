@@ -32,7 +32,8 @@ import { Key, TitleScreen } from "@/game/TitleScreen";
 import { blip, caption, say, stopVoices, unlockAudio } from "@/game/audio";
 import { nightPath, reportLines, scoreOf } from "@/game/story";
 import { exportRecord } from "@/game/records";
-import { cameraFollows, markerNow, toggleCameraFollow } from "@/game/sim";
+import { cameraFollows, markerNow, toggleCameraFollow, useSpot } from "@/game/sim";
+import { PokeGlow } from "@/game/pokeglow";
 import { keys, useHarbor, world, fleet } from "@/game/state";
 import { ShareButton } from "@/components/share-button";
 import { OrgBoard } from "@/game/OrgBoard";
@@ -70,6 +71,14 @@ export function Harbor({
     const down = (event: KeyboardEvent) => {
       if (event.repeat && (event.code.startsWith("Digit") || event.code.startsWith("Numpad")))
         return;
+      // Holding Space or Enter mustn't skip through a conversation the press just opened.
+      if (
+        event.repeat &&
+        (event.code === "Space" || event.code === "Enter" || event.code === "KeyE")
+      ) {
+        event.preventDefault();
+        return;
+      }
       press(event.code, true);
       if (
         [
@@ -142,6 +151,7 @@ export function Harbor({
         </Suspense>
         <People />
         <Marker />
+        <PokeGlow at={useSpot} />
         <MondayFinds />
         <Trail />
         <Rain />
@@ -606,7 +616,11 @@ function Hud({
         >
           <button
             type="button"
-            className="border border-[#c4a574]/50 bg-[#0c0d0f]/85 px-5 py-2.5 font-game text-2xl font-semibold tracking-wide text-[#f4f0e6]"
+            className={
+              /^E\s+·/.test(prompt)
+                ? "drc-poke border border-[#e8c48a] bg-[#14110c]/90 px-5 py-2.5 font-game text-2xl font-semibold tracking-wide text-[#fff4dc]"
+                : "border border-[#c4a574]/50 bg-[#0c0d0f]/85 px-5 py-2.5 font-game text-2xl font-semibold tracking-wide text-[#f4f0e6]"
+            }
             onClick={() => {
               unlockAudio();
               world.wantInteract = true;
@@ -629,33 +643,51 @@ function Hud({
             <p className="mt-3 font-display text-2xl text-balance text-[#f4f0e6] md:text-[1.7rem]">
               {talk.text}
             </p>
-            <div className="mt-4 flex flex-col">
-              {talk.choices.map((choice, index) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  className={
-                    index === pick
-                      ? "flex min-h-12 items-center gap-3 border-t border-[#c4a574] bg-[#c4a574]/10 text-left text-[#f4f0e6]"
-                      : "flex min-h-12 items-center gap-3 border-t border-white/10 text-left text-[#f4f0e6] hover:bg-white/5"
-                  }
-                  onClick={() => {
-                    blip(640);
-                    useHarbor.getState().choose(choice.id);
-                  }}
-                  onMouseEnter={() => {
-                    world.choice = index;
-                    setPick(index);
-                  }}
-                >
-                  <span className="w-6 font-display text-[#c4a574]">{index + 1}</span>
-                  <span>{choice.label}</span>
-                </button>
-              ))}
-              <p className="mt-3 text-[10px] tracking-[0.16em] text-[#a8a59c]">
-                TAP A LINE · ARROWS AND ENTER ALSO WORK
-              </p>
-            </div>
+            {talk.choices.length === 1 ? (
+              // One reply isn't a choice: no numbered list, just carry on (Space, Enter, or a click).
+              <button
+                type="button"
+                className="mt-4 flex min-h-12 w-full items-center gap-3 border-t border-white/10 pt-3 text-left text-[#d9d4c8] hover:text-[#f4f0e6]"
+                onClick={() => {
+                  blip(640);
+                  useHarbor.getState().choose(talk.choices[0].id);
+                }}
+              >
+                {!coarse && <Key wide>Space</Key>}
+                <span className="italic">“{talk.choices[0].label}”</span>
+                <span className="ml-auto text-[10px] tracking-[0.2em] text-[#c4a574]">
+                  CONTINUE ▸
+                </span>
+              </button>
+            ) : (
+              <div className="mt-4 flex flex-col">
+                {talk.choices.map((choice, index) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    className={
+                      index === pick
+                        ? "flex min-h-12 items-center gap-3 border-t border-[#c4a574] bg-[#c4a574]/10 text-left text-[#f4f0e6]"
+                        : "flex min-h-12 items-center gap-3 border-t border-white/10 text-left text-[#f4f0e6] hover:bg-white/5"
+                    }
+                    onClick={() => {
+                      blip(640);
+                      useHarbor.getState().choose(choice.id);
+                    }}
+                    onMouseEnter={() => {
+                      world.choice = index;
+                      setPick(index);
+                    }}
+                  >
+                    <span className="w-6 font-display text-[#c4a574]">{index + 1}</span>
+                    <span>{choice.label}</span>
+                  </button>
+                ))}
+                <p className="mt-3 text-[10px] tracking-[0.16em] text-[#a8a59c]">
+                  TAP A LINE · ARROWS AND ENTER ALSO WORK
+                </p>
+              </div>
+            )}
           </div>
         </div>
       ) : null}

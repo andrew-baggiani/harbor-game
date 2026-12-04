@@ -37,6 +37,7 @@ import {
 import { AppScreen } from "@/game/apps/AppScreen";
 import { ChangeCharacter } from "@/game/PlayerPicker";
 import { screenFor } from "@/content/week/screens";
+import { PokeGlow, type GlowSpot } from "@/game/pokeglow";
 import {
   Alarm,
   BeaconProbe,
@@ -260,6 +261,22 @@ export function ShiftGame({
   );
   const itemToy = nearItem ? toysHere.find((t) => t.id === nearItem) : undefined;
   const itemFind = nearItem ? findsHere.find((f) => f.id === nearItem) : undefined;
+  // What Space would act on right now glows (pokeglow.tsx): the thing you can poke, or the beat when you're at it.
+  const glowAt = (): GlowSpot => {
+    const floor = set.harbor?.y ?? 0;
+    const it = itemToy ?? itemFind;
+    if (it) return { x: it.x, y: it.y, z: it.z, s: 0.8, floor };
+    if (!near || !spot) return null;
+    if (beat.cast && !beat.voiceOnly)
+      return {
+        x: spot.fx ?? spot.x + 0.9,
+        y: floor + 1.15,
+        z: spot.fz ?? spot.z + 1.1,
+        s: 1.3,
+        floor,
+      };
+    return { x: spot.x, y: spot.py + 0.15, z: spot.z, s: 0.8, floor };
+  };
 
   const placePlayer = useCallback((kind: typeof roomSet) => {
     const s = SETS[kind];
@@ -734,6 +751,7 @@ export function ShiftGame({
         {phase === "play" && (
           <ToyDots toys={toysHere} poked={presses.current} player={() => player} />
         )}
+        {phase === "play" && <PokeGlow at={glowAt} />}
         {fx
           .filter((f) => f.set === roomSet)
           .map((f) =>
@@ -874,10 +892,12 @@ export function ShiftGame({
         <button
           type="button"
           onClick={open}
-          className="absolute bottom-10 right-6 rounded-full bg-[#c4a574] sm:bottom-8 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 px-6 py-3 font-game text-base tracking-[0.12em] text-[#14110c] shadow-lg"
+          className="drc-poke absolute bottom-10 right-6 rounded-full bg-[#e0bd84] sm:bottom-8 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 px-6 py-3 font-game text-base tracking-[0.12em] text-[#14110c] shadow-lg"
         >
-          {beat.cast && !beat.voiceOnly ? "TALK" : propVerb(beat.prop)}{" "}
-          <span className="ml-2 hidden opacity-60 sm:inline">SPACE</span>
+          <span className="mr-2 hidden rounded border border-[#14110c]/40 px-1.5 py-0.5 text-xs sm:inline">
+            SPACE
+          </span>
+          {beat.cast && !beat.voiceOnly ? "TALK" : propVerb(beat.prop)}
         </button>
       )}
 
@@ -885,11 +905,13 @@ export function ShiftGame({
         <button
           type="button"
           onClick={() => pokeItem(nearItem)}
-          className="absolute bottom-10 right-6 rounded-full border border-[#c4a574]/60 bg-[#14110c]/85 sm:bottom-8 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 px-5 py-2.5 font-game text-sm tracking-[0.12em] text-[#e7c48a] shadow-lg backdrop-blur"
+          className="drc-poke absolute bottom-10 right-6 rounded-full border border-[#e8c48a] bg-[#14110c]/90 sm:bottom-8 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 px-5 py-2.5 font-game text-sm tracking-[0.12em] text-[#e7c48a] shadow-lg backdrop-blur"
         >
+          <span className="mr-2 hidden rounded border border-[#e8c48a]/60 px-1.5 py-0.5 text-xs text-[#fff4dc] sm:inline">
+            SPACE
+          </span>
           {itemFind && !found[itemFind.id] ? "CHECK" : "POKE"} ·{" "}
-          {(itemToy?.label ?? itemFind?.label ?? "").toUpperCase()}{" "}
-          <span className="ml-1 hidden opacity-60 sm:inline">SPACE</span>
+          {(itemToy?.label ?? itemFind?.label ?? "").toUpperCase()}
         </button>
       )}
 
