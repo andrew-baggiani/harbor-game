@@ -6,6 +6,7 @@ import { bad, isLocal, json, readJson } from "@/server/http";
 import { brandForOrg } from "@/server/brand";
 import { cleanProgram, type Program } from "@/content/week/program";
 import { sendOrgReport } from "@/server/report";
+import { readImport } from "@/server/directory";
 
 type Body = {
   action?: "create" | "invite" | "remind" | "campaign" | "settings" | "displayName" | "track" | "reportPreview";
@@ -34,8 +35,12 @@ export const Route = createFileRoute("/api/org")({
         guard(async () => {
           const ctx = await requireAccess(request);
           if (ctx instanceof Response) return ctx;
-          const orgId = new URL(request.url).searchParams.get("org");
+          const q = new URL(request.url).searchParams;
+          const orgId = q.get("org");
           if (!orgId) return bad("org required");
+          // ?import=<id>: the people a directory import found, for the admin to choose from.
+          const imp = q.get("import");
+          if (imp) return json((await readImport(ctx.db, ctx.access, orgId, imp)) ?? { provider: null, people: [] });
           return json(await orgDetail(ctx.db, ctx.access, orgId));
         }),
       POST: async ({ request }) =>

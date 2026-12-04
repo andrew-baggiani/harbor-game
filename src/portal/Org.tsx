@@ -1,5 +1,5 @@
 // One organization: people, leaderboard, training plan, settings.
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BillingCard } from "@/portal/Billing";
 import { ProgramEditor } from "@/portal/ProgramEditor";
 import { PACES, programDone } from "@/content/week/program";
@@ -73,9 +73,58 @@ export function useBoard(orgId: string) {
   return board;
 }
 
+/**
+ * Where a directory import came back to (?o=<org>&import=<id>), read when the portal first loads: the portal tidies
+ * its address bar before this client's page mounts.
+ */
+const LANDED_IMPORT = (() => {
+  if (typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search);
+  const id = q.get("import");
+  const failed = q.get("import_error");
+  return id || failed ? { org: q.get("o"), id, failed } : null;
+})();
+
 export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Props) {
   const toast = useToast();
   const [d, setD] = useState<OrgDetail | null>(null);
+  // Back from a directory import (?import=<id>): open the invite sheet with the people found, ready to review.
+  const [imported, setImported] = useState<{ emails: string; note: string } | null>(null);
+  // Read on first render: the portal tidies its address bar straight after, which drops these.
+  const [pendingImport] = useState(() => (LANDED_IMPORT?.org === orgId ? LANDED_IMPORT : null));
+  const handledImport = useRef(false);
+  useEffect(() => {
+    if (!d || !pendingImport || handledImport.current) return;
+    handledImport.current = true;
+    const { id, failed } = pendingImport;
+    if (failed) {
+      toast(
+        failed === "denied"
+          ? "The directory didn't share its people. Your admin may need to approve read access, or try the other provider."
+          : failed === "config"
+            ? "Directory import isn't set up for that provider yet."
+            : "The directory import didn't finish. Try again.",
+        "err",
+      );
+      return;
+    }
+    void api<{ provider: string | null; people: { email: string; name: string | null; enrolled: boolean }[] }>(
+      `/api/org?org=${encodeURIComponent(orgId)}&import=${encodeURIComponent(id!)}`,
+    ).then((r) => {
+      if (!r.provider) return toast("That import has expired. Run it again.", "err");
+      const dom = d?.org.domain?.toLowerCase() ?? null;
+      const fresh = r.people.filter((p) => !p.enrolled);
+      const pick = fresh.filter((p) => !dom || p.email.endsWith(`@${dom}`));
+      const src = r.provider === "google" ? "Google Workspace" : "Microsoft 365";
+      setImported({
+        emails: pick.map((p) => p.email).join("\n"),
+        note: `Found ${r.people.length} ${r.people.length === 1 ? "person" : "people"} in ${src}. ${pick.length} selected${dom ? ` at ${dom}` : ""}${r.people.length - fresh.length ? `; ${r.people.length - fresh.length} already on the team` : ""}. Remove anyone who shouldn't train (shared mailboxes, service accounts), then invite.`,
+      });
+      setInviting(true);
+    }).catch((err: Error) => toast(err.message, "err"));
+    // d is read once it's loaded; re-run when it arrives so the domain filter applies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, !!d, pendingImport]);
   const [err, setErr] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const load = useCallback(() => {
@@ -260,6 +309,8 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
         orgId={orgId}
         domain={d.org.domain}
         onDone={refresh}
+        preset={imported?.emails}
+        note={imported?.note}
       />
     </div>
   );
@@ -311,18 +362,24 @@ function People({
   const [tracksFor, setTracksFor] = useState<Learner | null>(null);
   const [q, setQ] = useState("");
   const toast = useToast();
+  // Status against the whole program: finished means every required shift, not just Monday.
+  const status = (p: Learner): Learner["monday"] => {
+    const fin = [...(p.monday === "Complete" ? ["monday"] : []), ...Object.entries(p.week ?? {}).filter(([, v]) => v === "Complete").map(([k]) => k)];
+    if (programDone(d.program, fin)) return "Complete";
+    return p.monday !== "Not started" || Object.keys(p.week ?? {}).length ? "In progress" : "Not started";
+  };
   const counts = {
     all: people.length,
-    Complete: people.filter((p) => p.monday === "Complete").length,
-    "In progress": people.filter((p) => p.monday === "In progress").length,
-    "Not started": people.filter((p) => p.monday === "Not started").length,
+    Complete: people.filter((p) => status(p) === "Complete").length,
+    "In progress": people.filter((p) => status(p) === "In progress").length,
+    "Not started": people.filter((p) => status(p) === "Not started").length,
   };
   const shown = people.filter(
     (p) =>
-      (filter === "all" || p.monday === filter) &&
+      (filter === "all" || status(p) === filter) &&
       `${p.email} ${p.displayName ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()),
   );
-  const notStarted = people.filter((p) => p.monday === "Not started");
+  const notStarted = people.filter((p) => status(p) === "Not started");
 
   async function remind(emails: string[]) {
     try {
@@ -473,7 +530,7 @@ function People({
                 </button>
               </span>
               <div className="hidden w-[150px] 2xl:block">
-                {p.monday === "Not started" ? (
+                {status(p) === "Not started" ? (
                   <span className="text-sm text-site-dim">–</span>
                 ) : (
                   <>
@@ -493,11 +550,11 @@ function People({
               <div className="flex shrink-0 flex-col items-end gap-1 sm:w-[118px]">
                 <Pill
                   tone={
-                    p.monday === "Complete" ? "mint" : p.monday === "In progress" ? "violet" : "dim"
+                    status(p) === "Complete" ? "mint" : status(p) === "In progress" ? "violet" : "dim"
                   }
                   dot
                 >
-                  {p.monday === "Complete" ? "Finished" : p.monday}
+                  {status(p) === "Complete" ? "Finished" : status(p)}
                 </Pill>
                 <span className="text-[12px] text-site-dim">
                   {p.monday !== "Not started" ? `${p.score}/${MAX} · ` : ""}
@@ -780,14 +837,29 @@ function Invite({
   orgId,
   domain,
   onDone,
+  preset,
+  note,
 }: {
   open: boolean;
   onClose: () => void;
   orgId: string;
   domain: string | null;
   onDone: () => void;
+  /** Emails to start with (from a directory import). */
+  preset?: string;
+  note?: string | null;
 }) {
   const [text, setText] = useState("");
+  useEffect(() => {
+    if (preset) setText(preset);
+  }, [preset]);
+  const [providers, setProviders] = useState<{ microsoft: boolean; google: boolean }>({ microsoft: false, google: false });
+  useEffect(() => {
+    fetch("/api/auth/providers")
+      .then((r) => r.json() as Promise<{ microsoft: boolean; google: boolean }>)
+      .then(setProviders)
+      .catch(() => {});
+  }, []);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const parsed = useMemo(() => {
@@ -830,6 +902,27 @@ function Invite({
       hint="Each person gets their own link to Monday. No passwords to set up."
     >
       <form onSubmit={submit} className="space-y-4">
+        {providers.microsoft || providers.google ? (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+            <p className="text-sm font-semibold">Import from the company directory</p>
+            <p className="mt-1 text-[13px] text-site-dim">
+              Read-only, once. You pick who to invite; nothing is synced or stored beyond the list.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {providers.microsoft ? (
+                <a href={`/api/auth/oauth/start?provider=microsoft&import=${encodeURIComponent(orgId)}`} className={btn.ghost}>
+                  Microsoft 365
+                </a>
+              ) : null}
+              {providers.google ? (
+                <a href={`/api/auth/oauth/start?provider=google&import=${encodeURIComponent(orgId)}`} className={btn.ghost}>
+                  Google Workspace
+                </a>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        {note ? <p className="rounded-xl bg-site-violet/10 px-3.5 py-2.5 text-sm text-site-paper ring-1 ring-site-violet/30">{note}</p> : null}
         <label htmlFor="emails" className="block text-sm font-semibold">
           Work emails
         </label>
