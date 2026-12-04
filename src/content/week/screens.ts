@@ -90,7 +90,7 @@ export const SCREENS: Record<string, BeatScreens> = {
       tag: "INTERNAL",
       cols: ["Customer", "Contact", "Email", "Phone", "Annual spend"],
       rows: [
-        ["Northwind Freight", "A. Patel", "a.patel@northwind.example", "555 0141", "$412,000"],
+        ["Kittredge Freight", "A. Patel", "a.patel@kittredge.example", "555 0141", "$412,000"],
         ["Bayline Cold Store", "R. Okafor", "rokafor@bayline.example", "555 0177", "$188,500"],
         ["Pier 9 Marine", "S. Lund", "slund@pier9.example", "555 0102", "$96,300"],
         ["Keel & Co", "M. Duarte", "m.duarte@keel.example", "555 0163", "$71,900"],
@@ -200,7 +200,7 @@ export const SCREENS: Record<string, BeatScreens> = {
         subject: "RE: RE: Account reconciliation",
         time: "Fri 16:40",
         banner: { tone: "warn", text: "This thread includes a recipient outside your organization: dana.r@gmail.example" },
-        body: ["Full list below so we can close it out tonight.", "Northwind Freight · acct 0091 4471 2210", "Bayline Cold Store · acct 0091 4471 8834", "Pier 9 Marine · acct 0091 4471 1902", "(… 40 more)"],
+        body: ["Full list below so we can close it out tonight.", "Kittredge Freight · acct 0091 4471 2210", "Bayline Cold Store · acct 0091 4471 8834", "Pier 9 Marine · acct 0091 4471 1902", "(… 40 more)"],
       },
     }),
     b: desk({
@@ -531,7 +531,7 @@ export const SCREENS: Record<string, BeatScreens> = {
         app: "terminal",
         title: "mail-sender-pro · send log",
         lines: [
-          { text: "send → orders@northwind.example   bcc → archive@mailrelay-sync.example", tone: "danger" },
+          { text: "send → orders@kittredge.example   bcc → archive@mailrelay-sync.example", tone: "danger" },
           { text: "send → rokafor@bayline.example    bcc → archive@mailrelay-sync.example", tone: "danger" },
           { text: "send → slund@pier9.example        bcc → archive@mailrelay-sync.example", tone: "danger" },
           { text: "… 1,904 messages, every one copied to the same outside address", tone: "warn" },
@@ -551,8 +551,8 @@ export const SCREENS: Record<string, BeatScreens> = {
         ["Approvals asked", "0"],
       ],
       log: [
-        { time: "21:02", text: "Emailed Northwind Freight: \"We're pleased to offer a 30-day extension…\"", hot: true },
-        { time: "21:05", text: "Updated Payment tracker: Northwind due date +30 days", hot: true },
+        { time: "21:02", text: "Emailed Kittredge Freight: \"We're pleased to offer a 30-day extension…\"", hot: true },
+        { time: "21:05", text: "Updated Payment tracker: Kittredge due date +30 days", hot: true },
         { time: "21:09", text: "Emailed Bayline Cold Store: \"We're pleased to offer a 30-day extension…\"" },
         { time: "21:10", text: "Updated Payment tracker: Bayline due date +30 days" },
       ],
@@ -562,7 +562,7 @@ export const SCREENS: Record<string, BeatScreens> = {
       file: "Payment_Tracker.xlsx",
       cols: ["Vendor", "Amount", "Due", "Changed by"],
       rows: [
-        ["Northwind Freight", "$41,200", "Jan 14 (+30)", "Vendor Follow-up Agent"],
+        ["Kittredge Freight", "$41,200", "Jan 14 (+30)", "Vendor Follow-up Agent"],
         ["Bayline Cold Store", "$18,850", "Jan 16 (+30)", "Vendor Follow-up Agent"],
         ["Pier 9 Marine", "$9,630", "Jan 19 (+30)", "Vendor Follow-up Agent"],
         ["Keel & Co", "$7,190", "Jan 21 (+30)", "Vendor Follow-up Agent"],
@@ -722,7 +722,7 @@ export const SCREENS: Record<string, BeatScreens> = {
     a: desk({
       app: "console",
       product: "Accounts payable",
-      crumbs: ["Vendors", "Northwind Freight", "Bank details"],
+      crumbs: ["Vendors", "Kittredge Freight", "Bank details"],
       title: "Pending change: bank details",
       subtitle: "Requested by Sam Ortiz · today 15:12",
       fields: [
@@ -736,7 +736,7 @@ export const SCREENS: Record<string, BeatScreens> = {
     b: desk({
       app: "console",
       product: "Accounts payable",
-      crumbs: ["Vendors", "Northwind Freight", "Bank details"],
+      crumbs: ["Vendors", "Kittredge Freight", "Bank details"],
       title: "Approved",
       banner: { tone: "danger", text: "Approved under your login. Tomorrow's $41,200 goes to the new account." },
       fields: [
