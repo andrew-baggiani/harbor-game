@@ -12,7 +12,15 @@ import { presses as mondayPresses, useMondayPlay } from "@/game/mondayPlay";
 import { FindProp, Papers, Puff, ToyDots } from "@/game/weekplay/Scene";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
-import { EffectComposer, Bloom, Vignette, ToneMapping, SMAA, BrightnessContrast, HueSaturation } from "@react-three/postprocessing";
+import {
+  EffectComposer,
+  Bloom,
+  Vignette,
+  ToneMapping,
+  SMAA,
+  BrightnessContrast,
+  HueSaturation,
+} from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { Marker, People, Rain, Rig, Sky, Trail } from "@/game/draw";
@@ -23,8 +31,7 @@ import { focusActive } from "@/game/focus";
 import { Key, TitleScreen } from "@/game/TitleScreen";
 import { blip, caption, say, stopVoices, unlockAudio } from "@/game/audio";
 import { nightPath, reportLines, scoreOf } from "@/game/story";
-import { drawKnowledgeCheck, type CheckItem } from "@/game/scenarios";
-import { exportRecord, gradeKnowledge } from "@/game/records";
+import { exportRecord } from "@/game/records";
 import { cameraFollows, markerNow, toggleCameraFollow } from "@/game/sim";
 import { keys, useHarbor, world, fleet } from "@/game/state";
 import { ShareButton } from "@/components/share-button";
@@ -37,7 +44,9 @@ function LoadBar() {
   const width = Math.max(6, Math.min(100, progress));
   return (
     <div className="pointer-events-none absolute right-6 bottom-6 z-40 w-56">
-      <p className="mb-1.5 text-right font-game text-xs tracking-[0.2em] text-[#a8a59c] uppercase">Loading the waterfront</p>
+      <p className="mb-1.5 text-right font-game text-xs tracking-[0.2em] text-[#a8a59c] uppercase">
+        Loading the waterfront
+      </p>
       <div className="h-1 w-full overflow-hidden bg-[#1a1c20]">
         <div className="h-full bg-[#c4a574]" style={{ width: `${width}%` }} />
       </div>
@@ -45,7 +54,13 @@ function LoadBar() {
   );
 }
 
-export function Harbor({ callsign, onDone }: { callsign: string; onDone: (score: number, clean: boolean) => void }) {
+export function Harbor({
+  callsign,
+  onDone,
+}: {
+  callsign: string;
+  onDone: (score: number, clean: boolean) => void;
+}) {
   const quality = useQuality();
   const lookDrag = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => stopVoices, []);
@@ -53,9 +68,24 @@ export function Harbor({ callsign, onDone }: { callsign: string; onDone: (score:
     useHarbor.getState().reset();
     useMondayPlay.getState().reset();
     const down = (event: KeyboardEvent) => {
-      if (event.repeat && (event.code.startsWith("Digit") || event.code.startsWith("Numpad"))) return;
+      if (event.repeat && (event.code.startsWith("Digit") || event.code.startsWith("Numpad")))
+        return;
       press(event.code, true);
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "KeyW", "KeyA", "KeyS", "KeyD", "Enter"].includes(event.code)) event.preventDefault();
+      if (
+        [
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "Space",
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "Enter",
+        ].includes(event.code)
+      )
+        event.preventDefault();
     };
     const up = (event: KeyboardEvent) => press(event.code, false);
     const blur = () => {
@@ -87,7 +117,12 @@ export function Harbor({ callsign, onDone }: { callsign: string; onDone: (score:
         frameloop="demand"
         shadows={{ type: THREE.PCFShadowMap }}
         camera={{ fov: 46, near: 0.12, far: 480, position: [0, 2.6, 10] }}
-        gl={{ antialias: true, powerPreference: "high-performance", stencil: false, preserveDrawingBuffer: true }}
+        gl={{
+          antialias: true,
+          powerPreference: "high-performance",
+          stencil: false,
+          preserveDrawingBuffer: true,
+        }}
         onCreated={({ gl }) => {
           gl.outputColorSpace = THREE.SRGBColorSpace;
           gl.toneMapping = THREE.NoToneMapping; // the effect chain tone-maps (see ToneFallback)
@@ -117,14 +152,14 @@ export function Harbor({ callsign, onDone }: { callsign: string; onDone: (score:
         <MondayIdle />
         <MondayKeep />
         {quality.effects && (
-        <EffectComposer enableNormalPass={false} multisampling={0}>
-          <Bloom intensity={0.22} luminanceThreshold={0.78} luminanceSmoothing={0.2} mipmapBlur />
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-          <BrightnessContrast brightness={0.01} contrast={0.05} />
-          <HueSaturation saturation={0} />
-          <Vignette offset={0.28} darkness={0.28} />
-          <SMAA />
-        </EffectComposer>
+          <EffectComposer enableNormalPass={false} multisampling={0}>
+            <Bloom intensity={0.22} luminanceThreshold={0.78} luminanceSmoothing={0.2} mipmapBlur />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+            <BrightnessContrast brightness={0.01} contrast={0.05} />
+            <HueSaturation saturation={0} />
+            <Vignette offset={0.28} darkness={0.28} />
+            <SMAA />
+          </EffectComposer>
         )}
       </Canvas>
       <PerfOverlay />
@@ -136,7 +171,9 @@ export function Harbor({ callsign, onDone }: { callsign: string; onDone: (score:
           unlockAudio();
           const target = event.target as HTMLElement;
           if (target.closest("button, a, input, textarea, [data-touch]")) return;
-          const coarse = window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches;
+          const coarse =
+            window.matchMedia("(pointer: coarse)").matches ||
+            window.matchMedia("(hover: none)").matches;
           if (coarse && event.clientX < window.innerWidth * 0.42) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           lookDrag.current = { x: event.clientX, y: event.clientY };
@@ -238,69 +275,6 @@ function storeTalk() {
   return useHarbor.getState().talk != null;
 }
 
-function KnowledgeGate({ onPassed }: { onPassed: () => void }) {
-  const [items, setItems] = useState<CheckItem[]>(() => drawKnowledgeCheck(8));
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<{ id: string; choice: string }[]>([]);
-  const [missed, setMissed] = useState<{ correct: number; asked: number } | null>(null);
-  const item = items[index];
-  const pick = (choice: string) => {
-    if (!item) return;
-    const next = [...answers, { id: item.id, choice }];
-    if (index + 1 < items.length) {
-      setAnswers(next);
-      setIndex(index + 1);
-      return;
-    }
-    const graded = gradeKnowledge(items, next);
-    if (graded.passed) onPassed();
-    else setMissed({ correct: graded.correct, asked: graded.asked });
-  };
-  const retry = () => {
-    setItems(drawKnowledgeCheck(8));
-    setIndex(0);
-    setAnswers([]);
-    setMissed(null);
-  };
-  return (
-    <div className="absolute inset-0 z-30 flex items-end justify-start bg-[#07090e]/70 p-4 md:items-center md:p-10">
-      <div className="w-full max-w-lg select-none border border-white/10 bg-[#0c0d0f]/95 p-6 md:p-8">
-        <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">KNOWLEDGE CHECK · 7 OF 8 TO PASS</p>
-        {missed ? (
-          <>
-            <h2 className="mt-2 font-display text-5xl text-[#f4f0e6]">
-              {missed.correct}/{missed.asked}
-            </h2>
-            <p className="mt-3 text-sm text-[#a8a59c]">That is under 7 of 8. The questions change. Try again.</p>
-            <button type="button" className="mt-6 min-h-11 border border-[#c4a574] px-4 text-sm" onClick={retry}>
-              Try again
-            </button>
-          </>
-        ) : item ? (
-          <>
-            <p className="mt-2 text-[10px] tracking-[0.16em] text-[#a8a59c]">
-              {index + 1} / {items.length}
-            </p>
-            <h2 className="mt-2 font-display text-3xl text-balance text-[#f4f0e6]">{item.prompt}</h2>
-            <div className="mt-5 flex flex-col border-t border-white/10">
-              {item.choices.map((choice) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  className="min-h-12 border-b border-white/10 text-left text-sm text-[#f4f0e6]"
-                  onClick={() => pick(choice.id)}
-                >
-                  {choice.label}
-                </button>
-              ))}
-            </div>
-          </>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function pinName(beat: string) {
   if (beat === "tower" || beat === "door") return "Harbor Tower";
   if (beat === "lobby" || beat === "down") return "Elevator";
@@ -334,7 +308,11 @@ function RideFade() {
     return () => cancelAnimationFrame(id);
   }, []);
   return (
-    <div ref={veil} className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black" style={{ opacity: 0 }}>
+    <div
+      ref={veil}
+      className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black"
+      style={{ opacity: 0 }}
+    >
       <div className="flex items-center gap-5 font-game text-[#f4f0e6]">
         <span ref={arrow} className="text-4xl text-[#c4a574]" />
         <p ref={floor} className="min-w-[3ch] text-center text-8xl font-bold tabular-nums" />
@@ -367,7 +345,9 @@ function Waypoint({ beat }: { beat: string }) {
           el.style.top = `${y * 100}%`;
           if (label.current) {
             const spot = markerNow();
-            const dist = spot ? Math.hypot(world.px - spot.x, world.py - spot.y, world.pz - spot.z) : 0;
+            const dist = spot
+              ? Math.hypot(world.px - spot.x, world.py - spot.y, world.pz - spot.z)
+              : 0;
             label.current.textContent = `${Math.max(0, Math.round(dist))} m`;
           }
         }
@@ -378,17 +358,24 @@ function Waypoint({ beat }: { beat: string }) {
     return () => cancelAnimationFrame(id);
   }, []);
   return (
-    <div ref={ref} className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center">
+    <div
+      ref={ref}
+      className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center"
+    >
       <div className="mx-auto h-7 w-px bg-[#c4a574]" />
       <div className="mx-auto -mt-px h-1.5 w-1.5 rounded-full bg-[#c4a574]" />
-      <p className="mt-1.5 text-[10px] tracking-[0.2em] text-[#c4a574]">{pinName(beat).toUpperCase()}</p>
+      <p className="mt-1.5 text-[10px] tracking-[0.2em] text-[#c4a574]">
+        {pinName(beat).toUpperCase()}
+      </p>
       <p ref={label} className="font-display text-sm tabular-nums text-[#f4f0e6]" />
     </div>
   );
 }
 
 function CameraToggle() {
-  const [follow, setFollow] = useState(() => (typeof window === "undefined" ? true : cameraFollows()));
+  const [follow, setFollow] = useState(() =>
+    typeof window === "undefined" ? true : cameraFollows(),
+  );
   return (
     <button
       type="button"
@@ -401,8 +388,13 @@ function CameraToggle() {
   );
 }
 
-function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, clean: boolean) => void }) {
-  const [checked, setChecked] = useState(false);
+function Hud({
+  callsign,
+  onDone,
+}: {
+  callsign: string;
+  onDone: (score: number, clean: boolean) => void;
+}) {
   const beat = useHarbor((s) => s.beat);
   const talk = useHarbor((s) => s.talk);
   const bark = useHarbor((s) => s.bark);
@@ -419,9 +411,6 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
   const [speed, setSpeed] = useState(0);
   const [spoken, setSpoken] = useState({ who: "", text: "" });
   const [pick, setPick] = useState(0);
-  useEffect(() => {
-    if (!report) setChecked(false);
-  }, [report]);
   useEffect(() => {
     void checkLearner();
   }, []);
@@ -545,20 +534,39 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
     <>
       <div className="pointer-events-none absolute left-4 top-4 w-[min(22rem,calc(100%-6.5rem))] md:left-6 md:top-6">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">MONDAY · {callsign || "HARBOR"}</p>
+          <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">
+            MONDAY · {callsign || "HARBOR"}
+          </p>
           <p className="tabular-nums text-xs text-[#a8a59c]">{clock}</p>
         </div>
-        <p className="mt-1 font-game text-2xl leading-tight font-semibold text-balance text-[#f4f0e6] md:text-[1.8rem]">{objective}</p>
+        <p className="mt-1 font-game text-2xl leading-tight font-semibold text-balance text-[#f4f0e6] md:text-[1.8rem]">
+          {objective}
+        </p>
         {spoken.who && !focusActive() && !talk ? (
           <div className="mt-3 max-w-md border border-[#c4a574]/40 bg-[#0c0d0f]/80 px-3 py-2">
-            <p className="text-[10px] tracking-[0.18em] text-[#c4a574]">{spoken.who.toUpperCase()}</p>
+            <p className="text-[10px] tracking-[0.18em] text-[#c4a574]">
+              {spoken.who.toUpperCase()}
+            </p>
             <p className="mt-1 text-sm leading-snug text-[#f4f0e6]">{spoken.text}</p>
           </div>
         ) : null}
         <ol className="mt-3 flex gap-3">
           {steps.map(([name, done]) => (
-            <li key={name} className={done ? "text-[10px] tracking-[0.14em] text-[#c4a574]" : "text-[10px] tracking-[0.14em] text-[#6e6a62]"}>
-              <span className={done ? "mb-1 block h-px w-full bg-[#c4a574]" : "mb-1 block h-px w-full bg-white/15"} />
+            <li
+              key={name}
+              className={
+                done
+                  ? "text-[10px] tracking-[0.14em] text-[#c4a574]"
+                  : "text-[10px] tracking-[0.14em] text-[#6e6a62]"
+              }
+            >
+              <span
+                className={
+                  done
+                    ? "mb-1 block h-px w-full bg-[#c4a574]"
+                    : "mb-1 block h-px w-full bg-white/15"
+                }
+              />
               {name.toUpperCase()}
             </li>
           ))}
@@ -591,7 +599,9 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
       {prompt && !talk && !boot ? (
         <div
           className={
-            coarse ? "absolute inset-x-0 bottom-48 z-30 flex justify-center px-16" : "absolute inset-x-0 bottom-24 z-30 flex justify-center md:bottom-16"
+            coarse
+              ? "absolute inset-x-0 bottom-48 z-30 flex justify-center px-16"
+              : "absolute inset-x-0 bottom-24 z-30 flex justify-center md:bottom-16"
           }
         >
           <button
@@ -616,7 +626,9 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
           <div className="w-full max-w-xl border border-white/10 bg-[#0c0d0f]/92 p-5">
             <p className="text-[10px] tracking-[0.2em] text-[#c4a574]">{talk.who.toUpperCase()}</p>
             <p className="mt-1 text-xs text-[#a8a59c]">{talk.role}</p>
-            <p className="mt-3 font-display text-2xl text-balance text-[#f4f0e6] md:text-[1.7rem]">{talk.text}</p>
+            <p className="mt-3 font-display text-2xl text-balance text-[#f4f0e6] md:text-[1.7rem]">
+              {talk.text}
+            </p>
             <div className="mt-4 flex flex-col">
               {talk.choices.map((choice, index) => (
                 <button
@@ -640,13 +652,14 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
                   <span>{choice.label}</span>
                 </button>
               ))}
-              <p className="mt-3 text-[10px] tracking-[0.16em] text-[#a8a59c]">TAP A LINE · ARROWS AND ENTER ALSO WORK</p>
+              <p className="mt-3 text-[10px] tracking-[0.16em] text-[#a8a59c]">
+                TAP A LINE · ARROWS AND ENTER ALSO WORK
+              </p>
             </div>
           </div>
         </div>
       ) : null}
-      {report && !checked ? <KnowledgeGate onPassed={() => setChecked(true)} /> : null}
-      {report && checked ? (
+      {report ? (
         <div className="absolute inset-0 flex items-end justify-start bg-[#07090e]/55 p-4 md:items-center md:p-10">
           <div className="w-full max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto border border-white/10 bg-[#0c0d0f]/95 p-6 md:p-8">
             <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">MONDAY CLOSED</p>
@@ -654,7 +667,10 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
             <p className="mt-2 font-display text-4xl tabular-nums text-[#f4f0e6]">{scored.score}</p>
             <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] tracking-[0.08em] text-[#d9d4c8]">
               {Object.entries(scored.skills).map(([skill, value]) => (
-                <li key={skill} className="flex justify-between gap-3 border-b border-white/10 py-1">
+                <li
+                  key={skill}
+                  className="flex justify-between gap-3 border-b border-white/10 py-1"
+                >
                   <span>{skill}</span>
                   <span className="tabular-nums text-[#c4a574]">{value}</span>
                 </li>
@@ -669,13 +685,20 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
                       <span
                         aria-hidden="true"
                         className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-[#0c0d0f]"
-                        style={{ background: e.kind === "fallout" ? "#ff7a66" : e.ok ? "#7fd6a8" : "#e7b2a4" }}
+                        style={{
+                          background:
+                            e.kind === "fallout" ? "#ff7a66" : e.ok ? "#7fd6a8" : "#e7b2a4",
+                        }}
                       />
                       <p className="font-game text-[11px] tracking-[0.14em] text-[#a8a59c] uppercase">
                         <span className="mr-2 tabular-nums text-[#c4a574]">{hhmm(e.minute)}</span>
                         {e.who}
                       </p>
-                      <p className={`text-sm ${e.kind === "fallout" ? "text-[#ffb3a7]" : e.ok ? "text-[#f4f0e6]" : "text-[#e7b2a4]"}`}>{e.text}</p>
+                      <p
+                        className={`text-sm ${e.kind === "fallout" ? "text-[#ffb3a7]" : e.ok ? "text-[#f4f0e6]" : "text-[#e7b2a4]"}`}
+                      >
+                        {e.text}
+                      </p>
                     </li>
                   ))}
                 </ol>
@@ -683,7 +706,10 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
             ) : (
               <ul className="mt-6 space-y-2 border-t border-white/10 pt-4">
                 {lines.map((line) => (
-                  <li key={line.text} className={line.ok ? "text-sm text-[#f4f0e6]" : "text-sm text-[#e7b2a4]"}>
+                  <li
+                    key={line.text}
+                    className={line.ok ? "text-sm text-[#f4f0e6]" : "text-sm text-[#e7b2a4]"}
+                  >
                     {line.text}
                   </li>
                 ))}
@@ -695,7 +721,9 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
                 <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto pr-1 text-sm text-[#d9d4c8]">
                   {missedSigns.slice(0, 8).map((m, i) => (
                     <li key={i}>
-                      <span className="mr-2 font-game text-xs tracking-[0.14em] text-[#a8a59c] uppercase">{m.beat}</span>
+                      <span className="mr-2 font-game text-xs tracking-[0.14em] text-[#a8a59c] uppercase">
+                        {m.beat}
+                      </span>
                       {m.why}
                     </li>
                   ))}
@@ -711,7 +739,11 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
                 text={`Harbor Monday — ${scored.title}. ${scored.score}.`}
                 path={nightPath(flags)}
               />
-              <button type="button" className="min-h-11 border border-white/20 px-4 text-sm" onClick={() => exportRecord(callsign, flags)}>
+              <button
+                type="button"
+                className="min-h-11 border border-white/20 px-4 text-sm"
+                onClick={() => exportRecord(callsign, flags)}
+              >
                 Export record
               </button>
               <button
@@ -735,14 +767,23 @@ function Hud({ callsign, onDone }: { callsign: string; onDone: (score: number, c
           <div className="w-full max-w-xs border border-white/10 bg-[#0c0d0f] p-6">
             <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">PAUSED</p>
             <p className="mt-2 font-display text-4xl">Monday</p>
-            <p className="mt-2 text-sm text-[#a8a59c]">Progress is saved. Time paused doesn't count.</p>
+            <p className="mt-2 text-sm text-[#a8a59c]">
+              Progress is saved. Time paused doesn't count.
+            </p>
             <div className="mt-5 flex flex-col border-t border-white/10">
-              <button type="button" className="min-h-12 border-b border-white/10 text-left" onClick={() => useHarbor.getState().setPaused(false)}>
+              <button
+                type="button"
+                className="min-h-12 border-b border-white/10 text-left"
+                onClick={() => useHarbor.getState().setPaused(false)}
+              >
                 Resume
               </button>
               <CameraToggle />
               <ChangeCharacter className="flex min-h-12 items-center justify-between border-b border-white/10 text-left" />
-              <a href="/course/monday" className="flex min-h-12 items-center justify-between border-b border-white/10">
+              <a
+                href="/course/monday"
+                className="flex min-h-12 items-center justify-between border-b border-white/10"
+              >
                 <span>Switch to click-through</span>
                 <span className="text-sm text-[#a8a59c]">Same decisions, no walking</span>
               </a>
@@ -799,7 +840,9 @@ function useCoarse() {
   const [on, setOn] = useState(false);
   useEffect(() => {
     const query = () => {
-      const coarse = window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches;
+      const coarse =
+        window.matchMedia("(pointer: coarse)").matches ||
+        window.matchMedia("(hover: none)").matches;
       setOn(coarse);
     };
     query();
@@ -816,7 +859,9 @@ function Touch({ driving }: { driving: boolean }) {
   return (
     <>
       <MoveStick driving={driving} />
-      <p className="pointer-events-none absolute bottom-36 right-24 text-[10px] tracking-[0.2em] text-[#a8a59c]">DRAG TO LOOK</p>
+      <p className="pointer-events-none absolute bottom-36 right-24 text-[10px] tracking-[0.2em] text-[#a8a59c]">
+        DRAG TO LOOK
+      </p>
       <div data-touch className="absolute bottom-6 right-4 z-20 flex flex-col items-center gap-3">
         <button
           type="button"
@@ -928,7 +973,9 @@ function MoveStick({ driving }: { driving: boolean }) {
       ) : (
         <div className="absolute bottom-8 left-5 h-28 w-28 rounded-full border border-white/35 bg-black/40">
           <div className="absolute left-1/2 top-1/2 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/30" />
-          <p className="absolute inset-x-0 bottom-2 text-center text-[10px] tracking-[0.18em] text-[#f4f0e6]">{driving ? "DRIVE" : "MOVE"}</p>
+          <p className="absolute inset-x-0 bottom-2 text-center text-[10px] tracking-[0.18em] text-[#f4f0e6]">
+            {driving ? "DRIVE" : "MOVE"}
+          </p>
         </div>
       )}
     </div>
@@ -940,11 +987,21 @@ function MondayFinds() {
   const bursts = useMondayPlay((st) => st.bursts);
   return (
     <>
-      {bursts.map((b) => (b.kind === "puff" ? <Puff key={b.key} x={b.x} y={b.y} z={b.z} /> : <Papers key={b.key} x={b.x} y={b.y} z={b.z} floor={b.floor} />))}
+      {bursts.map((b) =>
+        b.kind === "puff" ? (
+          <Puff key={b.key} x={b.x} y={b.y} z={b.z} />
+        ) : (
+          <Papers key={b.key} x={b.x} y={b.y} z={b.z} floor={b.floor} />
+        ),
+      )}
       {MONDAY_FINDS.map((f) => (
         <FindProp key={f.id} find={f} found={!!found[f.id]} />
       ))}
-      <ToyDots toys={MONDAY_TOYS} poked={mondayPresses} player={() => ({ x: world.px, z: world.pz, y: world.py })} />
+      <ToyDots
+        toys={MONDAY_TOYS}
+        poked={mondayPresses}
+        player={() => ({ x: world.px, z: world.pz, y: world.py })}
+      />
     </>
   );
 }
@@ -980,7 +1037,8 @@ function SharpEye() {
         </ul>
       ) : (
         <p className="mt-2 text-sm text-[#a8a59c]">
-          {MONDAY_FINDS.length} security slip-ups are hidden in the lobby and on 14. Optional. Play again and poke around.
+          {MONDAY_FINDS.length} security slip-ups are hidden in the lobby and on 14. Optional. Play
+          again and poke around.
         </p>
       )}
     </div>
