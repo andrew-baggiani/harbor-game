@@ -23,8 +23,6 @@ export const LEVELS = [
   { dpr: 0.85, effects: false, shadows: false },
 ] as const;
 
-const MAX_LIGHTS = 8;
-
 type Stats = { fps: number; ms: number; calls: number; tris: number; lights: number; dpr: number; gpu: string; textures: number; geometries: number };
 
 type PerfState = {
@@ -124,6 +122,14 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
     return () => cancelAnimationFrame(raf);
   }, [gl, invalidate]);
 
+  // Test hook: how many shader programs exist (a jump mid-play means a compile stall) and the visible lights by type.
+  useEffect(() => {
+    (window as unknown as { __drcGl?: unknown }).__drcGl = {
+      programs: () => gl.info.programs?.length ?? 0,
+      lights: () => visibleLights(scene),
+    };
+  }, [gl, scene]);
+
   // Count frames; the window below turns them into fps.
   useFrame(() => {
     frames.current += 1;
@@ -215,6 +221,20 @@ function gpuName(gl: THREE.WebGLRenderer): string {
   }
 }
 
+/** Lights the renderer will actually use this frame (itself and every parent visible), by kind. */
+function visibleLights(scene: THREE.Scene) {
+  const n = { point: 0, spot: 0, directional: 0, hemi: 0 };
+  scene.traverseVisible((o) => {
+    const l = o as THREE.Light;
+    if (!l.isLight) return;
+    if ((l as THREE.PointLight).isPointLight) n.point++;
+    else if ((l as THREE.SpotLight).isSpotLight) n.spot++;
+    else if ((l as THREE.DirectionalLight).isDirectionalLight) n.directional++;
+    else if ((l as THREE.HemisphereLight).isHemisphereLight) n.hemi++;
+  });
+  return n;
+}
+
 function countLights(scene: THREE.Scene) {
   let n = 0;
   scene.traverseVisible((o) => {
@@ -223,18 +243,84 @@ function countLights(scene: THREE.Scene) {
   return n;
 }
 
+/** How many point and spot lights are on at once, always: see LightBudget. */
+const POINT_LIGHTS = 7;
+const SPOT_LIGHTS = 2;
+
+type Kind = "point" | "spot";
+const kindOf = (o: THREE.Object3D): Kind | null =>
+  (o as THREE.PointLight).isPointLight ? "point" : (o as THREE.SpotLight).isSpotLight ? "spot" : null;
+
+/** True when every parent up to the scene is visible (the light itself aside). */
+function attachedAndShown(o: THREE.Object3D, scene: THREE.Scene) {
+  for (let p = o.parent; p; p = p.parent) {
+    if (p === scene) return true;
+    if (!p.visible) return false;
+  }
+  return false;
+}
+
 /**
- * Every lit pixel pays for every visible light, so keep only the nearest few point and spot lights on the
- * floor you're standing on. Changing the set recompiles shaders, so it only happens once you've been
- * standing on a floor for a moment (not during the elevator ride), or when new lights load in.
+ * Every lit pixel pays for every visible light, so keep only the nearest few point and spot lights on.
+ *
+ * three.js compiles each lit material for an exact number of point lights and an exact number of spot lights, and
+ * recompiles every one of them when either number changes. That used to happen whenever a whole floor was shown or
+ * hidden (the lobby when you step out on 14, the cab and its light when the doors close behind you), or when the
+ * nearest lights went from mostly spots (the street) to all points (floor 14): a one to two second freeze, typically
+ * right as you walked out of the elevator. So the counts are now held fixed every frame, just before the renderer
+ * gathers its lights: the nearest usable lights of each kind are on, and when there aren't enough, unlit stand-ins
+ * make up the number. Which lights are "nearest" is re-ranked once you've been on a floor for a moment.
  */
 function LightBudget() {
   const { scene } = useThree();
   useEffect(() => {
+    const fillers: Record<Kind, THREE.Light[]> = { point: [], spot: [] };
+    const fillerGroup = new THREE.Group();
+    fillerGroup.name = "LightBudget_Fillers";
+    for (let i = 0; i < POINT_LIGHTS; i++) {
+      const l = new THREE.PointLight(0x000000, 0, 0.001);
+      fillers.point.push(l);
+      fillerGroup.add(l);
+    }
+    for (let i = 0; i < SPOT_LIGHTS; i++) {
+      const l = new THREE.SpotLight(0x000000, 0, 0.001);
+      fillers.spot.push(l);
+      fillerGroup.add(l);
+    }
+    fillerGroup.position.set(0, -500, 0);
+    fillerGroup.userData.lightFillers = true;
+    scene.add(fillerGroup);
+
+    let ranked: Record<Kind, THREE.Light[]> = { point: [], spot: [] };
     const key = { floor: NaN, count: -1 };
     let steadyY = walker.y;
     let steadyFor = 0;
     const tmp = new THREE.Vector3();
+    const rerank = (force: boolean) => {
+      const lights: THREE.Light[] = [];
+      scene.traverse((o) => {
+        if (o.parent === fillerGroup) return;
+        if (kindOf(o)) lights.push(o as THREE.Light);
+      });
+      const floor = Math.round(walker.y * 2) / 2;
+      if (!force) {
+        if (steadyFor < 1 && lights.length === key.count) return;
+        if (floor === key.floor && lights.length === key.count) return;
+      }
+      key.floor = floor;
+      key.count = lights.length;
+      const order = lights
+        .map((l) => {
+          l.getWorldPosition(tmp);
+          const dy = tmp.y - walker.y;
+          const sameFloor = dy > -1.5 && dy < 5;
+          return { l, sameFloor, d: Math.hypot(tmp.x - walker.x, tmp.z - walker.z) };
+        })
+        .sort((a, b) => Number(b.sameFloor) - Number(a.sameFloor) || a.d - b.d)
+        .map((r) => r.l);
+      ranked = { point: order.filter((l) => kindOf(l) === "point"), spot: order.filter((l) => kindOf(l) === "spot") };
+    };
+    rerank(true);
     const id = window.setInterval(() => {
       if (walker.y < -50) return;
       if (Math.abs(walker.y - steadyY) > 0.05) {
@@ -243,34 +329,48 @@ function LightBudget() {
         return;
       }
       steadyFor += 0.5;
-      const lights: THREE.Light[] = [];
-      scene.traverse((o) => {
-        const l = o as THREE.PointLight | THREE.SpotLight;
-        if ((l as THREE.PointLight).isPointLight || (l as THREE.SpotLight).isSpotLight) lights.push(l);
-      });
-      const floor = Math.round(walker.y * 2) / 2;
-      if (steadyFor < 1 && lights.length === key.count) return;
-      if (floor === key.floor && lights.length === key.count) return;
-      key.floor = floor;
-      key.count = lights.length;
-      const ranked = lights
-        .map((l) => {
-          l.getWorldPosition(tmp);
-          const dy = tmp.y - walker.y;
-          const sameFloor = dy > -1.5 && dy < 5;
-          return { l, sameFloor, d: Math.hypot(tmp.x - walker.x, tmp.z - walker.z) };
-        })
-        .sort((a, b) => Number(b.sameFloor) - Number(a.sameFloor) || a.d - b.d);
-      // Always exactly MAX_LIGHTS on (nearest on this floor first, then the nearest others): three.js recompiles every
-      // lit shader whenever the number of visible lights changes, which froze the game for a beat on each change.
-      // Keeping the count fixed means walking between floors and rooms never triggers that.
-      ranked.forEach((r, i) => {
-        r.l.visible = i < MAX_LIGHTS;
-      });
+      rerank(false);
     }, 500);
-    return () => window.clearInterval(id);
+
+    // Runs inside renderer.render() (and compile warm-ups call it too), after everything else has set visibility for
+    // the frame and before the renderer collects lights.
+    const enforce = () => {
+      for (const kind of ["point", "spot"] as const) {
+        const max = kind === "point" ? POINT_LIGHTS : SPOT_LIGHTS;
+        let on = 0;
+        for (const l of ranked[kind]) {
+          const use = on < max && attachedAndShown(l, scene);
+          l.visible = use;
+          if (use) on++;
+        }
+        fillers[kind].forEach((f, i) => {
+          f.visible = i < max - on;
+        });
+      }
+    };
+    const before = scene.onBeforeRender;
+    scene.onBeforeRender = function (...args) {
+      enforce();
+      before.apply(this, args);
+    };
+    scene.userData.keepLights = () => {
+      rerank(true);
+      enforce();
+    };
+    return () => {
+      window.clearInterval(id);
+      scene.onBeforeRender = before;
+      delete scene.userData.keepLights;
+      scene.remove(fillerGroup);
+    };
   }, [scene]);
   return null;
+}
+
+/** Hold the light counts steady before a manual compile, so warm-ups compile the same shaders play will use. */
+export function keepLights(scene: THREE.Scene) {
+  const f = scene.userData.keepLights as (() => void) | undefined;
+  f?.();
 }
 
 /** The ?debug=1 readout. Lives outside the canvas. */

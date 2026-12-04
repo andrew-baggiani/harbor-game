@@ -1,5 +1,6 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { keepLights } from "@/game/perf";
 import { loadGLTF, useGLTFOnce } from "@/game/models";
 import { applyBakedLighting, hideReplaced } from "@/game/baked";
 import { applyScreenImage, focus, registerScreen } from "@/game/focus";
@@ -50,6 +51,8 @@ const _size = new THREE.Vector3();
 const CAMERA_IGNORES = 0.9;
 
 const colliders: Entry[] = [];
+/** Lightmaps attach after load and swap in new materials: the warm-up waits for them. */
+const bakedReady: Promise<unknown>[] = [];
 let ready = false;
 
 /** getObjectByName walks the whole scene graph; these lookups run every frame, so cache them per root. */
@@ -280,11 +283,49 @@ function hideNamed(root: THREE.Object3D, name: string) {
 
 let blinkT = 0;
 
+const CAB_FLOORS = ["L", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14"];
+const copDigits = new WeakMap<THREE.Object3D, Map<string, THREE.Object3D>>();
+
+/**
+ * The small display on the button panel came baked with a fixed "L": it's the one the cab camera can see (the main
+ * readout sits above the doors, behind the camera), so the ride looked stuck on L until the doors opened. Give it a
+ * copy of every floor digit from the main readout, scaled down and turned to face the panel's way, and show the
+ * current one.
+ */
+function copReadout(root: THREE.Object3D) {
+  let digits = copDigits.get(root);
+  if (digits) return digits;
+  digits = new Map();
+  copDigits.set(root, digits);
+  const cop = byName(root, "Elevator_Cab_COP_Display") as THREE.Mesh | undefined;
+  const ref = byName(root, "Elevator_Cab_Indicator_L") as THREE.Mesh | undefined;
+  if (!cop?.isMesh || !ref?.isMesh || !cop.parent) return digits;
+  // The COP glyph is the main readout's "L" at a smaller scale; every digit shares the readout's frame.
+  const k = cop.scale.x / ref.scale.x;
+  for (const floor of CAB_FLOORS) {
+    const src = byName(root, `Elevator_Cab_Indicator_${floor}`) as THREE.Mesh | undefined;
+    if (!src?.isMesh) continue;
+    const d = new THREE.Mesh(src.geometry, src.material);
+    d.name = `Elevator_Cab_COP_Digit_${floor}`;
+    d.position.copy(cop.position);
+    d.quaternion.copy(cop.quaternion);
+    d.scale.copy(src.scale).multiplyScalar(k);
+    d.visible = false;
+    cop.parent.add(d);
+    digits.set(floor, d);
+  }
+  if (digits.size) cop.visible = false;
+  return digits;
+}
+
 function showCabReadout(root: THREE.Object3D) {
-  const floors = ["L", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14"];
-  for (const floor of floors) {
+  const cop = copReadout(root);
+  for (const floor of CAB_FLOORS) {
+    const on = floor === world.indicator;
     const node = byName(root, `Elevator_Cab_Indicator_${floor}`);
-    if (node) node.visible = floor === world.indicator;
+    if (node) node.visible = on;
+    const small = cop.get(floor);
+    if (small) small.visible = on;
   }
   const up = byName(root, "Elevator_Cab_Indicator_Up");
   const down = byName(root, "Elevator_Cab_Indicator_Down");
@@ -527,7 +568,7 @@ export function HarborWorld() {
     for (const scene of baked) {
       prepare(scene, scene === frontBaked.scene);
       hideReplaced(scene, originals);
-      void applyBakedLighting(scene, MODEL_BASE);
+      bakedReady.push(applyBakedLighting(scene, MODEL_BASE).catch(() => undefined));
     }
     const cabRoot = byName(cab.scene, "Elevator_Cab");
     const cabShell = byName(cabBaked.scene, "Elevator_Cab_Shell_Baked");
@@ -772,8 +813,36 @@ export function HarborWorld() {
       </group>
       <pointLight position={[0, 6.5, 26]} color="#9eb6cc" intensity={18} distance={42} decay={2} />
       <Ring />
+      <WorldWarmup />
     </group>
   );
+}
+
+/**
+ * Compiles every material in the building once it has loaded, while the title screen is up. three.js compiles a
+ * material the first time it's drawn, so before this, floor 14 compiled in the middle of the elevator ride and the
+ * lobby again on the way down: a freeze of a second or more each time. compile() walks hidden objects too, so the
+ * floors you can't see yet are included.
+ */
+function WorldWarmup() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    let cancelled = false;
+    const id = window.setTimeout(() => {
+      void Promise.allSettled(bakedReady).then(() => {
+        if (cancelled) return;
+        keepLights(scene);
+        if (!(window as any).__noWarm) gl.compileAsync(scene, camera).catch(() => undefined);
+      });
+    }, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
+  }, [gl, scene, camera]);
+  return null;
 }
 
 function Ring() {

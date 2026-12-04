@@ -5,6 +5,7 @@ import { tickFallout } from "@/game/fallout";
 import { DESK, DOOR, ELEVATOR, ELEVATOR_F14, MAYA, OFFICE_Y, USB, blocked, slide, walker } from "@/game/layout";
 import { blip, caption, say, setEngine, setRing, setWalking, tickAudio, voiceBusy, sayNext } from "@/game/audio";
 import { objectiveFor } from "@/game/story";
+import { MONDAY_FINDS, MONDAY_TOYS } from "@/content/week/play";
 import { keys, useHarbor, world, fleet } from "@/game/state";
 
 const traffic = [
@@ -84,6 +85,12 @@ export function step(dt: number) {
   stepRide(dt);
   if (world.ride === "hold" || world.ride === "shut" || world.ride === "ride") {
     standStill();
+    if (world.cabGlide) {
+      // Walking into the middle of the cab (see stepRide): legs move, nothing to steer.
+      world.moving = true;
+      world.speed = 1.4;
+      setWalking(true, 1.4);
+    }
     // Nothing to steer in the cab, but the floor buttons are right there.
     const want = world.wantInteract;
     world.wantInteract = false;
@@ -92,12 +99,14 @@ export function step(dt: number) {
       world.interactCd = 0.28;
     }
     store.setPrompt(store.talk ? null : "E  ·  Floor buttons");
+    world.use = store.talk ? "" : "cab-go";
     return;
   }
 
   // Zoomed into the desk screen: the player is sitting, the app has the keyboard.
   if (focusActive()) {
     standStill();
+    world.use = "";
     store.setPrompt(null);
     return;
   }
@@ -105,6 +114,7 @@ export function step(dt: number) {
 
   if (world.ending) {
     world.endT += dt;
+    world.use = "";
     standStill();
     return;
   }
@@ -344,6 +354,26 @@ function inCab() {
   return Math.abs(world.px - 1.5) < 0.75 && world.pz < world.cabZ - 0.35 && Math.abs(world.py - world.cabY) < 1.6;
 }
 
+/** Over the threshold: far enough in for the ride to start (it walks you the rest of the way). */
+function overThreshold() {
+  return Math.abs(world.px - 1.5) < 0.8 && world.pz < world.cabZ - 0.12 && Math.abs(world.py - world.cabY) < 1.6;
+}
+
+/** In front of the open cab, close enough to press its floor button from the doorway. */
+function atCabDoor() {
+  return Math.abs(world.px - 1.5) < 1.5 && world.pz < world.cabZ + 1.9 && Math.abs(world.py - world.cabY) < 1.6;
+}
+
+/** Start the ride from "board": light the floor button and close the doors once you're in the middle of the cab. */
+function boardCab(up: boolean) {
+  world.ride = "hold";
+  world.rideT = 0;
+  world.boardAway = 0;
+  world.callLit = false;
+  world.cabButton = up ? "14" : "L";
+  world.cabGlide = true;
+}
+
 function stepLanes(dt: number) {
   // Free exit, like real turnstiles: walking up to a lane from the elevator side opens it. Badging is
   // only needed on the way in.
@@ -395,17 +425,48 @@ function stepRide(dt: number) {
     return;
   }
   if (world.ride === "board") {
-    if (inCab()) {
-      world.ride = "hold";
-      world.rideT = 0;
-      world.callLit = false;
-      world.cabButton = up ? "14" : "L";
+    // Walking in over the threshold starts the ride (pressing the floor button from the doorway does too, see
+    // tryInteract). No hunting for the exact spot in the middle of the cab: the ride walks you there.
+    if (overThreshold()) {
+      boardCab(up);
+      return;
+    }
+    // Wandered off with the doors open: after a while they close, and the call button works again.
+    const far = Math.abs(world.py - world.cabY) > 2 || Math.hypot(world.px - 1.5, world.pz - world.cabZ) > 7;
+    world.boardAway = far ? world.boardAway + dt : 0;
+    if (world.boardAway > 4) {
+      world.ride = "close";
+      world.boardAway = 0;
+    }
+    return;
+  }
+  if (world.ride === "close") {
+    world.callLit = false;
+    world.elevDoor = Math.max(0, world.elevDoor - dt / 1.2);
+    if (world.elevDoor <= 0) {
+      world.cabShown = false;
+      world.ride = "idle";
+      world.arrow = "";
     }
     return;
   }
   if (world.ride === "hold") {
     world.rideT += dt;
-    // Turn around to face the doors, the way anyone does in an elevator.
+    // Into the middle of the cab first, at a walk, then turn round to face the doors the way anyone does.
+    const sx = 1.5;
+    const sz = world.cabZ - 0.85;
+    const dx = sx - world.px;
+    const dz = sz - world.pz;
+    const d = Math.hypot(dx, dz);
+    world.cabGlide = d > 0.05 && world.rideT < 2.5;
+    if (world.cabGlide) {
+      const stepLen = Math.min(d, 1.4 * dt);
+      world.px += (dx / d) * stepLen;
+      world.pz += (dz / d) * stepLen;
+      world.face = dampAngle(world.face, Math.atan2(dz, dx), 10, dt);
+      world.rideT = Math.min(world.rideT, 0.2);
+      return;
+    }
     world.face = dampAngle(world.face, Math.PI / 2, 4.5, dt);
     world.camYaw = dampAngle(world.camYaw, Math.PI / 2, 4.5, dt);
     world.camPitch += (-0.13 - world.camPitch) * (1 - Math.exp(-4 * dt));
@@ -714,7 +775,14 @@ function tryInteract() {
     return;
   }
   if (action === "up" || action === "down") {
-    beginRide(action === "up");
+    if (world.ride === "idle") beginRide(action === "up");
+    return;
+  }
+  if (action === "cab-go") {
+    if (world.ride === "board") {
+      blip(640);
+      boardCab(world.rideDir === "up");
+    }
     return;
   }
   if (action === "updates") {
@@ -815,9 +883,12 @@ function computePrompt(): string | null {
     }
     return "↑ drives  ·  ← → steers";
   }
-  if (world.ride === "board") return "Walk into the cab";
+  if (world.ride === "board" && atCabDoor()) {
+    world.use = "cab-go";
+    return world.rideDir === "up" ? "E  ·  Floor 14" : "E  ·  Lobby";
+  }
   if (world.ride === "out" && inCab()) return "Step out of the elevator";
-  if (world.ride !== "idle") return null;
+  if (world.ride !== "idle" && world.ride !== "board") return null;
   const x = world.px;
   const z = world.pz;
   if (world.py < 2 && !insideTower(x, z) && nearestFleet(x, z, 7.5) >= 0) {
@@ -842,11 +913,11 @@ function computePrompt(): string | null {
       }
     }
   }
-  if (store.beat === "lobby" && world.py < 2 && dist(x, z, { x: world.callX, z: world.callZ }) < 1.8 && insideTower(x, z)) {
+  if (world.ride === "idle" && store.beat === "lobby" && world.py < 2 && dist(x, z, { x: world.callX, z: world.callZ }) < 1.8 && insideTower(x, z)) {
     world.use = "up";
     return "E  ·  Badge the elevator";
   }
-  if (store.beat === "down" && world.py > 10 && dist(x, z, ELEVATOR) < 2.8) {
+  if (world.ride === "idle" && store.beat === "down" && world.py > 10 && dist(x, z, ELEVATOR) < 2.8) {
     world.use = "down";
     return "E  ·  Elevator down";
   }
@@ -889,6 +960,57 @@ function computePrompt(): string | null {
     return "E  ·  June Park, reception";
   }
   return null;
+}
+
+/**
+ * Where the thing the Space prompt is about sits right now (world metres, plus a rough size), so it can glow (see
+ * pokeglow.tsx). Null when nothing is in reach or the prompt isn't about an object.
+ */
+export function useSpot(): { x: number; y: number; z: number; s: number } | null {
+  const use = world.use;
+  if (!use || use === "out") return null;
+  const base = world.py > 10 ? OFFICE_Y : 0;
+  if (use.startsWith("toy:") || use.startsWith("find:")) {
+    const id = use.slice(use.indexOf(":") + 1);
+    const t = use.startsWith("toy:") ? MONDAY_TOYS.find((x) => x.id === id) : MONDAY_FINDS.find((x) => x.id === id);
+    return t ? { x: t.x, y: t.y, z: t.z, s: 0.8 } : null;
+  }
+  if (use.startsWith("gate-")) {
+    const lane = Number(use.slice(5));
+    const g = world.gatePoints.find((p) => p.lane === lane);
+    return g ? { x: g.x, y: 1.05, z: g.z, s: 0.7 } : null;
+  }
+  switch (use) {
+    case "car": {
+      const i = nearestFleet(world.px, world.pz, 8);
+      return i >= 0 ? { x: fleet[i].x, y: 0.9, z: fleet[i].z, s: 2.2 } : null;
+    }
+    case "door":
+    case "badge":
+      return { x: DOOR.x + 0.9, y: 1.2, z: DOOR.z, s: 0.9 };
+    case "up":
+      return { x: world.callX, y: 1.15, z: world.callZ, s: 0.7 };
+    case "down":
+      return { x: ELEVATOR.x, y: OFFICE_Y + 1.2, z: ELEVATOR.z, s: 1 };
+    case "cab-go":
+      return { x: 1.5 + 0.79, y: world.cabY + 1.3, z: world.cabZ - 0.42, s: 0.6 };
+    case "mail":
+    case "phone":
+      return { x: DESK.x, y: base + 1.0, z: DESK.z, s: 1 };
+    case "usb":
+      return { x: USB.x, y: base + 1.0, z: USB.z, s: 0.7 };
+    case "updates":
+      return { x: LAPTOP.x, y: base + 0.95, z: LAPTOP.z, s: 0.8 };
+    case "maya":
+      return { x: MAYA.x, y: base + 1.1, z: MAYA.z, s: 1.3 };
+    case "cleandesk":
+      return { x: PRINTER.x, y: base + 1.0, z: PRINTER.z, s: 0.9 };
+    case "reception":
+      // The reception prompt stands in for "nothing else here" anywhere in the lobby: only glow when she's close.
+      return Math.hypot(world.px + 4.4, world.pz + 8.35) < 4.5 ? { x: -4.4, y: 1.15, z: -8.35, s: 1.3 } : null;
+    default:
+      return null;
+  }
 }
 
 export function markerNow(): { x: number; y: number; z: number } | null {
