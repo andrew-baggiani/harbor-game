@@ -2,7 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { context, sessionCookie } from "@/server/auth";
 import { createSession, findOrCreateUser } from "@/server/db";
 import { safeNext } from "@/server/http";
-import { SignInError, clearPending, finishImport, finishSignIn, pendingImport } from "@/server/oauth";
+import {
+  SignInError,
+  clearPending,
+  finishImport,
+  finishSignIn,
+  pendingImport,
+} from "@/server/oauth";
 import { assertOrgAdmin } from "@/server/db";
 import { saveImport } from "@/server/directory";
 
@@ -22,12 +28,25 @@ export const Route = createFileRoute("/api/auth/oauth/callback")({
             if (!ctx.access) throw new SignInError("state");
             await assertOrgAdmin(ctx.db, ctx.access, imp);
             const out = await finishImport(ctx.env, request);
-            const id = await saveImport(ctx.db, out.orgId, ctx.access.user.id, out.provider, out.people);
+            const id = await saveImport(
+              ctx.db,
+              out.orgId,
+              ctx.access.user.id,
+              out.provider,
+              out.people,
+            );
             headers.set("location", `/portal?o=${encodeURIComponent(imp)}&t=people&import=${id}`);
           } catch (err) {
             const code = err instanceof SignInError ? err.code : "failed";
             if (!(err instanceof SignInError)) console.error("[import]", err);
-            headers.set("location", `/portal?o=${encodeURIComponent(imp)}&t=people&import_error=${code}`);
+            const detail =
+              err instanceof SignInError && err.detail
+                ? `&import_detail=${encodeURIComponent(err.detail)}`
+                : "";
+            headers.set(
+              "location",
+              `/portal?o=${encodeURIComponent(imp)}&t=people&import_error=${code}${detail}`,
+            );
           }
           return new Response(null, { status: 302, headers });
         }
