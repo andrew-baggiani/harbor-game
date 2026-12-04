@@ -1,9 +1,11 @@
 // The owner's console: every MSP and direct customer in one list, what each is worth, what needs a look,
 // and a light CRM (stage, follow-up date, notes) on top. Stripe stays the record of money; revenue here is an
 // estimate from list prices and current learner counts, labelled as such.
-import type { D1Database } from "@/server/env";
+import type { D1Database, Env } from "@/server/env";
+import { createMagicLink, findOrCreateUser, normEmail } from "@/server/db";
+import { sendMagicLink } from "@/server/email";
 import { newId } from "@/server/crypto";
-import { PLAN } from "@/server/billing";
+import { grantNfr, PLAN } from "@/server/billing";
 import { ensureAudit } from "@/server/audit";
 
 const DAY_MS = 86_400_000;
@@ -423,4 +425,433 @@ export async function addNote(db: D1Database, key: string, text: string) {
 export async function deleteNote(db: D1Database, key: string, id: string) {
   await ensureOwner(db);
   await db.prepare("DELETE FROM owner_notes WHERE account = ? AND id = ?").bind(key, id).run();
+}
+
+/* ------------------------------------------------------------------ management */
+
+const nowS = () => Math.floor(Date.now() / 1000);
+const DAY_S = 86_400;
+
+function need(key: string) {
+  const k = parseKey(key);
+  if (!k) throw new Error("Unknown account.");
+  return k;
+}
+
+async function orgIdsOf(
+  db: D1Database,
+  key: string,
+): Promise<{ kind: "p" | "o"; id: string; orgIds: string[] }> {
+  const k = need(key);
+  if (k.kind === "o") return { ...k, orgIds: [k.id] };
+  const { results } = await db
+    .prepare("SELECT id FROM orgs WHERE partner_id = ?")
+    .bind(k.id)
+    .all<{ id: string }>();
+  return { ...k, orgIds: results.map((r) => r.id) };
+}
+
+/** Everything the owner can act on for one account: clients (MSPs), learners (customers), admins and plan rows. */
+export async function accountDetail(db: D1Database, key: string) {
+  const k = await orgIdsOf(db, key);
+  const name =
+    k.kind === "p"
+      ? (
+          await db
+            .prepare("SELECT name FROM partners WHERE id = ?")
+            .bind(k.id)
+            .first<{ name: string }>()
+        )?.name
+      : (
+          await db
+            .prepare("SELECT name FROM orgs WHERE id = ?")
+            .bind(k.id)
+            .first<{ name: string }>()
+        )?.name;
+  if (!name) throw new Error("That account no longer exists.");
+  const admins = await db
+    .prepare(
+      `SELECT m.id AS membershipId, u.id AS userId, u.email, m.role FROM memberships m JOIN users u ON u.id = m.user_id
+        WHERE ${k.kind === "p" ? "m.partner_id = ? AND m.role = 'partner_admin'" : "m.org_id = ? AND m.role = 'org_admin'"} ORDER BY m.created_at`,
+    )
+    .bind(k.id)
+    .all<{ membershipId: string; userId: string; email: string; role: string }>();
+  const subs = await db
+    .prepare(
+      `SELECT id, org_id AS orgId, plan, seats, status, trial_ends_at AS endsAt, stripe_customer_id AS customer, stripe_subscription_id AS subscription, created_at AS createdAt
+         FROM subscriptions WHERE ${k.kind === "p" ? "partner_id = ? OR org_id IN (SELECT id FROM orgs WHERE partner_id = ?)" : "org_id = ?"} ORDER BY created_at DESC`,
+    )
+    .bind(...(k.kind === "p" ? [k.id, k.id] : [k.id]))
+    .all<{
+      id: string;
+      orgId: string | null;
+      plan: string | null;
+      seats: number | null;
+      status: string;
+      endsAt: number | null;
+      customer: string | null;
+      subscription: string | null;
+      createdAt: number;
+    }>();
+  const clients =
+    k.kind === "p"
+      ? (
+          await db
+            .prepare(
+              `SELECT o.id, o.name, o.domain, o.created_at AS createdAt,
+                      (SELECT COUNT(*) FROM memberships m WHERE m.org_id = o.id AND m.role = 'learner') AS learners,
+                      (SELECT MAX(ts) FROM events e WHERE e.org_id = o.id) AS lastActive
+                 FROM orgs o WHERE o.partner_id = ? ORDER BY o.created_at`,
+            )
+            .bind(k.id)
+            .all<{
+              id: string;
+              name: string;
+              domain: string | null;
+              createdAt: number;
+              learners: number;
+              lastActive: number | null;
+            }>()
+        ).results
+      : [];
+  const learners =
+    k.kind === "o"
+      ? (
+          await db
+            .prepare(
+              `SELECT m.id AS membershipId, u.id AS userId, u.email, m.display_name AS displayName, m.created_at AS addedAt,
+                      (SELECT MAX(ts) FROM events e WHERE e.user_id = u.id AND e.org_id = m.org_id) AS lastActive,
+                      (SELECT COUNT(*) FROM events e WHERE e.user_id = u.id AND e.org_id = m.org_id AND e.kind = 'shift_complete') AS shiftsDone
+                 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? AND m.role = 'learner' ORDER BY u.email`,
+            )
+            .bind(k.id)
+            .all<{
+              membershipId: string;
+              userId: string;
+              email: string;
+              displayName: string | null;
+              addedAt: number;
+              lastActive: number | null;
+              shiftsDone: number;
+            }>()
+        ).results
+      : [];
+  const org =
+    k.kind === "o"
+      ? await db
+          .prepare("SELECT domain, partner_id AS partnerId FROM orgs WHERE id = ?")
+          .bind(k.id)
+          .first<{ domain: string | null; partnerId: string | null }>()
+      : null;
+  return {
+    key,
+    kind: k.kind === "p" ? "msp" : "direct",
+    name,
+    domain: org?.domain ?? null,
+    admins: admins.results,
+    subscriptions: subs.results.map((s) => ({
+      ...s,
+      endsAt: toMs(s.endsAt),
+      createdAt: toMs(s.createdAt),
+    })),
+    clients,
+    learners,
+  };
+}
+
+export async function renameAccount(db: D1Database, key: string, name: string) {
+  const k = need(key);
+  const n = name.trim().slice(0, 120);
+  if (!n) throw new Error("Enter a name.");
+  await db
+    .prepare(`UPDATE ${k.kind === "p" ? "partners" : "orgs"} SET name = ? WHERE id = ?`)
+    .bind(n, k.id)
+    .run();
+}
+
+export async function setDomain(db: D1Database, orgId: string, domain: string | null) {
+  const d = domain?.trim().toLowerCase().replace(/^@/, "") || null;
+  if (d && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) throw new Error("That doesn't look like a domain.");
+  await db.prepare("UPDATE orgs SET domain = ? WHERE id = ?").bind(d, orgId).run();
+}
+
+async function signInLink(
+  db: D1Database,
+  env: Env,
+  origin: string,
+  email: string,
+  next: string,
+  purpose: "signin" | "invite",
+) {
+  const user = await findOrCreateUser(db, email);
+  const token = await createMagicLink(db, user.id, next);
+  const link = `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`;
+  const sent = await sendMagicLink(env, email, link, purpose);
+  return { user, emailed: sent.provider !== "log" };
+}
+
+/** Make someone an admin of an MSP or a customer, and email them a sign-in link. */
+export async function addAdmin(
+  db: D1Database,
+  env: Env,
+  origin: string,
+  key: string,
+  rawEmail: string,
+) {
+  const k = need(key);
+  const email = normEmail(rawEmail);
+  if (!email) throw new Error("Enter a valid email.");
+  const user = await findOrCreateUser(db, email);
+  const role = k.kind === "p" ? "partner_admin" : "org_admin";
+  await db
+    .prepare(
+      `INSERT INTO memberships (id, user_id, partner_id, org_id, role, created_at) SELECT ?, ?, ?, ?, ?, ?
+        WHERE NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ? AND role = ? AND ${k.kind === "p" ? "partner_id" : "org_id"} = ?)`,
+    )
+    .bind(
+      newId("m_"),
+      user.id,
+      k.kind === "p" ? k.id : null,
+      k.kind === "o" ? k.id : null,
+      role,
+      Date.now(),
+      user.id,
+      role,
+      k.id,
+    )
+    .run();
+  const { emailed } = await signInLink(db, env, origin, email, "/portal", "signin");
+  return { emailed };
+}
+
+/** Remove an admin or a learner from this account (their user and training history elsewhere stay). */
+export async function removeMember(db: D1Database, key: string, membershipId: string) {
+  const k = await orgIdsOf(db, key);
+  const m = await db
+    .prepare("SELECT id, user_id, org_id, partner_id, role FROM memberships WHERE id = ?")
+    .bind(membershipId)
+    .first<{
+      id: string;
+      user_id: string;
+      org_id: string | null;
+      partner_id: string | null;
+      role: string;
+    }>();
+  const belongs = m && (m.partner_id === k.id || (m.org_id && k.orgIds.includes(m.org_id)));
+  if (!m || !belongs) throw new Error("That person isn't on this account.");
+  const stmts = [db.prepare("DELETE FROM memberships WHERE id = ?").bind(m.id)];
+  if (m.role === "learner" && m.org_id)
+    stmts.push(
+      db
+        .prepare("DELETE FROM assignments WHERE org_id = ? AND user_id = ?")
+        .bind(m.org_id, m.user_id),
+    );
+  await db.batch(stmts);
+}
+
+export async function sendSignIn(db: D1Database, env: Env, origin: string, rawEmail: string) {
+  const email = normEmail(rawEmail);
+  if (!email) throw new Error("Enter a valid email.");
+  return signInLink(db, env, origin, email, "/portal", "signin");
+}
+
+async function latestOrgSub(db: D1Database, orgId: string) {
+  return db
+    .prepare(
+      "SELECT id, plan, status, trial_ends_at, stripe_subscription_id FROM subscriptions WHERE org_id = ? ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(orgId)
+    .first<{
+      id: string;
+      plan: string | null;
+      status: string;
+      trial_ends_at: number | null;
+      stripe_subscription_id: string | null;
+    }>();
+}
+
+/** Give a trial or pilot more days (from today if it already ended). */
+export async function extendPlan(db: D1Database, orgId: string, days: number) {
+  const d = Math.max(1, Math.min(365, Math.floor(days)));
+  const sub = await latestOrgSub(db, orgId);
+  if (!sub || sub.stripe_subscription_id)
+    throw new Error(
+      "Only trials and pilots can be extended here. Paid plans are managed in Stripe.",
+    );
+  if (sub.plan !== "trial" && sub.plan !== "pilot")
+    throw new Error("This workspace isn't on a trial or pilot.");
+  const from = Math.max(nowS(), sub.trial_ends_at ?? nowS());
+  await db
+    .prepare("UPDATE subscriptions SET trial_ends_at = ?, status = 'trialing' WHERE id = ?")
+    .bind(from + d * DAY_S, sub.id)
+    .run();
+}
+
+export async function endTrialNow(db: D1Database, orgId: string) {
+  const sub = await latestOrgSub(db, orgId);
+  if (!sub || sub.stripe_subscription_id || (sub.plan !== "trial" && sub.plan !== "pilot"))
+    throw new Error("No trial or pilot to end.");
+  await db
+    .prepare("UPDATE subscriptions SET trial_ends_at = ? WHERE id = ?")
+    .bind(nowS() - 1, sub.id)
+    .run();
+}
+
+export async function startTrialFor(db: D1Database, orgId: string, days: number, seats: number) {
+  const sub = await latestOrgSub(db, orgId);
+  if (sub?.stripe_subscription_id && sub.status !== "canceled")
+    throw new Error("This workspace has a paid plan in Stripe.");
+  await db
+    .prepare(
+      "INSERT INTO subscriptions (id, org_id, plan, seats, status, trial_ends_at, created_at) VALUES (?, ?, 'trial', ?, 'trialing', ?, ?)",
+    )
+    .bind(
+      newId("s_"),
+      orgId,
+      Math.max(1, Math.min(10000, Math.floor(seats))),
+      nowS() + Math.max(1, Math.min(365, Math.floor(days))) * DAY_S,
+      nowS(),
+    )
+    .run();
+}
+
+export async function giveNfr(db: D1Database, orgId: string) {
+  const sub = await latestOrgSub(db, orgId);
+  if (sub?.stripe_subscription_id && sub.status !== "canceled")
+    throw new Error("This workspace has a paid plan in Stripe.");
+  await grantNfr(db, orgId);
+}
+
+export async function setSeats(db: D1Database, orgId: string, seats: number) {
+  const sub = await latestOrgSub(db, orgId);
+  if (!sub) throw new Error("No plan on file.");
+  if (sub.stripe_subscription_id) throw new Error("Seats on a paid plan are changed in Stripe.");
+  await db
+    .prepare("UPDATE subscriptions SET seats = ? WHERE id = ?")
+    .bind(Math.max(1, Math.min(10000, Math.floor(seats))), sub.id)
+    .run();
+}
+
+export async function confirmFounding(db: D1Database, partnerId: string) {
+  await db
+    .prepare(
+      "UPDATE founding_partners SET vetted_at = ? WHERE partner_id = ? AND vetted_at IS NULL",
+    )
+    .bind(nowS(), partnerId)
+    .run();
+}
+
+/**
+ * Delete an MSP (with all its clients) or a direct customer, and all their training records. Refused while a
+ * Stripe subscription is live, so nobody keeps being billed for an account that's gone. The name must be typed.
+ */
+export async function deleteAccount(db: D1Database, key: string, confirmName: string) {
+  const k = await orgIdsOf(db, key);
+  const row =
+    k.kind === "p"
+      ? await db
+          .prepare("SELECT name FROM partners WHERE id = ?")
+          .bind(k.id)
+          .first<{ name: string }>()
+      : await db.prepare("SELECT name FROM orgs WHERE id = ?").bind(k.id).first<{ name: string }>();
+  if (!row) throw new Error("That account no longer exists.");
+  if (confirmName.trim() !== row.name.trim())
+    throw new Error("Type the account name exactly to delete it.");
+  const placeholders = k.orgIds.map(() => "?").join(", ") || "NULL";
+  const live = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM subscriptions WHERE stripe_subscription_id IS NOT NULL AND status NOT IN ('canceled', 'incomplete_expired')
+        AND (${k.kind === "p" ? "partner_id = ? OR " : ""}org_id IN (${placeholders}))`,
+    )
+    .bind(...(k.kind === "p" ? [k.id] : []), ...k.orgIds)
+    .first<{ n: number }>();
+  if ((live?.n ?? 0) > 0)
+    throw new Error(
+      "This account still has a live Stripe subscription. Cancel it in Stripe first, then delete.",
+    );
+  // Some tables are made on first use and may not exist yet; only touch the ones that do, all in one batch.
+  const { results: present } = await db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+    .all<{ name: string }>();
+  const has = new Set(present.map((t) => t.name));
+  const stmts = [];
+  for (const table of [
+    "events",
+    "assignments",
+    "campaigns",
+    "directory_imports",
+    "memberships",
+    "subscriptions",
+  ]) {
+    if (k.orgIds.length && has.has(table))
+      stmts.push(
+        db.prepare(`DELETE FROM ${table} WHERE org_id IN (${placeholders})`).bind(...k.orgIds),
+      );
+  }
+  if (k.kind === "p") {
+    for (const table of [
+      "memberships",
+      "subscriptions",
+      "partner_brand",
+      "partner_programs",
+      "founding_partners",
+      "pilot_emails",
+    ])
+      if (has.has(table))
+        stmts.push(db.prepare(`DELETE FROM ${table} WHERE partner_id = ?`).bind(k.id));
+    stmts.push(db.prepare("DELETE FROM orgs WHERE partner_id = ?").bind(k.id));
+    stmts.push(db.prepare("DELETE FROM partners WHERE id = ?").bind(k.id));
+  } else {
+    stmts.push(db.prepare("DELETE FROM orgs WHERE id = ?").bind(k.id));
+  }
+  for (const kk of [key, ...k.orgIds.map((id) => `o:${id}`)]) {
+    stmts.push(db.prepare("DELETE FROM owner_crm WHERE account = ?").bind(kk));
+    stmts.push(db.prepare("DELETE FROM owner_notes WHERE account = ?").bind(kk));
+  }
+  await ensureOwner(db);
+  await db.batch(stmts);
+  return { deleted: row.name, clients: k.kind === "p" ? k.orgIds.length : 0 };
+}
+
+/** Owner creates an MSP or a direct customer by hand, with its first admin (who gets a sign-in link). */
+export async function createAccount(
+  db: D1Database,
+  env: Env,
+  origin: string,
+  input: {
+    kind: "msp" | "direct";
+    name: string;
+    adminEmail?: string;
+    domain?: string;
+    trialDays?: number;
+  },
+) {
+  const name = input.name.trim().slice(0, 120);
+  if (!name) throw new Error("Enter a name.");
+  const email = input.adminEmail ? normEmail(input.adminEmail) : null;
+  if (input.adminEmail && !email) throw new Error("Enter a valid admin email.");
+  let key: string;
+  if (input.kind === "msp") {
+    const id = newId("p_");
+    await db
+      .prepare("INSERT INTO partners (id, name, created_at) VALUES (?, ?, ?)")
+      .bind(id, name, Date.now())
+      .run();
+    key = `p:${id}`;
+  } else {
+    const domain = input.domain?.trim().toLowerCase().replace(/^@/, "") || null;
+    if (domain && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain))
+      throw new Error("That doesn't look like a domain.");
+    const id = newId("o_");
+    await db
+      .prepare(
+        "INSERT INTO orgs (id, partner_id, name, domain, created_at) VALUES (?, NULL, ?, ?, ?)",
+      )
+      .bind(id, name, domain, Date.now())
+      .run();
+    if (input.trialDays) await startTrialFor(db, id, input.trialDays, PLAN.trialSeats);
+    key = `o:${id}`;
+  }
+  const out = email ? await addAdmin(db, env, origin, key, email) : { emailed: false };
+  return { key, emailed: out.emailed };
 }
