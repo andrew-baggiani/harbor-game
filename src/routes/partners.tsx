@@ -235,10 +235,10 @@ function Partners() {
               <ClientCard tag="Your brand" title="Your name on every invite">
                 <div className="rounded-xl bg-[#f6f5f2] p-4 text-[#1b1d24] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.8)]">
                   <p className="text-[12.5px] text-[#6b6f7b]">
-                    From: Northbridge IT via Dry Run Cyber
+                    From: Copperline Networks via Dry Run Cyber
                   </p>
                   <p className="mt-1 text-[15px] font-bold">
-                    You're invited to Dry Run Cyber by Northbridge IT
+                    You're invited to Dry Run Cyber by Copperline Networks
                   </p>
                   <p className="mt-2 text-[13.5px] leading-snug text-[#3d414c]">
                     Your first night shift is ready. About twenty minutes, no install.

@@ -536,7 +536,7 @@ function BrandCard({ partnerId }: { partnerId: string }) {
       <form onSubmit={save} className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <label className="grid gap-1.5 text-sm">
           <span className="text-site-mist">Company name, as clients know you</span>
-          <input className={field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Northbridge IT" />
+          <input className={field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Copperline Networks" />
         </label>
         <label className="grid gap-1.5 text-sm">
           <span className="text-site-mist">Logo (PNG, JPEG or WebP, under 140 KB)</span>

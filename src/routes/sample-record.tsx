@@ -35,7 +35,7 @@ const FW: Record<string, string> = {
   "CSF_2.0": "CSF 2.0",
 };
 
-const LEARNER = { name: "Jordan Avery", email: "jordan.avery@acmefreight.example", org: "Acme Freight", partner: "Northbridge IT" };
+const LEARNER = { name: "Jordan Avery", email: "jordan.avery@acmefreight.example", org: "Acme Freight", partner: "Copperline Networks" };
 const START = Date.UTC(2026, 10, 16, 0, 4); // Mon Nov 16 2026, 7:04 PM Eastern
 const MISSED = "MON-07-signin";
 

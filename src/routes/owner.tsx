@@ -1433,7 +1433,7 @@ function AddAccount({ onDone }: { onDone: (key: string) => void }) {
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={kind === "msp" ? "Harborview IT" : "Northwind Legal"}
+          placeholder={kind === "msp" ? "MSP name" : "Company name"}
         />
       </label>
       <label className="block">
