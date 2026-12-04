@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { guard, requireAccess } from "@/server/auth";
 import { assertPartnerAdmin, createOrg, createPartner, partnerOverview } from "@/server/db";
 import { partnerDefault, savePartnerDefault } from "@/server/program";
+import { sendPartnerReport } from "@/server/report";
 import { cleanProgram, type Program } from "@/content/week/program";
 import { bad, json, readJson } from "@/server/http";
 
@@ -29,6 +30,12 @@ export const Route = createFileRoute("/api/partner")({
             assertPartnerAdmin(ctx.access, body.partnerId);
             const p = cleanProgram({ shifts: Array.isArray(body.shifts) ? body.shifts.map(String) : undefined, pace: body.pace as Program["pace"], windowDays: body.windowDays });
             return json({ defaultProgram: await savePartnerDefault(ctx.db, body.partnerId, p) });
+          }
+          // A preview of this month's report, to the person asking.
+          if (body?.action === "reportPreview" && body.partnerId) {
+            assertPartnerAdmin(ctx.access, body.partnerId);
+            const sent = await sendPartnerReport(ctx.db, ctx.env, body.partnerId, { to: [ctx.access.user.email], preview: true });
+            return json({ sent, to: ctx.access.user.email });
           }
           const name = body?.name?.trim().slice(0, 120);
           if (!name) return bad("Name required");

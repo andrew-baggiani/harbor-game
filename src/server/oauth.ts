@@ -56,18 +56,21 @@ function cookie(request: Request, value: string, maxAge: number) {
   return `${STATE_COOKIE}=${value}; Path=${STATE_PATH}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
-type Pending = { p: Provider; s: string; v: string; n: string; next: string };
+/** imp: the org being imported into, when this is a one-time directory import rather than a sign-in. */
+type Pending = { p: Provider; s: string; v: string; n: string; next: string; imp?: string };
 
 /** Build the provider's sign-in URL and the short-lived cookie that ties the callback to this browser. */
-export async function startSignIn(env: Env, request: Request, p: Provider, next: string): Promise<{ location: string; setCookie: string } | null> {
+export async function startSignIn(env: Env, request: Request, p: Provider, next: string, importOrg?: string): Promise<{ location: string; setCookie: string } | null> {
   const c = config(env, p);
   if (!c) return null;
-  const pending: Pending = { p, s: random(), v: random(48), n: random(), next };
+  const pending: Pending = { p, s: random(), v: random(48), n: random(), next, ...(importOrg ? { imp: importOrg } : {}) };
+  // A directory import asks for read-only access to the company directory, once; the token is used and thrown away.
+  const scope = importOrg ? `${c.scope} ${DIRECTORY_SCOPE[p]}` : c.scope;
   const q = new URLSearchParams({
     client_id: c.id,
     response_type: "code",
     redirect_uri: callbackUrl(request),
-    scope: c.scope,
+    scope,
     state: pending.s,
     nonce: pending.n,
     code_challenge: await challenge(pending.v),
@@ -102,6 +105,65 @@ export class SignInError extends Error {
 }
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1);
+
+const DIRECTORY_SCOPE: Record<Provider, string> = {
+  microsoft: "User.ReadBasic.All",
+  google: "https://www.googleapis.com/auth/admin.directory.user.readonly",
+};
+
+/** Is this callback a directory import (and for which org)? */
+export function pendingImport(request: Request): string | null {
+  return readPending(request)?.imp ?? null;
+}
+
+export type DirectoryPerson = { email: string; name: string | null };
+
+/** Finish a directory import: same state and code checks as sign-in, then read the directory once. */
+export async function finishImport(env: Env, request: Request): Promise<{ orgId: string; provider: Provider; people: DirectoryPerson[] }> {
+  const url = new URL(request.url);
+  const pending = readPending(request);
+  if (!pending?.imp || url.searchParams.get("state") !== pending.s) throw new SignInError("state");
+  if (url.searchParams.get("error")) throw new SignInError("denied");
+  const code = url.searchParams.get("code");
+  const c = config(env, pending.p);
+  if (!code || !c) throw new SignInError(c ? "failed" : "config");
+  const res = await fetch(c.token, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: callbackUrl(request), client_id: c.id, client_secret: c.secret, code_verifier: pending.v }),
+  });
+  if (!res.ok) throw new SignInError("failed");
+  const { access_token: token } = (await res.json()) as { access_token?: string };
+  if (!token) throw new SignInError("failed");
+  const people: DirectoryPerson[] = [];
+  const auth = { authorization: `Bearer ${token}` };
+  if (pending.p === "microsoft") {
+    let next: string | null = "https://graph.microsoft.com/v1.0/users?$select=displayName,mail,userPrincipalName&$top=999";
+    while (next && people.length < 5000) {
+      const r = await fetch(next, { headers: auth });
+      if (!r.ok) throw new SignInError(r.status === 403 ? "denied" : "failed");
+      const j = (await r.json()) as { value: { displayName?: string; mail?: string | null; userPrincipalName?: string }[]; "@odata.nextLink"?: string };
+      for (const u of j.value) {
+        const upn = (u.userPrincipalName ?? "").toLowerCase();
+        if (!upn.includes("@") || upn.includes("#ext#")) continue; // guests belong to other companies
+        const mail = (u.mail ?? "").toLowerCase();
+        people.push({ email: mail && domainOf(mail) === domainOf(upn) ? mail : upn, name: u.displayName ?? null });
+      }
+      next = j["@odata.nextLink"] ?? null;
+    }
+  } else {
+    let page: string | undefined;
+    do {
+      const q = new URLSearchParams({ customer: "my_customer", maxResults: "500", projection: "basic", viewType: "domain_public", ...(page ? { pageToken: page } : {}) });
+      const r = await fetch(`https://admin.googleapis.com/admin/directory/v1/users?${q}`, { headers: auth });
+      if (!r.ok) throw new SignInError(r.status === 403 ? "denied" : "failed");
+      const j = (await r.json()) as { users?: { primaryEmail?: string; name?: { fullName?: string }; suspended?: boolean }[]; nextPageToken?: string };
+      for (const u of j.users ?? []) if (u.primaryEmail && !u.suspended) people.push({ email: u.primaryEmail.toLowerCase(), name: u.name?.fullName ?? null });
+      page = j.nextPageToken;
+    } while (page && people.length < 5000);
+  }
+  return { orgId: pending.imp, provider: pending.p, people };
+}
 
 /** Finish the sign-in: check state, swap the code for tokens, and return a verified work email. */
 export async function finishSignIn(env: Env, request: Request): Promise<{ email: string; name: string | null; next: string }> {
