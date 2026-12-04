@@ -4,6 +4,7 @@ import { FitType } from "@/site/FitType";
 import { LeadForm } from "@/site/LeadForm";
 import { useId, useState } from "react";
 import { useTween, usd } from "@/site/motion";
+import { QUOTE_FROM, TEAM_TIERS, teamTier } from "@/content/pricing";
 import { Arrow, btn } from "@/portal/ui";
 
 export const Route = createFileRoute("/pricing")({
@@ -27,8 +28,8 @@ const PLANS = [
     name: "Teams",
     who: "For owners, HR and IT training their own company",
     price: "$1.99",
-    unit: "per learner, per month, billed yearly",
-    note: "Founding price for teams that start now: $1.49, locked for 2 years",
+    unit: "per learner, per month, billed yearly. Less per learner from 50 people",
+    note: "Founding price for teams that start now: from $1.49, locked for 2 years",
     points: [
       "Every shift, plus a new one each month",
       "Training record per person, mapped to NIST, CIS, HIPAA and CMMC",
@@ -75,6 +76,10 @@ const FAQ = [
     "Is there a free trial?",
     "Yes: 14 days for up to 10 people on your team, with the full admin portal and records. No card needed to start. Buy from your portal whenever you're ready.",
   ],
+  [
+    "Do bigger teams pay less?",
+    "Yes. The rate drops for the whole team at 50, 100 and 250 learners, and from 500 we put together a volume quote. Founding prices drop the same way.",
+  ],
   ["Can I add people mid-year?", "Yes. New learners are prorated to your renewal date."],
   [
     "We work with an MSP. Can we buy through them?",
@@ -86,15 +91,18 @@ const FAQ = [
   ],
 ] as const;
 
-/** What a team pays: learners × $1.99 a month, billed yearly, next to the founding price. */
+/** What a team pays: the whole team moves to a lower rate at 50, 100 and 250 learners, and 500+ gets a quote. */
 function TeamCalc() {
   const id = useId();
   const [n, setN] = useState(40);
-  const list = n * 1.99 * 12;
-  const founding = n * 1.49 * 12;
+  const quote = n >= QUOTE_FROM;
+  const tier = teamTier(n);
+  const founding = n * tier.founding * 12;
+  const list = n * tier.list * 12;
+  const base = n * TEAM_TIERS[0].list * 12;
   const shownFounding = useTween(founding, 400);
   const shownList = useTween(list, 400);
-  const pct = ((n - 5) / (500 - 5)) * 100;
+  const pct = ((n - 5) / (QUOTE_FROM - 5)) * 100;
   return (
     <section aria-labelledby="calc-title" className="mx-auto mt-16 max-w-[1240px] px-6 md:px-10">
       <div className="calc grid gap-8 rounded-[22px] border border-white/[0.08] bg-[#121620] p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12 lg:p-10">
@@ -102,7 +110,9 @@ function TeamCalc() {
           <h2 id="calc-title" className="text-2xl font-bold" style={{ fontStretch: "112%" }}>
             What your team would pay
           </h2>
-          <p className="mt-2 text-site-mist">Teams plan, billed yearly. Drag to your headcount.</p>
+          <p className="mt-2 text-site-mist">
+            Teams plan, billed yearly. The bigger the team, the lower the rate for everyone on it.
+          </p>
           <div className="mt-8 flex items-baseline justify-between gap-3">
             <label htmlFor={id} className="text-[15px] text-site-mist">
               People to train
@@ -112,42 +122,116 @@ function TeamCalc() {
               className="text-xl font-bold tabular-nums"
               style={{ fontStretch: "112%" }}
             >
-              {n}
+              {quote ? `${QUOTE_FROM}+` : n}
             </output>
           </div>
           <input
             id={id}
             type="range"
             min={5}
-            max={500}
+            max={QUOTE_FROM}
             step={5}
             value={n}
             onChange={(e) => setN(Number(e.target.value))}
             className="range mt-3 w-full"
             style={{ "--fill": `${pct}%` } as React.CSSProperties}
           />
-          <p className="mt-4 text-[13.5px] text-site-dim">
-            Minimum 5 learners. Over 500, or paying by invoice? We'll put together volume pricing.
+          <table className="mt-6 w-full text-left text-[14px]">
+            <caption className="sr-only">Teams price per learner per month, by team size</caption>
+            <thead className="text-[12.5px] text-site-dim">
+              <tr>
+                <th className="pb-2 font-normal">Team size</th>
+                <th className="pb-2 text-right font-normal">List</th>
+                <th className="pb-2 text-right font-normal">Founding</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TEAM_TIERS.map((t) => {
+                const on = !quote && t === tier;
+                return (
+                  <tr
+                    key={t.from}
+                    className={`border-t border-white/[0.06] transition-colors ${on ? "bg-site-violet/[0.12]" : ""}`}
+                    aria-current={on ? "true" : undefined}
+                  >
+                    <td
+                      className={`py-2 pl-2 ${on ? "font-semibold text-site-paper" : "text-site-mist"}`}
+                    >
+                      {t.from}–{t.to} people
+                    </td>
+                    <td className="py-2 text-right tabular-nums text-site-mist">
+                      {usd(t.list, true)}
+                    </td>
+                    <td
+                      className={`py-2 pr-2 text-right tabular-nums ${on ? "font-semibold text-site-mint" : "text-site-mist"}`}
+                    >
+                      {usd(t.founding, true)}
+                    </td>
+                  </tr>
+                );
+              })}
+              <tr
+                className={`border-t border-white/[0.06] ${quote ? "bg-site-violet/[0.12]" : ""}`}
+              >
+                <td
+                  className={`py-2 pl-2 ${quote ? "font-semibold text-site-paper" : "text-site-mist"}`}
+                >
+                  {QUOTE_FROM}+ people
+                </td>
+                <td colSpan={2} className="py-2 pr-2 text-right text-site-mist">
+                  Volume quote
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="mt-3 text-[13px] text-site-dim">
+            Per learner, per month. Minimum 5 learners. The whole team pays its tier's rate.
           </p>
         </div>
         <div className="flex flex-col justify-between gap-6 rounded-2xl bg-white/[0.02] p-5 ring-1 ring-white/[0.06] sm:p-6">
-          <div>
-            <p className="text-[14px] text-site-dim">Founding price, locked for 2 years</p>
-            <p className="display mt-1 text-[44px] !leading-none tabular-nums text-site-mint sm:text-[52px]">
-              {usd(Math.round(shownFounding))}
-            </p>
-            <p className="mt-2 text-site-mist">
-              a year, about {usd(n * 1.49, true)} a month ·{" "}
-              <span className="line-through decoration-site-dim">{usd(Math.round(shownList))}</span>{" "}
-              at list
-            </p>
-          </div>
+          {quote ? (
+            <div>
+              <p className="text-[14px] text-site-dim">{QUOTE_FROM} people and up</p>
+              <p className="display mt-1 text-[40px] !leading-none sm:text-[48px]">Let's talk</p>
+              <p className="mt-3 max-w-[26rem] text-site-mist">
+                Teams this size get a volume quote, with invoice or purchase-order billing and a
+                walkthrough for your security and HR leads.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-[14px] text-site-dim">
+                Founding price, {tier.from}–{tier.to} tier, locked for 2 years
+              </p>
+              <p className="display mt-1 text-[44px] !leading-none tabular-nums text-site-mint sm:text-[52px]">
+                {usd(Math.round(shownFounding))}
+              </p>
+              <p className="mt-2 text-site-mist">
+                a year, {usd(tier.founding, true)} per person a month ·{" "}
+                <span className="line-through decoration-site-dim">
+                  {usd(Math.round(shownList))}
+                </span>{" "}
+                at list
+              </p>
+              {tier.from > TEAM_TIERS[0].from ? (
+                <p className="mt-3 inline-flex rounded-full bg-site-mint/10 px-3 py-1 text-[13.5px] font-semibold text-site-mint ring-1 ring-site-mint/25">
+                  Volume rate saves {usd(Math.round(base - list))} a year at list
+                </p>
+              ) : null}
+            </div>
+          )}
           <div className="flex flex-wrap gap-3">
-            <a href="#trial" className={`${btn.primary} !px-5 !py-3`}>
-              Start a free trial <Arrow size={16} />
-            </a>
-            <a href="#demo" className={`${btn.ghost} !px-5 !py-3`}>
-              Book a demo
+            {quote ? (
+              <a href="#demo" className={`${btn.primary} !px-5 !py-3`}>
+                Get a quote <Arrow size={16} />
+              </a>
+            ) : (
+              <a href="#trial" className={`${btn.primary} !px-5 !py-3`}>
+                Start a free trial <Arrow size={16} />
+              </a>
+            )}
+            <a href={quote ? "#trial" : "#demo"} className={`${btn.ghost} !px-5 !py-3`}>
+              {quote ? "Start a free trial" : "Book a demo"}
             </a>
           </div>
         </div>

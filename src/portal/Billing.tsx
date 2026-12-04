@@ -2,7 +2,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/site/portal-api";
 import { Panel, PanelHead, Pill, btn, field, shortDate, useToast, type Tone } from "@/portal/ui";
 
-type Summary = { plan: string | null; seats: number | null; status: string | null; trialEndsAt: number | null; paid: boolean; learners: number | null };
+type Summary = {
+  plan: string | null;
+  seats: number | null;
+  status: string | null;
+  trialEndsAt: number | null;
+  paid: boolean;
+  learners: number | null;
+};
 
 const STATUS: Record<string, { tone: Tone; label: string }> = {
   active: { tone: "mint", label: "Active" },
@@ -14,7 +21,13 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
   paused: { tone: "dim", label: "Paused" },
 };
 
-const PLAN_NAME: Record<string, string> = { teams: "Teams", founders: "Founders", msp: "MSP Partner", trial: "Free trial", nfr: "Partner seats (NFR)" };
+const PLAN_NAME: Record<string, string> = {
+  teams: "Teams",
+  founders: "Founders",
+  msp: "MSP Partner",
+  trial: "Free trial",
+  nfr: "Partner seats (NFR)",
+};
 
 /** Plan, status and the way into Stripe Checkout or the billing portal, for one workspace or one MSP. */
 export function BillingCard({ orgId, partnerId }: { orgId?: string; partnerId?: string }) {
@@ -23,7 +36,9 @@ export function BillingCard({ orgId, partnerId }: { orgId?: string; partnerId?: 
   const [enabled, setEnabled] = useState(true);
   const [seats, setSeats] = useState(10);
   const [busy, setBusy] = useState(false);
-  const q = partnerId ? `partner=${encodeURIComponent(partnerId)}` : `org=${encodeURIComponent(orgId ?? "")}`;
+  const q = partnerId
+    ? `partner=${encodeURIComponent(partnerId)}`
+    : `org=${encodeURIComponent(orgId ?? "")}`;
 
   useEffect(() => {
     api<{ billing: Summary; enabled: boolean }>(`/api/billing?${q}`)
@@ -34,7 +49,8 @@ export function BillingCard({ orgId, partnerId }: { orgId?: string; partnerId?: 
       })
       .catch(() => {});
     const back = new URLSearchParams(window.location.search).get("billing");
-    if (back === "done") toast("Thanks. Your plan is active; it can take a few seconds to show here.");
+    if (back === "done")
+      toast("Thanks. Your plan is active; it can take a few seconds to show here.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
@@ -63,8 +79,8 @@ export function BillingCard({ orgId, partnerId }: { orgId?: string; partnerId?: 
             msp
               ? "$1.25 per active learner per month across all your clients. Your first 25 learners are free. Removed people stop counting at the next bill."
               : s?.plan === "founders"
-                ? "Founding price: $1.49 per learner per month, billed yearly, locked for two years. 5-seat minimum. Sales tax added where it applies."
-                : "$1.99 per learner per month, billed yearly. 5-seat minimum. Sales tax added where it applies."
+                ? "Founding price from $1.49 per learner per month (lower from 50 learners), billed yearly, locked for two years. 5-seat minimum. Sales tax added where it applies."
+                : "From $1.99 per learner per month (lower from 50 learners), billed yearly. 5-seat minimum. Sales tax added where it applies."
           }
         />
         {st ? (
@@ -97,17 +113,31 @@ export function BillingCard({ orgId, partnerId }: { orgId?: string; partnerId?: 
       </dl>
 
       {!enabled ? (
-        <p className="mt-5 text-sm text-site-mist">Online payment is coming soon. Email hello@dryruncyber.com to start a paid plan now.</p>
+        <p className="mt-5 text-sm text-site-mist">
+          Online payment is coming soon. Email hello@dryruncyber.com to start a paid plan now.
+        </p>
       ) : s.paid ? (
         <div className="mt-5 flex flex-wrap gap-3">
-          <button type="button" disabled={busy} className={btn.primary} onClick={() => go("portal")}>
+          <button
+            type="button"
+            disabled={busy}
+            className={btn.primary}
+            onClick={() => go("portal")}
+          >
             {busy ? "Opening…" : "Manage billing"}
           </button>
-          <p className="self-center text-sm text-site-dim">Change seats or card, download invoices, or cancel.</p>
+          <p className="self-center text-sm text-site-dim">
+            Change seats or card, download invoices, or cancel.
+          </p>
         </div>
       ) : msp ? (
         <div className="mt-5">
-          <button type="button" disabled={busy} className={btn.primary} onClick={() => go("checkout")}>
+          <button
+            type="button"
+            disabled={busy}
+            className={btn.primary}
+            onClick={() => go("checkout")}
+          >
             {busy ? "Opening checkout…" : "Start partner billing"}
           </button>
         </div>
@@ -115,12 +145,21 @@ export function BillingCard({ orgId, partnerId }: { orgId?: string; partnerId?: 
         <form onSubmit={(e) => go("checkout", e)} className="mt-5 flex flex-wrap items-end gap-3">
           <label className="grid gap-1.5 text-sm">
             <span className="text-site-mist">Seats</span>
-            <input type="number" min={5} max={10000} className={`${field} w-32`} value={seats} onChange={(e) => setSeats(Math.max(5, Number(e.target.value) || 5))} />
+            <input
+              type="number"
+              min={5}
+              max={10000}
+              className={`${field} w-32`}
+              value={seats}
+              onChange={(e) => setSeats(Math.max(5, Number(e.target.value) || 5))}
+            />
           </label>
           <button type="submit" disabled={busy} className={btn.primary}>
             {busy ? "Opening checkout…" : "Choose this plan"}
           </button>
-          <p className="num self-center text-sm text-site-dim">${(seats * 23.88).toFixed(2)} a year before tax</p>
+          <p className="num self-center text-sm text-site-dim">
+            ${(seats * 23.88).toFixed(2)} a year before tax
+          </p>
         </form>
       )}
     </Panel>

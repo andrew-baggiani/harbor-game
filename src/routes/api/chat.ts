@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 // Site assistant. Runs on Cloudflare Workers AI through the AI binding (wrangler config in vite.config.ts).
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
-import { PLAN } from "@/server/billing";
+import { PLAN, TEAM_TIERS } from "@/server/billing";
 import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { minutesFor, weekMinutes } from "@/content/week/order";
 
@@ -12,11 +12,17 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 
 // Built from the live content and prices, so the assistant never drifts from what the site actually sells.
 const SHIFT_LINES = [
-  ...WEEK.map((s) => `- ${s.day}, "${s.title}" (about ${minutesFor(idOf(s.href))} min; ${minutesFor(idOf(s.href), "course")} as a click-through): ${s.topics.replaceAll(" · ", ", ")}.`),
+  ...WEEK.map(
+    (s) =>
+      `- ${s.day}, "${s.title}" (about ${minutesFor(idOf(s.href))} min; ${minutesFor(idOf(s.href), "course")} as a click-through): ${s.topics.replaceAll(" · ", ", ")}.`,
+  ),
   `- ${AI_ENTRY.day}, "${AI_ENTRY.title}" (about ${minutesFor(AI_ENTRY.id)} min): ${AI_ENTRY.topics.replaceAll(" · ", ", ")}.`,
   `- ${AGENTS_ENTRY.day}, "${AGENTS_ENTRY.title}" (about ${minutesFor(AGENTS_ENTRY.id)} min): ${AGENTS_ENTRY.topics.replaceAll(" · ", ", ")}.`,
 ].join("\n");
-const TRACK_LINES = TRACK_LIST.map((t) => `- ${t.day}, "${t.title}" (about ${minutesFor(t.id)} min): ${t.topics.replaceAll(" · ", ", ")}.`).join("\n");
+const TRACK_LINES = TRACK_LIST.map(
+  (t) =>
+    `- ${t.day}, "${t.title}" (about ${minutesFor(t.id)} min): ${t.topics.replaceAll(" · ", ", ")}.`,
+).join("\n");
 
 const FACTS = `You are the assistant on dryruncyber.com, the website for Dry Run Cyber (Dry Run Cyber LLC). Visitors are mostly MSP owners, IT and security leads, and business owners deciding whether to buy; sometimes learners.
 
@@ -52,8 +58,8 @@ FOR ADMINS
 - Sign-in is a one-time link to a work email. No passwords.
 
 PRICING
-- Teams (businesses buying direct): ${money(PLAN.businessPerLearnerMonth)} per learner per month, billed yearly. Minimum ${PLAN.minimumLearners} learners. People added mid-year are prorated to renewal. Sales tax is added where it applies.
-- Founding price for teams that start a trial now: ${money(PLAN.foundingPerLearnerMonth)} per learner per month, locked for 2 years.
+- Teams (businesses buying direct), per learner per month, billed yearly, with volume pricing (the whole team pays its tier's rate): ${TEAM_TIERS.map((t) => `${t.from}-${t.to} learners ${money(t.list)}`).join("; ")}. Minimum ${PLAN.minimumLearners} learners. People added mid-year are prorated to renewal. Sales tax is added where it applies.
+- Founding price for teams that start a trial now, locked for 2 years: ${TEAM_TIERS.map((t) => `${t.from}-${t.to} learners ${money(t.founding)}`).join("; ")}.
 - Free ${PLAN.trialDays}-day trial for up to ${PLAN.trialSeats} people with the full admin portal: start it on /pricing (no card needed); the sign-in link arrives by email. Admins buy by card in the portal's Settings (secure checkout by Stripe).
 - 500+ learners or paying by invoice or purchase order: custom pricing; book a demo on /pricing.
 - Built for teams, not sold to individuals for personal use yet.
@@ -97,7 +103,10 @@ function localAllow(key: string): boolean {
 }
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
 
 export const Route = createFileRoute("/api/chat")({
   server: {
@@ -107,19 +116,25 @@ export const Route = createFileRoute("/api/chat")({
         try {
           const body = (await request.json()) as { messages?: Msg[] };
           messages = (body.messages ?? [])
-            .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+            .filter(
+              (m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string",
+            )
             .slice(-8)
             .map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
         } catch {
           return json({ error: "Bad request" }, 400);
         }
-        if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "Ask a question first." }, 400);
+        if (!messages.length || messages[messages.length - 1].role !== "user")
+          return json({ error: "Ask a question first." }, 400);
 
         type Limiter = { limit: (o: { key: string }) => Promise<{ success: boolean }> };
-        let ai: { run: (model: string, input: unknown) => Promise<{ response?: string }> } | undefined;
+        let ai:
+          { run: (model: string, input: unknown) => Promise<{ response?: string }> } | undefined;
         let limiter: Limiter | undefined;
         try {
-          const mod = (await import(/* @vite-ignore */ "cloudflare:workers")) as { env?: { AI?: typeof ai; CHAT_LIMIT?: Limiter } };
+          const mod = (await import(/* @vite-ignore */ "cloudflare:workers")) as {
+            env?: { AI?: typeof ai; CHAT_LIMIT?: Limiter };
+          };
           ai = mod.env?.AI;
           limiter = mod.env?.CHAT_LIMIT;
         } catch {
@@ -128,12 +143,27 @@ export const Route = createFileRoute("/api/chat")({
 
         // Per-visitor cap: 10 questions a minute (Cloudflare rate limiting binding), with a small
         // in-memory backstop if the binding is missing.
-        const who = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "anon";
-        const allowed = limiter ? (await limiter.limit({ key: who }).catch(() => ({ success: true }))).success : localAllow(who);
+        const who =
+          request.headers.get("cf-connecting-ip") ??
+          request.headers.get("x-forwarded-for") ??
+          "anon";
+        const allowed = limiter
+          ? (await limiter.limit({ key: who }).catch(() => ({ success: true }))).success
+          : localAllow(who);
         if (!allowed) {
-          return json({ reply: "That's a lot of questions in a minute. Give it a moment and ask again, or email hello@dryruncyber.com." }, 429);
+          return json(
+            {
+              reply:
+                "That's a lot of questions in a minute. Give it a moment and ask again, or email hello@dryruncyber.com.",
+            },
+            429,
+          );
         }
-        if (!ai) return json({ reply: "The assistant isn't available here right now. Email hello@dryruncyber.com and a person will answer." });
+        if (!ai)
+          return json({
+            reply:
+              "The assistant isn't available here right now. Email hello@dryruncyber.com and a person will answer.",
+          });
 
         try {
           const out = await ai.run(MODEL, {
@@ -141,10 +171,14 @@ export const Route = createFileRoute("/api/chat")({
             max_tokens: 520,
             temperature: 0.3,
           });
-          const reply = (out.response ?? "").trim() || "I'm not sure. Email hello@dryruncyber.com and a person will answer.";
+          const reply =
+            (out.response ?? "").trim() ||
+            "I'm not sure. Email hello@dryruncyber.com and a person will answer.";
           return json({ reply });
         } catch {
-          return json({ reply: "I couldn't answer that just now. Try again, or email hello@dryruncyber.com." });
+          return json({
+            reply: "I couldn't answer that just now. Try again, or email hello@dryruncyber.com.",
+          });
         }
       },
     },
