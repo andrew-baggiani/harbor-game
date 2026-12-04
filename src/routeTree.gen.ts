@@ -18,6 +18,7 @@ import { Route as GlossaryRouteImport } from './routes/glossary'
 import { Route as LeadsRouteImport } from './routes/leads'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NightRouteImport } from './routes/night'
+import { Route as OwnerRouteImport } from './routes/owner'
 import { Route as PartnersRouteImport } from './routes/partners'
 import { Route as PathRouteImport } from './routes/path'
 import { Route as PlayRouteImport } from './routes/play'
@@ -45,6 +46,7 @@ import { Route as ApiLeaderboardRouteImport } from './routes/api/leaderboard'
 import { Route as ApiLeadsRouteImport } from './routes/api/leads'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as ApiOrgRouteImport } from './routes/api/org'
+import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiPartnerRouteImport } from './routes/api/partner'
 import { Route as ApiVoicesRouteImport } from './routes/api/voices'
 import { Route as ApiWorldRouteImport } from './routes/api/world'
@@ -111,6 +113,11 @@ const LoginRoute = LoginRouteImport.update({
 const NightRoute = NightRouteImport.update({
   id: '/night',
   path: '/night',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerRoute = OwnerRouteImport.update({
+  id: '/owner',
+  path: '/owner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PartnersRoute = PartnersRouteImport.update({
@@ -248,6 +255,11 @@ const ApiOrgRoute = ApiOrgRouteImport.update({
   path: '/api/org',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOwnerRoute = ApiOwnerRouteImport.update({
+  id: '/api/owner',
+  path: '/api/owner',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPartnerRoute = ApiPartnerRouteImport.update({
   id: '/api/partner',
   path: '/api/partner',
@@ -369,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/night': typeof NightRoute
+  '/owner': typeof OwnerRoute
   '/partners': typeof PartnersRoute
   '/path': typeof PathRouteWithChildren
   '/play': typeof PlayRoute
@@ -395,6 +408,7 @@ export interface FileRoutesByFullPath {
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
   '/api/org': typeof ApiOrgRoute
+  '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
@@ -428,6 +442,7 @@ export interface FileRoutesByTo {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/night': typeof NightRoute
+  '/owner': typeof OwnerRoute
   '/partners': typeof PartnersRoute
   '/play': typeof PlayRoute
   '/portal': typeof PortalRoute
@@ -453,6 +468,7 @@ export interface FileRoutesByTo {
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
   '/api/org': typeof ApiOrgRoute
+  '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
@@ -488,6 +504,7 @@ export interface FileRoutesById {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/night': typeof NightRoute
+  '/owner': typeof OwnerRoute
   '/partners': typeof PartnersRoute
   '/path': typeof PathRouteWithChildren
   '/play': typeof PlayRoute
@@ -514,6 +531,7 @@ export interface FileRoutesById {
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
   '/api/org': typeof ApiOrgRoute
+  '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
@@ -550,6 +568,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/night'
+    | '/owner'
     | '/partners'
     | '/path'
     | '/play'
@@ -576,6 +595,7 @@ export interface FileRouteTypes {
     | '/api/leads'
     | '/api/me'
     | '/api/org'
+    | '/api/owner'
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
@@ -609,6 +629,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/night'
+    | '/owner'
     | '/partners'
     | '/play'
     | '/portal'
@@ -634,6 +655,7 @@ export interface FileRouteTypes {
     | '/api/leads'
     | '/api/me'
     | '/api/org'
+    | '/api/owner'
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
@@ -668,6 +690,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/night'
+    | '/owner'
     | '/partners'
     | '/path'
     | '/play'
@@ -694,6 +717,7 @@ export interface FileRouteTypes {
     | '/api/leads'
     | '/api/me'
     | '/api/org'
+    | '/api/owner'
     | '/api/partner'
     | '/api/voices'
     | '/api/world'
@@ -729,6 +753,7 @@ export interface RootRouteChildren {
   LeadsRoute: typeof LeadsRoute
   LoginRoute: typeof LoginRoute
   NightRoute: typeof NightRoute
+  OwnerRoute: typeof OwnerRoute
   PartnersRoute: typeof PartnersRoute
   PathRoute: typeof PathRouteWithChildren
   PlayRoute: typeof PlayRoute
@@ -755,6 +780,7 @@ export interface RootRouteChildren {
   ApiLeadsRoute: typeof ApiLeadsRoute
   ApiMeRoute: typeof ApiMeRoute
   ApiOrgRoute: typeof ApiOrgRoute
+  ApiOwnerRoute: typeof ApiOwnerRoute
   ApiPartnerRoute: typeof ApiPartnerRoute
   ApiVoicesRoute: typeof ApiVoicesRoute
   ApiWorldRoute: typeof ApiWorldRoute
@@ -839,6 +865,13 @@ declare module '@tanstack/react-router' {
       path: '/night'
       fullPath: '/night'
       preLoaderRoute: typeof NightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner': {
+      id: '/owner'
+      path: '/owner'
+      fullPath: '/owner'
+      preLoaderRoute: typeof OwnerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/partners': {
@@ -1028,6 +1061,13 @@ declare module '@tanstack/react-router' {
       path: '/api/org'
       fullPath: '/api/org'
       preLoaderRoute: typeof ApiOrgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/owner': {
+      id: '/api/owner'
+      path: '/api/owner'
+      fullPath: '/api/owner'
+      preLoaderRoute: typeof ApiOwnerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/partner': {
@@ -1222,6 +1262,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeadsRoute: LeadsRoute,
   LoginRoute: LoginRoute,
   NightRoute: NightRoute,
+  OwnerRoute: OwnerRoute,
   PartnersRoute: PartnersRoute,
   PathRoute: PathRouteWithChildren,
   PlayRoute: PlayRoute,
@@ -1248,6 +1289,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLeadsRoute: ApiLeadsRoute,
   ApiMeRoute: ApiMeRoute,
   ApiOrgRoute: ApiOrgRoute,
+  ApiOwnerRoute: ApiOwnerRoute,
   ApiPartnerRoute: ApiPartnerRoute,
   ApiVoicesRoute: ApiVoicesRoute,
   ApiWorldRoute: ApiWorldRoute,

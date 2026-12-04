@@ -65,8 +65,18 @@ export async function audit(db: D1Database, request: Request, e: AuditEntry): Pr
 }
 
 /** Portal APIs whose POST { action } changes something an admin or the owner controls. */
-const AUDITED = new Set(["leads", "partner", "org", "billing", "voices"]);
-const TARGET_KEYS = ["orgId", "partnerId", "id", "userId", "leadId", "status", "track"] as const;
+const AUDITED = new Set(["leads", "partner", "org", "billing", "voices", "owner"]);
+const TARGET_KEYS = [
+  "orgId",
+  "partnerId",
+  "account",
+  "id",
+  "userId",
+  "leadId",
+  "status",
+  "stage",
+  "track",
+] as const;
 
 /**
  * Called by the request middleware after an API POST: if it was an admin action, record who did it, to what,
