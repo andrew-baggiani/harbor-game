@@ -172,9 +172,14 @@ export async function finishImport(
     }),
   });
   if (!res.ok) throw new SignInError("failed");
-  const { access_token: token, scope: granted } = (await res.json()) as {
+  const {
+    access_token: token,
+    scope: granted,
+    id_token: idToken,
+  } = (await res.json()) as {
     access_token?: string;
     scope?: string;
+    id_token?: string;
   };
   if (!token) throw new SignInError("failed");
   // Google lets the admin untick the directory box on its permission screen; then the token can't read the directory.
@@ -213,10 +218,22 @@ export async function finishImport(
       next = j["@odata.nextLink"] ?? null;
     }
   } else {
+    // A super admin can list the whole account ("my_customer"). Any other admin, or a user whose directory sharing is on,
+    // can still list their own domain's public view, so fall back to the domain from Google's ID token (the "hd" claim).
+    let hd: string | null = null;
+    try {
+      const claim = idToken ? decodeJwtPayload(idToken).hd : undefined;
+      hd = typeof claim === "string" && /^[a-z0-9.-]+$/i.test(claim) ? claim.toLowerCase() : null;
+    } catch {
+      hd = null;
+    }
+    let byDomain = false;
+    let retry = false;
     let page: string | undefined;
     do {
+      retry = false;
       const q = new URLSearchParams({
-        customer: "my_customer",
+        ...(byDomain && hd ? { domain: hd } : { customer: "my_customer" }),
         maxResults: "500",
         projection: "basic",
         viewType: "domain_public",
@@ -227,7 +244,23 @@ export async function finishImport(
       });
       if (!r.ok) {
         const body = await r.text();
-        console.error("[import] google directory", r.status, body.slice(0, 500));
+        console.error(
+          "[import] google directory",
+          byDomain ? "domain" : "customer",
+          r.status,
+          body.slice(0, 500),
+        );
+        if (
+          r.status === 403 &&
+          !byDomain &&
+          !page &&
+          hd &&
+          !/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(body)
+        ) {
+          byDomain = true;
+          retry = true;
+          continue;
+        }
         if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(body))
           throw new SignInError("api_off");
         if (r.status === 403)
@@ -242,7 +275,7 @@ export async function finishImport(
         if (u.primaryEmail && !u.suspended)
           people.push({ email: u.primaryEmail.toLowerCase(), name: u.name?.fullName ?? null });
       page = j.nextPageToken;
-    } while (page && people.length < 5000);
+    } while ((retry || page) && people.length < 5000);
   }
   return { orgId: pending.imp, provider: pending.p, people };
 }
