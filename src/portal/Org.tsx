@@ -104,7 +104,7 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
           : failed === "api_off"
             ? "Google directory access isn't switched on for Dry Run yet. We're on it; try again later."
             : failed === "not_admin"
-              ? "That account can't read the company directory. Sign in with a Google Workspace admin account."
+              ? "That account can't read the company directory. Sign in as a Google Workspace super admin, or turn on Contact sharing in Google Admin (Directory settings, Sharing settings) and try again."
               : failed === "denied"
                 ? "The directory didn't share its people. Your admin may need to approve read access, or try the other provider."
                 : failed === "config"
@@ -966,6 +966,11 @@ function Invite({
                 </a>
               ) : null}
             </div>
+            <p className="mt-3 text-[12px] leading-relaxed text-site-dim">
+              Sign in as a Microsoft 365 or Google Workspace admin. For Google, use a super admin,
+              or turn on Contact sharing in Google Admin (Directory, Directory settings, Sharing
+              settings).
+            </p>
           </div>
         ) : null}
         {note ? (
