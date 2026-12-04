@@ -17,7 +17,7 @@ function Privacy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="November 23, 2026"
+      updated="December 4, 2026"
       lead="We keep the least we need to run training and prove it happened. Only your organization, and the MSP partner that manages it, can see your training record. We don't sell personal information or use it for advertising."
     >
       <p className="mt-6 text-[17px] leading-relaxed text-site-mist">
@@ -45,6 +45,11 @@ function Privacy() {
             ["Name, email, company, role, seat count, message", "Website visitors who ask for a demo or join the waitlist", "To reply and follow up"],
             ["A one-way hash of your IP address", "Website form senders", "To limit spam; we can't turn it back into your IP"],
             ["Questions typed into the site's question box", "Website visitors", "Sent to an AI model to write a reply; not saved"],
+            [
+              "Name and work email from your company directory",
+              "Admins who choose to import people from Microsoft 365 or Google Workspace",
+              "To add those people as learners, only after the admin reviews and confirms the list",
+            ],
           ]}
         />
         <p>
@@ -52,6 +57,28 @@ function Privacy() {
           no advertising or cross-site tracking cookies.
         </p>
         <p>The game never asks for patient, customer or payment data. Please don't enter it.</p>
+      </Block>
+
+      <Block title="Signing in with Microsoft or Google">
+        <p>
+          When you sign in with Microsoft or Google, we receive your name, email address and account ID, and use them only to sign you in and match you to your
+          organization.
+        </p>
+        <p>
+          An admin can also choose to import people from their company directory. That asks for one extra permission, read-only access to the directory's list
+          of users (for Google Workspace, <code>admin.directory.user.readonly</code>; for Microsoft 365, <code>User.ReadBasic.All</code>). We use it once, at
+          the moment the admin asks, to read each user's name and work email. Suspended accounts and guests are skipped. The list is held for up to
+          one day so the admin can review it, and only the people the admin confirms are added as learners. The rest is deleted. We don't store the access
+          token after the import, and we never read email, files, calendars or any other data.
+        </p>
+        <p>
+          Dry Run Cyber's use and transfer of information received from Google APIs adheres to the{" "}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" className="underline">
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements. We don't use Google or Microsoft data for advertising, don't sell it, don't use it to train AI models, and
+          don't let people read it except as needed to support you, for security, or where the law requires.
+        </p>
       </Block>
 
       <Block title="Who processes it for us">

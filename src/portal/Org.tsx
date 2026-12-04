@@ -99,29 +99,38 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
     const { id, failed } = pendingImport;
     if (failed) {
       toast(
-        failed === "denied"
-          ? "The directory didn't share its people. Your admin may need to approve read access, or try the other provider."
-          : failed === "config"
-            ? "Directory import isn't set up for that provider yet."
-            : "The directory import didn't finish. Try again.",
+        failed === "unchecked"
+          ? "The directory permission wasn't ticked on the sign-in screen. Try again and tick the box to see users in your domain."
+          : failed === "api_off"
+            ? "Google directory access isn't switched on for Dry Run yet. We're on it; try again later."
+            : failed === "not_admin"
+              ? "That account can't read the company directory. Sign in with a Google Workspace admin account."
+              : failed === "denied"
+                ? "The directory didn't share its people. Your admin may need to approve read access, or try the other provider."
+                : failed === "config"
+                  ? "Directory import isn't set up for that provider yet."
+                  : "The directory import didn't finish. Try again.",
         "err",
       );
       return;
     }
-    void api<{ provider: string | null; people: { email: string; name: string | null; enrolled: boolean }[] }>(
-      `/api/org?org=${encodeURIComponent(orgId)}&import=${encodeURIComponent(id!)}`,
-    ).then((r) => {
-      if (!r.provider) return toast("That import has expired. Run it again.", "err");
-      const dom = d?.org.domain?.toLowerCase() ?? null;
-      const fresh = r.people.filter((p) => !p.enrolled);
-      const pick = fresh.filter((p) => !dom || p.email.endsWith(`@${dom}`));
-      const src = r.provider === "google" ? "Google Workspace" : "Microsoft 365";
-      setImported({
-        emails: pick.map((p) => p.email).join("\n"),
-        note: `Found ${r.people.length} ${r.people.length === 1 ? "person" : "people"} in ${src}. ${pick.length} selected${dom ? ` at ${dom}` : ""}${r.people.length - fresh.length ? `; ${r.people.length - fresh.length} already on the team` : ""}. Remove anyone who shouldn't train (shared mailboxes, service accounts), then invite.`,
-      });
-      setInviting(true);
-    }).catch((err: Error) => toast(err.message, "err"));
+    void api<{
+      provider: string | null;
+      people: { email: string; name: string | null; enrolled: boolean }[];
+    }>(`/api/org?org=${encodeURIComponent(orgId)}&import=${encodeURIComponent(id!)}`)
+      .then((r) => {
+        if (!r.provider) return toast("That import has expired. Run it again.", "err");
+        const dom = d?.org.domain?.toLowerCase() ?? null;
+        const fresh = r.people.filter((p) => !p.enrolled);
+        const pick = fresh.filter((p) => !dom || p.email.endsWith(`@${dom}`));
+        const src = r.provider === "google" ? "Google Workspace" : "Microsoft 365";
+        setImported({
+          emails: pick.map((p) => p.email).join("\n"),
+          note: `Found ${r.people.length} ${r.people.length === 1 ? "person" : "people"} in ${src}. ${pick.length} selected${dom ? ` at ${dom}` : ""}${r.people.length - fresh.length ? `; ${r.people.length - fresh.length} already on the team` : ""}. Remove anyone who shouldn't train (shared mailboxes, service accounts), then invite.`,
+        });
+        setInviting(true);
+      })
+      .catch((err: Error) => toast(err.message, "err"));
     // d is read once it's loaded; re-run when it arrives so the domain filter applies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, !!d, pendingImport]);
@@ -156,10 +165,19 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
 
   const people = d.learners.filter((l) => l.role === "learner");
   // Finished = everything the program requires (Monday's record lives apart from the rest of the week).
-  const finishedSet = (l: Learner) => [...(l.monday === "Complete" ? ["monday"] : []), ...Object.entries(l.week ?? {}).filter(([, v]) => v === "Complete").map(([k]) => k)];
+  const finishedSet = (l: Learner) => [
+    ...(l.monday === "Complete" ? ["monday"] : []),
+    ...Object.entries(l.week ?? {})
+      .filter(([, v]) => v === "Complete")
+      .map(([k]) => k),
+  ];
   const done = people.filter((l) => programDone(d.program, finishedSet(l))).length;
   // Started but not finished the program: any shift underway or done.
-  const playing = people.filter((l) => !programDone(d.program, finishedSet(l)) && (l.monday !== "Not started" || Object.keys(l.week ?? {}).length > 0)).length;
+  const playing = people.filter(
+    (l) =>
+      !programDone(d.program, finishedSet(l)) &&
+      (l.monday !== "Not started" || Object.keys(l.week ?? {}).length > 0),
+  ).length;
   const scored = people.filter((l) => l.monday !== "Not started");
   const avg = scored.length
     ? Math.round(scored.reduce((a, l) => a + l.score, 0) / scored.length)
@@ -292,7 +310,14 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
           }
           onSave={async (p) => {
             try {
-              await api("/api/org", { action: "campaign", orgId, shifts: p.shifts, pace: p.pace, windowDays: p.windowDays, dueAt: p.dueAt ? new Date(p.dueAt).toISOString() : null });
+              await api("/api/org", {
+                action: "campaign",
+                orgId,
+                shifts: p.shifts,
+                pace: p.pace,
+                windowDays: p.windowDays,
+                dueAt: p.dueAt ? new Date(p.dueAt).toISOString() : null,
+              });
               toast("Program saved. Everyone's schedule is updated.");
               refresh();
             } catch (err) {
@@ -364,9 +389,16 @@ function People({
   const toast = useToast();
   // Status against the whole program: finished means every required shift, not just Monday.
   const status = (p: Learner): Learner["monday"] => {
-    const fin = [...(p.monday === "Complete" ? ["monday"] : []), ...Object.entries(p.week ?? {}).filter(([, v]) => v === "Complete").map(([k]) => k)];
+    const fin = [
+      ...(p.monday === "Complete" ? ["monday"] : []),
+      ...Object.entries(p.week ?? {})
+        .filter(([, v]) => v === "Complete")
+        .map(([k]) => k),
+    ];
     if (programDone(d.program, fin)) return "Complete";
-    return p.monday !== "Not started" || Object.keys(p.week ?? {}).length ? "In progress" : "Not started";
+    return p.monday !== "Not started" || Object.keys(p.week ?? {}).length
+      ? "In progress"
+      : "Not started";
   };
   const counts = {
     all: people.length,
@@ -550,7 +582,11 @@ function People({
               <div className="flex shrink-0 flex-col items-end gap-1 sm:w-[118px]">
                 <Pill
                   tone={
-                    status(p) === "Complete" ? "mint" : status(p) === "In progress" ? "violet" : "dim"
+                    status(p) === "Complete"
+                      ? "mint"
+                      : status(p) === "In progress"
+                        ? "violet"
+                        : "dim"
                   }
                   dot
                 >
@@ -853,7 +889,10 @@ function Invite({
   useEffect(() => {
     if (preset) setText(preset);
   }, [preset]);
-  const [providers, setProviders] = useState<{ microsoft: boolean; google: boolean }>({ microsoft: false, google: false });
+  const [providers, setProviders] = useState<{ microsoft: boolean; google: boolean }>({
+    microsoft: false,
+    google: false,
+  });
   useEffect(() => {
     fetch("/api/auth/providers")
       .then((r) => r.json() as Promise<{ microsoft: boolean; google: boolean }>)
@@ -910,19 +949,29 @@ function Invite({
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {providers.microsoft ? (
-                <a href={`/api/auth/oauth/start?provider=microsoft&import=${encodeURIComponent(orgId)}`} className={btn.ghost}>
+                <a
+                  href={`/api/auth/oauth/start?provider=microsoft&import=${encodeURIComponent(orgId)}`}
+                  className={btn.ghost}
+                >
                   Microsoft 365
                 </a>
               ) : null}
               {providers.google ? (
-                <a href={`/api/auth/oauth/start?provider=google&import=${encodeURIComponent(orgId)}`} className={btn.ghost}>
+                <a
+                  href={`/api/auth/oauth/start?provider=google&import=${encodeURIComponent(orgId)}`}
+                  className={btn.ghost}
+                >
                   Google Workspace
                 </a>
               ) : null}
             </div>
           </div>
         ) : null}
-        {note ? <p className="rounded-xl bg-site-violet/10 px-3.5 py-2.5 text-sm text-site-paper ring-1 ring-site-violet/30">{note}</p> : null}
+        {note ? (
+          <p className="rounded-xl bg-site-violet/10 px-3.5 py-2.5 text-sm text-site-paper ring-1 ring-site-violet/30">
+            {note}
+          </p>
+        ) : null}
         <label htmlFor="emails" className="block text-sm font-semibold">
           Work emails
         </label>

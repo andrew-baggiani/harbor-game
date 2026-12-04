@@ -37,14 +37,22 @@ export function enabledProviders(env: Env): Record<Provider, boolean> {
   return { microsoft: !!config(env, "microsoft"), google: !!config(env, "google") };
 }
 
-const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 const random = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 async function challenge(verifier: string) {
-  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  return b64url(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
+  );
 }
 function decodeJwtPayload(jwt: string): Record<string, unknown> {
   const part = jwt.split(".")[1] ?? "";
-  const json = atob(part.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((part.length + 3) % 4));
+  const json = atob(
+    part.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((part.length + 3) % 4),
+  );
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(json, (c) => c.charCodeAt(0))));
 }
 
@@ -60,10 +68,23 @@ function cookie(request: Request, value: string, maxAge: number) {
 type Pending = { p: Provider; s: string; v: string; n: string; next: string; imp?: string };
 
 /** Build the provider's sign-in URL and the short-lived cookie that ties the callback to this browser. */
-export async function startSignIn(env: Env, request: Request, p: Provider, next: string, importOrg?: string): Promise<{ location: string; setCookie: string } | null> {
+export async function startSignIn(
+  env: Env,
+  request: Request,
+  p: Provider,
+  next: string,
+  importOrg?: string,
+): Promise<{ location: string; setCookie: string } | null> {
   const c = config(env, p);
   if (!c) return null;
-  const pending: Pending = { p, s: random(), v: random(48), n: random(), next, ...(importOrg ? { imp: importOrg } : {}) };
+  const pending: Pending = {
+    p,
+    s: random(),
+    v: random(48),
+    n: random(),
+    next,
+    ...(importOrg ? { imp: importOrg } : {}),
+  };
   // A directory import asks for read-only access to the company directory, once; the token is used and thrown away.
   const scope = importOrg ? `${c.scope} ${DIRECTORY_SCOPE[p]}` : c.scope;
   const q = new URLSearchParams({
@@ -77,7 +98,10 @@ export async function startSignIn(env: Env, request: Request, p: Provider, next:
     code_challenge_method: "S256",
     prompt: "select_account",
   });
-  return { location: `${c.authorize}?${q}`, setCookie: cookie(request, b64url(new TextEncoder().encode(JSON.stringify(pending))), 600) };
+  return {
+    location: `${c.authorize}?${q}`,
+    setCookie: cookie(request, b64url(new TextEncoder().encode(JSON.stringify(pending))), 600),
+  };
 }
 
 export const clearPending = (request: Request) => cookie(request, "", 0);
@@ -90,7 +114,9 @@ function readPending(request: Request): Pending | null {
     ?.slice(STATE_COOKIE.length + 1);
   if (!raw) return null;
   try {
-    const json = atob(raw.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((raw.length + 3) % 4));
+    const json = atob(
+      raw.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((raw.length + 3) % 4),
+    );
     const v = JSON.parse(json) as Pending;
     return PROVIDERS.includes(v.p) && v.s && v.v && v.n ? v : null;
   } catch {
@@ -99,7 +125,10 @@ function readPending(request: Request): Pending | null {
 }
 
 export class SignInError extends Error {
-  constructor(public code: "state" | "denied" | "email" | "config" | "failed") {
+  constructor(
+    public code:
+      "state" | "denied" | "email" | "config" | "failed" | "unchecked" | "api_off" | "not_admin",
+  ) {
     super(code);
   }
 }
@@ -119,7 +148,10 @@ export function pendingImport(request: Request): string | null {
 export type DirectoryPerson = { email: string; name: string | null };
 
 /** Finish a directory import: same state and code checks as sign-in, then read the directory once. */
-export async function finishImport(env: Env, request: Request): Promise<{ orgId: string; provider: Provider; people: DirectoryPerson[] }> {
+export async function finishImport(
+  env: Env,
+  request: Request,
+): Promise<{ orgId: string; provider: Provider; people: DirectoryPerson[] }> {
   const url = new URL(request.url);
   const pending = readPending(request);
   if (!pending?.imp || url.searchParams.get("state") !== pending.s) throw new SignInError("state");
@@ -130,35 +162,85 @@ export async function finishImport(env: Env, request: Request): Promise<{ orgId:
   const res = await fetch(c.token, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: callbackUrl(request), client_id: c.id, client_secret: c.secret, code_verifier: pending.v }),
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: callbackUrl(request),
+      client_id: c.id,
+      client_secret: c.secret,
+      code_verifier: pending.v,
+    }),
   });
   if (!res.ok) throw new SignInError("failed");
-  const { access_token: token } = (await res.json()) as { access_token?: string };
+  const { access_token: token, scope: granted } = (await res.json()) as {
+    access_token?: string;
+    scope?: string;
+  };
   if (!token) throw new SignInError("failed");
+  // Google lets the admin untick the directory box on its permission screen; then the token can't read the directory.
+  if (
+    granted !== undefined &&
+    !granted
+      .toLowerCase()
+      .split(/\s+/)
+      .some((g) => g.endsWith(DIRECTORY_SCOPE[pending.p].toLowerCase()))
+  )
+    throw new SignInError("unchecked");
   const people: DirectoryPerson[] = [];
   const auth = { authorization: `Bearer ${token}` };
   if (pending.p === "microsoft") {
-    let next: string | null = "https://graph.microsoft.com/v1.0/users?$select=displayName,mail,userPrincipalName&$top=999";
+    let next: string | null =
+      "https://graph.microsoft.com/v1.0/users?$select=displayName,mail,userPrincipalName&$top=999";
     while (next && people.length < 5000) {
       const r = await fetch(next, { headers: auth });
-      if (!r.ok) throw new SignInError(r.status === 403 ? "denied" : "failed");
-      const j = (await r.json()) as { value: { displayName?: string; mail?: string | null; userPrincipalName?: string }[]; "@odata.nextLink"?: string };
+      if (!r.ok) {
+        console.error("[import] microsoft graph", r.status, (await r.text()).slice(0, 500));
+        throw new SignInError(r.status === 403 ? "denied" : "failed");
+      }
+      const j = (await r.json()) as {
+        value: { displayName?: string; mail?: string | null; userPrincipalName?: string }[];
+        "@odata.nextLink"?: string;
+      };
       for (const u of j.value) {
         const upn = (u.userPrincipalName ?? "").toLowerCase();
         if (!upn.includes("@") || upn.includes("#ext#")) continue; // guests belong to other companies
         const mail = (u.mail ?? "").toLowerCase();
-        people.push({ email: mail && domainOf(mail) === domainOf(upn) ? mail : upn, name: u.displayName ?? null });
+        people.push({
+          email: mail && domainOf(mail) === domainOf(upn) ? mail : upn,
+          name: u.displayName ?? null,
+        });
       }
       next = j["@odata.nextLink"] ?? null;
     }
   } else {
     let page: string | undefined;
     do {
-      const q = new URLSearchParams({ customer: "my_customer", maxResults: "500", projection: "basic", viewType: "domain_public", ...(page ? { pageToken: page } : {}) });
-      const r = await fetch(`https://admin.googleapis.com/admin/directory/v1/users?${q}`, { headers: auth });
-      if (!r.ok) throw new SignInError(r.status === 403 ? "denied" : "failed");
-      const j = (await r.json()) as { users?: { primaryEmail?: string; name?: { fullName?: string }; suspended?: boolean }[]; nextPageToken?: string };
-      for (const u of j.users ?? []) if (u.primaryEmail && !u.suspended) people.push({ email: u.primaryEmail.toLowerCase(), name: u.name?.fullName ?? null });
+      const q = new URLSearchParams({
+        customer: "my_customer",
+        maxResults: "500",
+        projection: "basic",
+        viewType: "domain_public",
+        ...(page ? { pageToken: page } : {}),
+      });
+      const r = await fetch(`https://admin.googleapis.com/admin/directory/v1/users?${q}`, {
+        headers: auth,
+      });
+      if (!r.ok) {
+        const body = await r.text();
+        console.error("[import] google directory", r.status, body.slice(0, 500));
+        if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(body))
+          throw new SignInError("api_off");
+        if (r.status === 403)
+          throw new SignInError(/not authorized|insufficient/i.test(body) ? "not_admin" : "denied");
+        throw new SignInError("failed");
+      }
+      const j = (await r.json()) as {
+        users?: { primaryEmail?: string; name?: { fullName?: string }; suspended?: boolean }[];
+        nextPageToken?: string;
+      };
+      for (const u of j.users ?? [])
+        if (u.primaryEmail && !u.suspended)
+          people.push({ email: u.primaryEmail.toLowerCase(), name: u.name?.fullName ?? null });
       page = j.nextPageToken;
     } while (page && people.length < 5000);
   }
@@ -166,7 +248,10 @@ export async function finishImport(env: Env, request: Request): Promise<{ orgId:
 }
 
 /** Finish the sign-in: check state, swap the code for tokens, and return a verified work email. */
-export async function finishSignIn(env: Env, request: Request): Promise<{ email: string; name: string | null; next: string }> {
+export async function finishSignIn(
+  env: Env,
+  request: Request,
+): Promise<{ email: string; name: string | null; next: string }> {
   const url = new URL(request.url);
   const pending = readPending(request);
   if (!pending || url.searchParams.get("state") !== pending.s) throw new SignInError("state");
@@ -196,19 +281,31 @@ export async function finishSignIn(env: Env, request: Request): Promise<{ email:
     if (!tokens.id_token) throw new SignInError("failed");
     const t = decodeJwtPayload(tokens.id_token);
     const okIss = t.iss === "https://accounts.google.com" || t.iss === "accounts.google.com";
-    if (!okIss || t.aud !== c.id || t.nonce !== pending.n || Number(t.exp) * 1000 < Date.now()) throw new SignInError("failed");
+    if (!okIss || t.aud !== c.id || t.nonce !== pending.n || Number(t.exp) * 1000 < Date.now())
+      throw new SignInError("failed");
     if (t.email_verified !== true || typeof t.email !== "string") throw new SignInError("email");
-    return { email: t.email.toLowerCase(), name: typeof t.name === "string" ? t.name : null, next: pending.next };
+    return {
+      email: t.email.toLowerCase(),
+      name: typeof t.name === "string" ? t.name : null,
+      next: pending.next,
+    };
   }
 
   // Microsoft: the token's "email" claim can be set to anything by another tenant's admin, so it is never trusted on its own.
   // The user principal name must sit in a domain the tenant has verified; we use it, or the mailbox address when it's in that same domain.
   if (!tokens.access_token) throw new SignInError("failed");
-  const me = await fetch("https://graph.microsoft.com/v1.0/me?$select=userPrincipalName,mail,displayName", {
-    headers: { authorization: `Bearer ${tokens.access_token}` },
-  });
+  const me = await fetch(
+    "https://graph.microsoft.com/v1.0/me?$select=userPrincipalName,mail,displayName",
+    {
+      headers: { authorization: `Bearer ${tokens.access_token}` },
+    },
+  );
   if (!me.ok) throw new SignInError("failed");
-  const u = (await me.json()) as { userPrincipalName?: string; mail?: string | null; displayName?: string | null };
+  const u = (await me.json()) as {
+    userPrincipalName?: string;
+    mail?: string | null;
+    displayName?: string | null;
+  };
   const upn = (u.userPrincipalName ?? "").toLowerCase();
   // Guest accounts (#EXT#) belong to another tenant, so their name proves nothing here.
   if (!upn.includes("@") || upn.includes("#ext#")) throw new SignInError("email");
