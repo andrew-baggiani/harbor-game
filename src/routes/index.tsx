@@ -1,12 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatWidget } from "@/site/ChatWidget";
 import { FitType } from "@/site/FitType";
+import { PortalPreview } from "@/site/PortalPreview";
+import { CountUp, prefersReducedMotion, useInView } from "@/site/motion";
+
+const useLayoutEffectSafe = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
 import { AGENTS_ENTRY, AI_ENTRY, WEEK } from "@/game/week";
 import { minutesFor, weekMinutes } from "@/content/week/order";
 import phishing from "@/content/scenarios/mon-02-phishing.json";
-import { Arrow, Avatar, Check, Gauge, LiveDot, MiniRing, Pill, btn } from "@/portal/ui";
+import { Arrow, Check, Pill, btn } from "@/portal/ui";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -19,7 +23,11 @@ export const Route = createFileRoute("/")({
       },
       { name: "theme-color", content: "#101319" },
       { property: "og:title", content: "Dry Run Cyber: rehearse the attack before it's real" },
-      { property: "og:description", content: "First-person security awareness training for MSPs. A week of night shifts, role tracks and monthly reminders, every decision mapped to compliance controls." },
+      {
+        property: "og:description",
+        content:
+          "First-person security awareness training for MSPs. A week of night shifts, role tracks and monthly reminders, every decision mapped to compliance controls.",
+      },
       { property: "og:image", content: "https://dryruncyber.com/og.jpg" },
       { property: "og:url", content: "https://dryruncyber.com/" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -31,7 +39,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Landing,
 });
-
 
 function Landing() {
   const phone = usePhone();
@@ -82,29 +89,50 @@ function Hero({ phone }: { phone: boolean | null }) {
           </p>
           <FitHeadline />
           <p className="mt-5 max-w-[32rem] text-[17px] leading-relaxed text-site-mist sm:mt-7 sm:text-lg">
-            <span className="sm:hidden">A game your clients' employees actually play, with every decision recorded against the controls they're audited on.</span>
+            <span className="sm:hidden">
+              A game your clients' employees actually play, with every decision recorded against the
+              controls they're audited on.
+            </span>
             <span className="hidden sm:inline">
-              A game your clients' employees actually play, not a video they mute in another tab. A week of night shifts built on real attacks,
-              playable in 3D or as a quick click-through, and every decision recorded against the controls your clients are audited on.
+              A game your clients' employees actually play, not a video they mute in another tab. A
+              week of night shifts built on real attacks, playable in 3D or as a quick
+              click-through, and every decision recorded against the controls your clients are
+              audited on.
             </span>
           </p>
           <div className="-mx-6 mt-8 sm:hidden">
             <HeroFigure mode="tap" active={phone === true} bleed />
           </div>
           <div className="mt-7 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
-            <a href="/partners" className={`${btn.primary} w-full justify-center !px-6 !py-3 text-base sm:w-auto sm:!py-3.5`}>
+            <a
+              href="/partners"
+              className={`${btn.primary} w-full justify-center !px-6 !py-3 text-base sm:w-auto sm:!py-3.5`}
+            >
               Apply for partner access <Arrow size={17} />
             </a>
-            <a href="#night" className={`${btn.ghost} w-full justify-center !px-6 !py-2.5 text-base sm:w-auto sm:!py-3.5`}>
+            <a
+              href="#night"
+              className={`${btn.ghost} w-full justify-center !px-6 !py-2.5 text-base sm:w-auto sm:!py-3.5`}
+            >
               See what's in a shift
             </a>
           </div>
-          <a href="#evidence-title" className="group mt-8 block max-w-[34rem]" aria-label="Mapped frameworks: see a sample record">
-            <span className="text-[13px] text-site-dim transition group-hover:text-site-paper">Every decision maps to the controls your clients are audited on</span>
+          <a
+            href="#evidence-title"
+            className="group mt-8 block max-w-[34rem]"
+            aria-label="Mapped frameworks: see a sample record"
+          >
+            <span className="text-[13px] text-site-dim transition group-hover:text-site-paper">
+              Every decision maps to the controls your clients are audited on
+            </span>
             <span className="mt-2.5 flex flex-wrap gap-2">
-              {["NIST 800-53", "NIST 800-171", "CMMC L2", "HIPAA", "CIS v8.1", "NIST CSF 2.0"].map((f) => (
-                <Pill key={f} tone="dim">{f}</Pill>
-              ))}
+              {["NIST 800-53", "NIST 800-171", "CMMC L2", "HIPAA", "CIS v8.1", "NIST CSF 2.0"].map(
+                (f) => (
+                  <Pill key={f} tone="dim">
+                    {f}
+                  </Pill>
+                ),
+              )}
             </span>
           </a>
         </div>
@@ -131,18 +159,43 @@ const CLOSE_LINES: [string, number][] = [
 ];
 
 function FitHeadline() {
-  return <FitType as="h1" id="hero-title" label="Rehearse the attack before it's real." lines={HEAD_LINES} />;
+  return (
+    <FitType
+      as="h1"
+      id="hero-title"
+      label="Rehearse the attack before it's real."
+      lines={HEAD_LINES}
+    />
+  );
 }
 
 /** Real frames from the game: a slow cross-fade with a drift, each with the moment it shows. Images only, so the
  *  hero is light on a phone; the game itself is a click away for anyone on a team. */
 const REEL = [
-  { src: "/brand/game/office", label: "Tuesday, 21:04", line: "Floor 14. Accounts is at your desk, and the guy at the next desk wants to tell you about his kayak." },
-  { src: "/brand/game/invoice", label: "Accounts payable", line: "The vendor's bank details changed last night. The invoice is due today. What do you do?" },
-  { src: "/brand/game/copilot", label: "AI at work", line: "You asked Copilot for last year's team budget. It answered with everyone's salary." },
+  {
+    src: "/brand/game/office",
+    label: "Tuesday, 21:04",
+    line: "Floor 14. Accounts is at your desk, and the guy at the next desk wants to tell you about his kayak.",
+  },
+  {
+    src: "/brand/game/invoice",
+    label: "Accounts payable",
+    line: "The vendor's bank details changed last night. The invoice is due today. What do you do?",
+  },
+  {
+    src: "/brand/game/copilot",
+    label: "AI at work",
+    line: "You asked Copilot for last year's team budget. It answered with everyone's salary.",
+  },
 ];
 
-function HeroFigure({ bleed = false }: { active?: boolean; mode?: "auto" | "tap"; bleed?: boolean }) {
+function HeroFigure({
+  bleed = false,
+}: {
+  active?: boolean;
+  mode?: "auto" | "tap";
+  bleed?: boolean;
+}) {
   const [at, setAt] = useState(0);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -157,7 +210,11 @@ function HeroFigure({ bleed = false }: { active?: boolean; mode?: "auto" | "tap"
         style={
           (bleed
             ? { "--arm": "26px", "--stroke": "4px", "--inset": "10px" }
-            : { "--arm": "clamp(22px, 4vw, 48px)", "--stroke": "clamp(4px, 0.8vw, 8px)", "--inset": "clamp(-20px, -2vw, -10px)" }) as React.CSSProperties
+            : {
+                "--arm": "clamp(22px, 4vw, 48px)",
+                "--stroke": "clamp(4px, 0.8vw, 8px)",
+                "--inset": "clamp(-20px, -2vw, -10px)",
+              }) as React.CSSProperties
         }
       >
         <div
@@ -181,18 +238,32 @@ function HeroFigure({ bleed = false }: { active?: boolean; mode?: "auto" | "tap"
           ))}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-3.5 pt-12 sm:px-6 sm:pb-5">
             <p key={now.label} className="reel-caption">
-              <span className="font-game text-[11px] tracking-[0.2em] text-[#c4a574] sm:text-xs">{now.label.toUpperCase()}</span>
-              <span className="mt-1 block max-w-[46ch] text-[14px] leading-snug text-site-paper sm:text-[15.5px]">{now.line}</span>
+              <span className="font-game text-[11px] tracking-[0.2em] text-[#c4a574] sm:text-xs">
+                {now.label.toUpperCase()}
+              </span>
+              <span className="mt-1 block max-w-[46ch] text-[14px] leading-snug text-site-paper sm:text-[15.5px]">
+                {now.line}
+              </span>
             </p>
             <span className="mt-3 flex gap-1.5" aria-hidden="true">
               {REEL.map((r, i) => (
-                <span key={r.src} className={`h-1 rounded-full transition-all duration-500 ${i === at ? "w-7 bg-[#c4a574]" : "w-2.5 bg-white/30"}`} />
+                <span
+                  key={r.src}
+                  className="relative h-1 w-9 overflow-hidden rounded-full bg-white/25"
+                >
+                  <span
+                    key={i === at ? `on-${at}` : "off"}
+                    className={`reel-tick absolute inset-y-0 left-0 bg-[#c4a574] ${i === at ? "is-on" : i < at ? "w-full" : "w-0"}`}
+                  />
+                </span>
               ))}
             </span>
           </div>
         </div>
       </div>
-      <figcaption className={`text-sm text-site-dim ${bleed ? "mt-3 px-6" : "mt-6"}`}>Straight from the game: the real floor, the real cast and the real screens.</figcaption>
+      <figcaption className={`text-sm text-site-dim ${bleed ? "mt-3 px-6" : "mt-6"}`}>
+        Straight from the game: the real floor, the real cast and the real screens.
+      </figcaption>
     </figure>
   );
 }
@@ -218,26 +289,43 @@ const CAST = [
 
 function Cast() {
   return (
-    <section aria-labelledby="cast-title" className="cast-stage relative overflow-hidden border-t border-white/[0.06]">
+    <section
+      aria-labelledby="cast-title"
+      className="cast-stage relative overflow-hidden border-t border-white/[0.06]"
+    >
       <div className="mx-auto max-w-[1320px] px-6 py-20 sm:py-28 md:px-10">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end">
-          <h2 id="cast-title" className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]">
+          <h2
+            id="cast-title"
+            className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
+          >
             Pick who you are.
             <br />
             Meet who you'll doubt.
           </h2>
           <p className="max-w-[34rem] text-[17px] leading-relaxed text-site-mist">
-            Every learner chooses who they play. Then the same people turn up night after night: some need your help, some need your badge,
-            and one of them is lying.<span className="hidden sm:inline"> Hover to say hello.</span>
+            Every learner chooses who they play. Then the same people turn up night after night:
+            some need your help, some need your badge, and one of them is lying.
+            <span className="hidden sm:inline"> Hover to say hello.</span>
           </p>
         </div>
         <ul className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
           {PLAYERS.map((p) => (
-            <li key={p.id} className="cast-card group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-site-violet/[0.14] to-white/[0.02]">
-              <img src={`/brand/cast/${p.id}.webp`} alt={`${p.name}, a playable character`} loading="lazy" className="cast-figure mx-auto h-56 w-auto pt-5 sm:h-80" />
+            <li
+              key={p.id}
+              className="cast-card group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-site-violet/[0.14] to-white/[0.02]"
+            >
+              <img
+                src={`/brand/cast/${p.id}.webp`}
+                alt={`${p.name}, a playable character`}
+                loading="lazy"
+                className="cast-figure mx-auto h-56 w-auto pt-5 sm:h-80"
+              />
               <div className="px-4 pb-4 pt-2 sm:px-5 sm:pb-5">
                 <p className="font-game text-[11px] tracking-[0.2em] text-[#c4a574]">PLAYABLE</p>
-                <p className="mt-0.5 text-lg font-bold" style={{ fontStretch: "112%" }}>{p.name}</p>
+                <p className="mt-0.5 text-lg font-bold" style={{ fontStretch: "112%" }}>
+                  {p.name}
+                </p>
                 <p className="text-[14px] text-site-dim">{p.line}</p>
               </div>
             </li>
@@ -246,8 +334,16 @@ function Cast() {
         <p className="mt-14 font-game text-xs tracking-[0.22em] text-site-dim">THE NIGHT SHIFT</p>
         <ul className="cast-strip mt-4 flex snap-x gap-3 overflow-x-auto pb-3 sm:grid sm:grid-cols-8 sm:overflow-visible">
           {CAST.map((c) => (
-            <li key={c.id} className="cast-card group w-36 shrink-0 snap-start rounded-xl border border-white/[0.07] bg-white/[0.025] sm:w-auto">
-              <img src={`/brand/cast/${c.id}.webp`} alt="" loading="lazy" className="cast-figure mx-auto h-40 w-auto pt-3 sm:h-44" />
+            <li
+              key={c.id}
+              className="cast-card group w-36 shrink-0 snap-start rounded-xl border border-white/[0.07] bg-white/[0.025] sm:w-auto"
+            >
+              <img
+                src={`/brand/cast/${c.id}.webp`}
+                alt=""
+                loading="lazy"
+                className="cast-figure mx-auto h-40 w-auto pt-3 sm:h-44"
+              />
               <div className="px-3 pb-3 pt-1.5">
                 <p className="text-[14px] font-semibold leading-tight">{c.name}</p>
                 <p className="mt-0.5 text-[12.5px] leading-snug text-site-dim">{c.line}</p>
@@ -266,25 +362,51 @@ function TwoWays() {
   return (
     <section aria-labelledby="ways-title" className="border-t border-white/[0.06]">
       <div className="mx-auto max-w-[1320px] px-6 py-20 sm:py-28 md:px-10">
-        <h2 id="ways-title" className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]">
+        <h2
+          id="ways-title"
+          className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+        >
           Play it. Or click through it.
         </h2>
         <p className="mt-5 max-w-[40rem] text-[17px] leading-relaxed text-site-mist">
-          Not everyone wants to walk around a 3D office, and nobody should fail training for it. Every shift comes both ways: the same decisions on
-          the same screens, and learners can switch at any point without losing their place. Both count the same on the record.
+          Not everyone wants to walk around a 3D office, and nobody should fail training for it.
+          Every shift comes both ways: the same decisions on the same screens, and learners can
+          switch at any point without losing their place. Both count the same on the record.
         </p>
         <div className="mt-12 grid gap-5 md:grid-cols-2">
           {[
-            { img: "/brand/game/office-sm.webp", tag: "THE GAME", title: "Walk the floor", body: "First person, over the shoulder. Follow the gold beam to each decision, poke around for hidden slip-ups, and watch your calls come back later in the night.", time: "About 10 to 20 minutes a shift" },
-            { img: "/brand/game/clickthrough.webp", tag: "THE CLICK-THROUGH", title: "Just the decisions", body: "One screen after another: the email, the call, the Copilot answer, then the choice. No walking, no controls to learn, the same record at the end.", time: "About 6 to 12 minutes a shift" },
+            {
+              img: "/brand/game/office-sm.webp",
+              tag: "THE GAME",
+              title: "Walk the floor",
+              body: "First person, over the shoulder. Follow the gold beam to each decision, poke around for hidden slip-ups, and watch your calls come back later in the night.",
+              time: "About 10 to 20 minutes a shift",
+            },
+            {
+              img: "/brand/game/clickthrough.webp",
+              tag: "THE CLICK-THROUGH",
+              title: "Just the decisions",
+              body: "One screen after another: the email, the call, the Copilot answer, then the choice. No walking, no controls to learn, the same record at the end.",
+              time: "About 6 to 12 minutes a shift",
+            },
           ].map((w) => (
-            <article key={w.tag} className="overflow-hidden rounded-2xl border border-white/10 bg-site-ink-2">
+            <article
+              key={w.tag}
+              className="overflow-hidden rounded-2xl border border-white/10 bg-site-ink-2"
+            >
               <div className="aspect-[16/10] overflow-hidden border-b border-white/10 bg-[#0b0d12]">
-                <img src={w.img} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
+                <img
+                  src={w.img}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover object-top"
+                />
               </div>
               <div className="p-6 sm:p-7">
                 <p className="font-game text-xs tracking-[0.2em] text-[#c4a574]">{w.tag}</p>
-                <h3 className="mt-2 text-2xl font-bold" style={{ fontStretch: "112%" }}>{w.title}</h3>
+                <h3 className="mt-2 text-2xl font-bold" style={{ fontStretch: "112%" }}>
+                  {w.title}
+                </h3>
                 <p className="mt-2 text-site-mist">{w.body}</p>
                 <p className="mt-4 text-[14px] text-site-dim">{w.time}</p>
               </div>
@@ -295,25 +417,26 @@ function TwoWays() {
           <div>
             <dt className="text-[14px] text-site-dim">The whole week, in the game</dt>
             <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
-              About {Math.round(weekMinutes() / 5) * 5} minutes
+              About <CountUp to={Math.round(weekMinutes() / 5) * 5} /> minutes
             </dd>
           </div>
           <div>
             <dt className="text-[14px] text-site-dim">Or as a click-through</dt>
             <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
-              About {Math.round(weekMinutes("course") / 5) * 5} minutes
+              About <CountUp to={Math.round(weekMinutes("course") / 5) * 5} /> minutes
             </dd>
           </div>
           <div>
             <dt className="text-[14px] text-site-dim">Spread over a year, one shift a month</dt>
             <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
-              10 to 15 minutes a month
+              <CountUp to={10} ms={700} /> to <CountUp to={15} ms={900} /> minutes a month
             </dd>
           </div>
         </dl>
         <p className="mt-6 max-w-[44rem] text-[14px] text-site-dim">
-          Shifts open in order, one at a time, so nobody gets a two-hour assignment on day one. That's in line with how most programs run: short annual
-          courses plus a few minutes a month.
+          Shifts open in order, one at a time, so nobody gets a two-hour assignment on day one.
+          That's in line with how most programs run: short annual courses plus a few minutes a
+          month.
         </p>
       </div>
     </section>
@@ -351,114 +474,193 @@ const FLAGS = [
 function TryOne() {
   const [pick, setPick] = useState<Pick>(null);
   const [peek, setPeek] = useState(false);
+  // The pressure the game puts on it: the payment run closes at 5:00, and the clock runs while you read.
+  const clockRef = useRef<HTMLParagraphElement>(null);
+  const onScreen = useInView(clockRef, { once: false, margin: "0px" });
+  const [left, setLeft] = useState(8 * 60);
+  useEffect(() => {
+    if (pick || !onScreen || prefersReducedMotion()) return;
+    const id = window.setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
+    return () => window.clearInterval(id);
+  }, [pick, onScreen]);
   const out = pick ? OUTCOME[pick] : null;
   const flagged = pick !== null;
 
   return (
     <section aria-labelledby="try-title" className="border-t border-white/[0.06]">
       <div className="mx-auto grid max-w-[1240px] items-center gap-14 px-6 py-14 sm:py-24 md:px-10 lg:grid-cols-[1fr_minmax(0,500px)] lg:gap-16 lg:py-32 xl:gap-24">
-      <div>
-        <h2 id="try-title" className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]">Try one decision.</h2>
-        <p className="mt-6 max-w-[30rem] text-lg leading-relaxed text-site-mist">
-          In the game this lands on your desk while finance is waiting on you and the clock says 4:52. Here it's just the email. What do you do?
-        </p>
-      </div>
-      <div className="relative">
-        <p className="mb-6 text-[15px] text-site-mist">
-          {pick ? "Here's what was hiding in it." : "Landed in your inbox at 4:52 PM."}
-        </p>
-        <div
-          className="brackets"
-          style={{ "--arm": "clamp(28px, 6vw, 44px)", "--stroke": "clamp(5px, 1.2vw, 8px)", "--inset": "clamp(-22px, -3vw, -12px)", "--c": out ? (out.good ? "var(--color-site-mint)" : "var(--color-site-alarm)") : "var(--color-site-violet)" } as React.CSSProperties}
-        >
-          <article aria-label="Practice email" className="panel !p-0 overflow-hidden text-[15px]">
-            <div className="border-b border-white/[0.06] px-5 py-4">
-              <p className="font-semibold">Supplier bank change: please pay today</p>
-              <p className="mt-1.5 text-site-mist">
-                Elena Park, CFO{" "}
-                <span className="flag brackets inline-block" data-on={flagged}>
-                  <button
-                    type="button"
-                    onMouseEnter={() => setPeek(true)}
-                    onMouseLeave={() => setPeek(false)}
-                    onFocus={() => setPeek(true)}
-                    onBlur={() => setPeek(false)}
-                    className="text-left text-site-mist underline decoration-dotted decoration-white/25 underline-offset-4"
+        <div>
+          <h2
+            id="try-title"
+            className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
+          >
+            Try one decision.
+          </h2>
+          <p className="mt-6 max-w-[30rem] text-lg leading-relaxed text-site-mist">
+            In the game this lands on your desk while finance is waiting on you and the clock says
+            4:52. Here it's just the email. What do you do?
+          </p>
+        </div>
+        <div className="relative">
+          <p
+            ref={clockRef}
+            className="mb-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[15px] text-site-mist"
+          >
+            <span>
+              {pick ? "Here's what was hiding in it." : "Landed in your inbox at 4:52 PM."}
+            </span>
+            {!pick ? (
+              <span
+                className={`font-game text-[12px] tracking-[0.18em] ${left < 120 ? "text-site-alarm" : "text-[#c4a574]"}`}
+              >
+                PAYMENT RUN CLOSES IN{" "}
+                <span className="tabular-nums">
+                  {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+                </span>
+              </span>
+            ) : null}
+          </p>
+          <div
+            className="brackets"
+            style={
+              {
+                "--arm": "clamp(28px, 6vw, 44px)",
+                "--stroke": "clamp(5px, 1.2vw, 8px)",
+                "--inset": "clamp(-22px, -3vw, -12px)",
+                "--c": out
+                  ? out.good
+                    ? "var(--color-site-mint)"
+                    : "var(--color-site-alarm)"
+                  : "var(--color-site-violet)",
+              } as React.CSSProperties
+            }
+          >
+            <article aria-label="Practice email" className="panel !p-0 overflow-hidden text-[15px]">
+              <div className="border-b border-white/[0.06] px-5 py-4">
+                <p className="font-semibold">Supplier bank change: please pay today</p>
+                <p className="mt-1.5 text-site-mist">
+                  Elena Park, CFO{" "}
+                  <span className="flag brackets inline-block" data-on={flagged}>
+                    <button
+                      type="button"
+                      onMouseEnter={() => setPeek(true)}
+                      onMouseLeave={() => setPeek(false)}
+                      onFocus={() => setPeek(true)}
+                      onBlur={() => setPeek(false)}
+                      className="text-left text-site-mist underline decoration-dotted decoration-white/25 underline-offset-4"
+                    >
+                      &lt;elena.park@hollisgrant-co.com&gt;
+                    </button>
+                  </span>
+                </p>
+                <p className="mt-0.5 text-site-dim">To: you@hollisgrant.com</p>
+              </div>
+              <div className="space-y-3 px-5 py-5 leading-relaxed text-site-mist">
+                <p>
+                  Quick one before I walk into the board meeting. Northgate Freight moved banks.
+                </p>
+                <p>
+                  Please update their details and release{" "}
+                  <span
+                    className="flag brackets inline-block font-semibold text-site-paper"
+                    data-on={flagged}
                   >
-                    &lt;elena.park@hollisgrant-co.com&gt;
-                  </button>
-                </span>
-              </p>
-              <p className="mt-0.5 text-site-dim">To: you@hollisgrant.com</p>
-            </div>
-            <div className="space-y-3 px-5 py-5 leading-relaxed text-site-mist">
-              <p>Quick one before I walk into the board meeting. Northgate Freight moved banks.</p>
-              <p>
-                Please update their details and release{" "}
-                <span className="flag brackets inline-block font-semibold text-site-paper" data-on={flagged}>
-                  today's $48,200 payment
-                </span>{" "}
-                to the account below.{" "}
-                <span className="flag brackets inline-block" data-on={flagged}>
-                  I'm in meetings all afternoon, so don't call
-                </span>
-                . Just reply when it's done.
-              </p>
-              <div className="flag brackets block" data-on={flagged}>
-                <div className="rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-[14px]">
-                  <p className="text-site-dim">New account</p>
-                  <p className="num mt-0.5 font-semibold text-site-paper">Northgate Freight · account ending 7731</p>
+                    today's $48,200 payment
+                  </span>{" "}
+                  to the account below.{" "}
+                  <span className="flag brackets inline-block" data-on={flagged}>
+                    I'm in meetings all afternoon, so don't call
+                  </span>
+                  . Just reply when it's done.
+                </p>
+                <div className="flag brackets block" data-on={flagged}>
+                  <div className="rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-[14px]">
+                    <p className="text-site-dim">New account</p>
+                    <p className="num mt-0.5 font-semibold text-site-paper">
+                      Northgate Freight · account ending 7731
+                    </p>
+                  </div>
                 </div>
+                <p className="pt-1 text-site-dim">Elena</p>
               </div>
-              <p className="pt-1 text-site-dim">Elena</p>
-            </div>
-            <div className="flex min-h-9 items-center border-t border-white/[0.06] px-5 py-2 text-[13px] text-site-dim">
-              {peek || flagged ? (
-                <span>
-                  Replies go to <span className="text-site-alarm">hollisgrant-co.com</span>, not your company's domain.
-                </span>
-              ) : (
-                <span>Check who a reply actually goes to before you send one.</span>
-              )}
-            </div>
-          </article>
-        </div>
-
-        <div className="mt-10 min-h-[164px]" aria-live="polite">
-          {!out ? (
-            <div role="group" aria-label="What do you do?" className="grid gap-2.5 sm:max-w-[24rem]">
-              <DemoButton onClick={() => setPick("report")}>Call Elena on the number you already have</DemoButton>
-              <DemoButton onClick={() => setPick("click")}>Update the details and pay</DemoButton>
-              <DemoButton onClick={() => setPick("reply")}>Reply to check it's really her</DemoButton>
-            </div>
-          ) : (
-            <div>
-              <div className="flex items-start gap-4">
-                {out.good && (
-                  <svg viewBox="0 0 300 260" className="mt-1 h-9 w-10 shrink-0" aria-hidden="true">
-                    <path className="check-draw" d="M28 190 L66 226 L282 14" fill="none" stroke="var(--color-site-mint)" strokeWidth="34" strokeLinejoin="miter" />
-                  </svg>
+              <div className="flex min-h-9 items-center border-t border-white/[0.06] px-5 py-2 text-[13px] text-site-dim">
+                {peek || flagged ? (
+                  <span>
+                    Replies go to <span className="text-site-alarm">hollisgrant-co.com</span>, not
+                    your company's domain.
+                  </span>
+                ) : (
+                  <span>Check who a reply actually goes to before you send one.</span>
                 )}
-                <div>
-                  <p className="text-xl font-bold" style={{ fontStretch: "112%" }}>{out.title}</p>
-                  <p className="mt-1.5 max-w-[30rem] leading-relaxed text-site-mist">{out.body}</p>
-                </div>
               </div>
-              <ul className="mt-5 space-y-1.5 text-[15px] text-site-mist">
-                {FLAGS.map((f) => (
-                  <li key={f.id} className="flex gap-3">
-                    <span aria-hidden="true" className="mt-[9px] h-[2px] w-3 shrink-0 bg-site-alarm" />
-                    {f.text}
-                  </li>
-                ))}
-              </ul>
-              <button type="button" onClick={() => setPick(null)} className={`${btn.ghost} mt-6 !py-2 text-[15px]`}>
-                Run it again
-              </button>
-            </div>
-          )}
+            </article>
+          </div>
+
+          <div className="mt-10 min-h-[164px]" aria-live="polite">
+            {!out ? (
+              <div
+                role="group"
+                aria-label="What do you do?"
+                className="grid gap-2.5 sm:max-w-[24rem]"
+              >
+                <DemoButton onClick={() => setPick("report")}>
+                  Call Elena on the number you already have
+                </DemoButton>
+                <DemoButton onClick={() => setPick("click")}>Update the details and pay</DemoButton>
+                <DemoButton onClick={() => setPick("reply")}>
+                  Reply to check it's really her
+                </DemoButton>
+              </div>
+            ) : (
+              <div>
+                <div className="flex items-start gap-4">
+                  {out.good && (
+                    <svg
+                      viewBox="0 0 300 260"
+                      className="mt-1 h-9 w-10 shrink-0"
+                      aria-hidden="true"
+                    >
+                      <path
+                        className="check-draw"
+                        d="M28 190 L66 226 L282 14"
+                        fill="none"
+                        stroke="var(--color-site-mint)"
+                        strokeWidth="34"
+                        strokeLinejoin="miter"
+                      />
+                    </svg>
+                  )}
+                  <div>
+                    <p className="text-xl font-bold" style={{ fontStretch: "112%" }}>
+                      {out.title}
+                    </p>
+                    <p className="mt-1.5 max-w-[30rem] leading-relaxed text-site-mist">
+                      {out.body}
+                    </p>
+                  </div>
+                </div>
+                <ul className="mt-5 space-y-1.5 text-[15px] text-site-mist">
+                  {FLAGS.map((f) => (
+                    <li key={f.id} className="flex gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="mt-[9px] h-[2px] w-3 shrink-0 bg-site-alarm"
+                      />
+                      {f.text}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => setPick(null)}
+                  className={`${btn.ghost} mt-6 !py-2 text-[15px]`}
+                >
+                  Run it again
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
       </div>
     </section>
   );
@@ -495,16 +697,29 @@ function Night() {
     <section id="night" aria-labelledby="night-title" className="border-t border-site-rule">
       <div className="mx-auto grid max-w-[1240px] gap-12 px-6 py-14 sm:py-24 md:px-10 lg:gap-16 lg:py-32">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16">
-          <h2 id="night-title" className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]">Monday night. Nine decisions.</h2>
+          <h2
+            id="night-title"
+            className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
+          >
+            Monday night. Nine decisions.
+          </h2>
           <p className="max-w-[26rem] text-lg leading-relaxed text-site-mist">
-            No slides and no quiz at the end. People walk the floor, open the apps, take the calls, and decide. About twenty minutes a night.
+            No slides and no quiz at the end. People walk the floor, open the apps, take the calls,
+            and decide. About twenty minutes a night.
           </p>
         </div>
-        <ol className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-3 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 xl:grid-cols-3" aria-label="Monday's nine decisions">
+        <ol
+          className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-3 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 xl:grid-cols-3"
+          aria-label="Monday's nine decisions"
+        >
           {BEATS.map(([t, d], i) => (
             <li key={t} className="panel lift w-[78%] shrink-0 snap-start !p-5 sm:w-auto">
-              <span className="num inline-grid h-8 w-8 place-items-center rounded-lg bg-site-violet/15 text-[13px] font-bold text-site-violet-hi">{i + 1}</span>
-              <p className="mt-4 text-xl font-bold" style={{ fontStretch: "118%" }}>{t}</p>
+              <span className="num inline-grid h-8 w-8 place-items-center rounded-lg bg-site-violet/15 text-[13px] font-bold text-site-violet-hi">
+                {i + 1}
+              </span>
+              <p className="mt-4 text-xl font-bold" style={{ fontStretch: "118%" }}>
+                {t}
+              </p>
               <p className="mt-1.5 leading-relaxed text-site-mist">{d}</p>
             </li>
           ))}
@@ -517,34 +732,87 @@ function Night() {
 /* ---------------------------------------------------------------- consequences */
 
 const LATER = [
-  { now: "You plug in the drive to see whose it is.", gap: "75 seconds later", later: "The printer by the hot desks wakes up on its own and starts spitting out garbage. Then IT calls about strange traffic from your floor." },
-  { now: "You send the manifest to the Mark that autocomplete picked. Wrong Mark.", gap: "60 seconds later", later: "A stranger calls the desk. He doesn't work for you, and he's holding a file full of your customers' names and addresses." },
-  { now: "You hold the door for the courier.", gap: "End of shift", later: "There's a parcel on a desk that wasn't there before." },
-  { now: "On Monday you read a sign-in code to \"IT\" over the phone.", gap: "Friday", later: "Every screen on the floor says your files are unavailable, unless you called it in earlier in the week." },
+  {
+    now: "You plug in the drive to see whose it is.",
+    gap: "75 seconds later",
+    later:
+      "The printer by the hot desks wakes up on its own and starts spitting out garbage. Then IT calls about strange traffic from your floor.",
+  },
+  {
+    now: "You send the manifest to the Mark that autocomplete picked. Wrong Mark.",
+    gap: "60 seconds later",
+    later:
+      "A stranger calls the desk. He doesn't work for you, and he's holding a file full of your customers' names and addresses.",
+  },
+  {
+    now: "You hold the door for the courier.",
+    gap: "End of shift",
+    later: "There's a parcel on a desk that wasn't there before.",
+  },
+  {
+    now: 'On Monday you read a sign-in code to "IT" over the phone.',
+    gap: "Friday",
+    later:
+      "Every screen on the floor says your files are unavailable, unless you called it in earlier in the week.",
+  },
 ];
 
 function Later() {
   return (
     <section aria-labelledby="later-title" className="later-glow relative">
       <div className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32">
-        <h2 id="later-title" className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]">Mistakes don't end the scene. They come back.</h2>
+        <h2
+          id="later-title"
+          className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+        >
+          Mistakes don't end the scene. They come back.
+        </h2>
         <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-site-mist">
-          Nobody gets a red X and a lecture. The night carries on, and what you did shows up later, the way it would at work.
+          Nobody gets a red X and a lecture. The night carries on, and what you did shows up later,
+          the way it would at work.
         </p>
         <ol className="mt-10 border-b border-site-rule lg:mt-14">
           {LATER.map((r) => (
-            <li
-              key={r.now}
-              className="grid gap-3 border-t border-site-rule py-7 lg:grid-cols-[minmax(0,1fr)_21rem_minmax(0,1.15fr)] lg:items-baseline lg:gap-10 lg:py-9"
-            >
-              <p className="text-lg font-semibold leading-snug md:text-xl">{r.now}</p>
-              <p className="display whitespace-nowrap text-[22px] uppercase !leading-none text-site-alarm lg:text-[26px]">{r.gap}</p>
-              <p className="max-w-[34rem] text-[17px] leading-relaxed text-site-mist">{r.later}</p>
-            </li>
+            <LaterRow key={r.now} r={r} />
           ))}
         </ol>
       </div>
     </section>
+  );
+}
+
+/** One consequence: when the row scrolls in, the delay runs (seconds count up), then what happened lands. */
+function LaterRow({ r }: { r: (typeof LATER)[number] }) {
+  const ref = useRef<HTMLLIElement>(null);
+  const seen = useInView(ref, { margin: "0px 0px -25% 0px" });
+  const [armed, setArmed] = useState(false);
+  const [landed, setLanded] = useState(false);
+  useLayoutEffectSafe(() => {
+    if (!prefersReducedMotion()) setArmed(true);
+  }, []);
+  const secs = /^(\d+) seconds later$/i.exec(r.gap);
+  useEffect(() => {
+    if (!armed || !seen) return;
+    const t = window.setTimeout(() => setLanded(true), secs ? 1300 : 700);
+    return () => window.clearTimeout(t);
+  }, [armed, seen, secs]);
+  return (
+    <li
+      ref={ref}
+      className={`later-row grid gap-3 border-t border-site-rule py-7 lg:grid-cols-[minmax(0,1fr)_21rem_minmax(0,1.15fr)] lg:items-baseline lg:gap-10 lg:py-9 ${armed ? "is-armed" : ""} ${landed ? "is-landed" : ""}`}
+    >
+      <p className="text-lg font-semibold leading-snug md:text-xl">{r.now}</p>
+      <p className="later-gap display whitespace-nowrap text-[22px] uppercase !leading-none text-site-alarm lg:text-[26px]">
+        {secs && armed ? (
+          <>{seen ? <CountUp to={Number(secs[1])} ms={1200} /> : "0"} seconds later</>
+        ) : (
+          r.gap
+        )}
+      </p>
+      <p className="later-out max-w-[34rem] text-[17px] leading-relaxed text-site-mist">
+        {r.later}
+      </p>
+    </li>
   );
 }
 
@@ -562,13 +830,21 @@ const FRAMEWORK: Record<string, string> = {
 function Evidence() {
   const controls = Object.entries((phishing as { controls: Record<string, string[]> }).controls);
   return (
-    <section aria-labelledby="evidence-title" className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32">
+    <section
+      aria-labelledby="evidence-title"
+      className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32"
+    >
       <div className="grid gap-14 lg:grid-cols-[1fr_minmax(0,620px)] lg:gap-20">
         <div>
-          <h2 id="evidence-title" className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]">Every decision is evidence.</h2>
+          <h2
+            id="evidence-title"
+            className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
+          >
+            Every decision is evidence.
+          </h2>
           <p className="mt-6 max-w-[30rem] text-lg leading-relaxed text-site-mist">
-            The record shows what each person actually did, when, and which requirement it covers. It reads like an audit artifact, not a
-            completion certificate.
+            The record shows what each person actually did, when, and which requirement it covers.
+            It reads like an audit artifact, not a completion certificate.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="/sample-record" className={btn.primary}>
@@ -579,14 +855,23 @@ function Evidence() {
             </a>
           </div>
           <p className="mt-6 max-w-[30rem] text-[15px] leading-relaxed text-site-dim">
-            Records hold work email, choices and scores, nothing else, and only the client's admins and their MSP can see them.{" "}
-            <a href="/privacy" className="text-site-paper underline decoration-white/25 underline-offset-4">
+            Records hold work email, choices and scores, nothing else, and only the client's admins
+            and their MSP can see them.{" "}
+            <a
+              href="/privacy"
+              className="text-site-paper underline decoration-white/25 underline-offset-4"
+            >
               Privacy
             </a>
           </p>
         </div>
         <figure>
-          <div className="brackets panel !p-6 sm:!p-8" style={{ "--arm": "30px", "--stroke": "6px", "--inset": "-14px" } as React.CSSProperties}>
+          <div
+            className="brackets panel !p-6 sm:!p-8"
+            style={
+              { "--arm": "30px", "--stroke": "6px", "--inset": "-14px" } as React.CSSProperties
+            }
+          >
             <dl className="grid grid-cols-[7.5rem_1fr] gap-x-6 gap-y-3 text-[15px]">
               <dt className="text-site-dim">Decision</dt>
               <dd>Reported the password-reset email as phishing</dd>
@@ -611,7 +896,10 @@ function Evidence() {
               </ul>
             </div>
           </div>
-          <figcaption className="mt-8 text-sm text-site-dim">One line from a training record. Control mappings are the ones shipped with the Monday shift.</figcaption>
+          <figcaption className="mt-8 text-sm text-site-dim">
+            One line from a training record. Control mappings are the ones shipped with the Monday
+            shift.
+          </figcaption>
         </figure>
       </div>
     </section>
@@ -630,29 +918,48 @@ function HowItWorks() {
   return (
     <section id="how-it-works" aria-labelledby="how-title" className="border-t border-site-rule">
       <div className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32">
-        <h2 id="how-title" className="display section-head max-w-[20ch] text-[34px] sm:text-[46px] lg:text-[58px]">
+        <h2
+          id="how-title"
+          className="display section-head max-w-[20ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+        >
           What counts, and what's just for fun.
         </h2>
         <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-site-mist">
-          Every shift opens with a short briefing so people know the rules before they start. Here is the same thing for the admins who assign it.
+          Every shift opens with a short briefing so people know the rules before they start. Here
+          is the same thing for the admins who assign it.
         </p>
         <div className="mt-12 grid gap-12 lg:grid-cols-3 lg:gap-14">
           <div>
             <h3 className="text-xl font-semibold text-site-paper">Scored and recorded</h3>
             <ul className="mt-4 space-y-3 text-[15.5px] leading-relaxed text-site-mist">
-              <li>The decisions under the gold light. Each one is a real situation with a right call.</li>
-              <li>Every choice, its outcome, the time, and the controls it maps to, in the client's training record.</li>
+              <li>
+                The decisions under the gold light. Each one is a real situation with a right call.
+              </li>
+              <li>
+                Every choice, its outcome, the time, and the controls it maps to, in the client's
+                training record.
+              </li>
               <li>A short knowledge check at the end. Pass it and the shift counts as complete.</li>
-              <li>Wrong answers play out in the room instead of ending the shift. People can replay any shift.</li>
+              <li>
+                Wrong answers play out in the room instead of ending the shift. People can replay
+                any shift.
+              </li>
             </ul>
           </div>
           <div>
             <h3 className="text-xl font-semibold text-site-paper">Optional, never scored</h3>
             <ul className="mt-4 space-y-3 text-[15.5px] leading-relaxed text-site-mist">
-              <li>Things to poke in every room: printers, plants, the coffee machine. None of it touches the score or completion.</li>
-              <li>A few hidden security slip-ups per shift. Spotting one earns a Sharp eye bonus. Missing them costs nothing.</li>
               <li>
-                Time is split into on the decisions and exploring, and both show in the portal. Someone curious never looks slower than someone who rushed.
+                Things to poke in every room: printers, plants, the coffee machine. None of it
+                touches the score or completion.
+              </li>
+              <li>
+                A few hidden security slip-ups per shift. Spotting one earns a Sharp eye bonus.
+                Missing them costs nothing.
+              </li>
+              <li>
+                Time is split into on the decisions and exploring, and both show in the portal.
+                Someone curious never looks slower than someone who rushed.
               </li>
             </ul>
           </div>
@@ -662,13 +969,17 @@ function HowItWorks() {
               {keys.map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt>
-                    <kbd className="rounded-md border border-site-rule bg-white/[0.04] px-2 py-0.5 font-sans text-[13px] text-site-paper">{k}</kbd>
+                    <kbd className="rounded-md border border-site-rule bg-white/[0.04] px-2 py-0.5 font-sans text-[13px] text-site-paper">
+                      {k}
+                    </kbd>
                   </dt>
                   <dd className="text-site-mist">{v}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-4 text-[15px] text-site-dim">Music can be turned off in the briefing. Runs in any modern browser, no install.</p>
+            <p className="mt-4 text-[15px] text-site-dim">
+              Music can be turned off in the briefing. Runs in any modern browser, no install.
+            </p>
           </div>
         </div>
         <div className="mt-12 flex flex-wrap gap-3">
@@ -690,35 +1001,79 @@ function ForMsps() {
   return (
     <section id="msps" aria-labelledby="msps-title" className="border-t border-site-rule">
       <div className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32">
-        <h2 id="msps-title" className="display section-head max-w-[20ch] text-[34px] sm:text-[46px] lg:text-[58px]">Built for MSPs to resell.</h2>
+        <h2
+          id="msps-title"
+          className="display section-head max-w-[20ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+        >
+          Built for MSPs to resell.
+        </h2>
         <div className="mt-12 border-b border-site-rule">
           <Point title="The whole week ships today">
-            Five night shifts, two weekend games, two AI shifts and three role tracks, with a record for every person that you can hand an auditor.
+            Five night shifts, two weekend games, two AI shifts and three role tracks, with a record
+            for every person that you can hand an auditor.
           </Point>
           <Point title="Training clients finish">
-            A short night shift people want to see the end of, instead of a video they leave running in another tab.
+            A short night shift people want to see the end of, instead of a video they leave running
+            in another tab.
           </Point>
           <Point title="Proof for the audit">
-            Each decision maps to NIST, CIS, HIPAA and CMMC controls, so the report answers the question auditors actually ask.
+            Each decision maps to NIST, CIS, HIPAA and CMMC controls, so the report answers the
+            question auditors actually ask.
           </Point>
           <Point title="A portal for every client">
-            Readiness across all your clients, one-click reminders, and evidence exports in one place.
+            Readiness across all your clients, one-click reminders, and evidence exports in one
+            place.
           </Point>
         </div>
 
         <PortalPreview />
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <a href="/partners#numbers" className={`${btn.primary} !px-6 !py-3`}>
+            See what you'd keep <Arrow size={16} />
+          </a>
+          <p className="text-[15px] text-site-mist">$1.25 per active learner to you. You set your clients' price.</p>
+        </div>
 
         <h3 className="display mt-16 text-[30px] sm:mt-24 lg:text-[40px]">The whole week</h3>
         <p className="mt-3 max-w-[40rem] text-lg leading-relaxed text-site-mist">
-          Five night shifts, two short weekend games, two AI shifts for everyone, and role tracks for admins, finance and the help desk. Shifts open in
-          order, one at a time, and a one-minute reminder each month keeps it warm in between.
+          Five night shifts, two short weekend games, two AI shifts for everyone, and role tracks
+          for admins, finance and the help desk. Shifts open in order, one at a time, and a
+          one-minute reminder each month keeps it warm in between.
         </p>
         <ol className="mt-8 border-b border-site-rule">
           {[
-            ...WEEK.map((w) => ({ day: w.day, title: w.title, note: `${w.topics.replaceAll(" · ", ", ")}.`, href: w.href, tone: "text-site-mint", min: minutesFor(w.href === "/play" ? "monday" : w.href.split("/").at(-1)!) })),
-            { day: AI_ENTRY.day, title: AI_ENTRY.title, note: "Using AI at work without leaking data, trusting an answer it made up, or handing an app your mailbox. Plus the deepfakes.", href: AI_ENTRY.href, tone: "text-site-mint", min: minutesFor(AI_ENTRY.id) },
-            { day: AGENTS_ENTRY.day, title: AGENTS_ENTRY.title, note: "ChatGPT, Copilot, Claude, Gemini and Grok, when the AI logs in, sends, installs and clicks for you. And when attackers get it to.", href: AGENTS_ENTRY.href, tone: "text-site-mint", min: minutesFor(AGENTS_ENTRY.id) },
-            { day: "Role tracks", title: "Admins, finance, help desk", note: "Extra depth for the people attackers target first. Assigned per person in the portal.", href: "/week", tone: "text-site-violet-hi", min: 10 },
+            ...WEEK.map((w) => ({
+              day: w.day,
+              title: w.title,
+              note: `${w.topics.replaceAll(" · ", ", ")}.`,
+              href: w.href,
+              tone: "text-site-mint",
+              min: minutesFor(w.href === "/play" ? "monday" : w.href.split("/").at(-1)!),
+            })),
+            {
+              day: AI_ENTRY.day,
+              title: AI_ENTRY.title,
+              note: "Using AI at work without leaking data, trusting an answer it made up, or handing an app your mailbox. Plus the deepfakes.",
+              href: AI_ENTRY.href,
+              tone: "text-site-mint",
+              min: minutesFor(AI_ENTRY.id),
+            },
+            {
+              day: AGENTS_ENTRY.day,
+              title: AGENTS_ENTRY.title,
+              note: "ChatGPT, Copilot, Claude, Gemini and Grok, when the AI logs in, sends, installs and clicks for you. And when attackers get it to.",
+              href: AGENTS_ENTRY.href,
+              tone: "text-site-mint",
+              min: minutesFor(AGENTS_ENTRY.id),
+            },
+            {
+              day: "Role tracks",
+              title: "Admins, finance, help desk",
+              note: "Extra depth for the people attackers target first. Assigned per person in the portal.",
+              href: "/week",
+              tone: "text-site-violet-hi",
+              min: 10,
+            },
           ].map((r) => (
             <li key={r.href + r.title} className="border-t border-site-rule">
               <a
@@ -730,7 +1085,10 @@ function ForMsps() {
                 </span>
                 <span className="display text-[20px] !leading-tight md:text-[22px]">{r.title}</span>
                 <span className="text-[15px] leading-relaxed text-site-dim">{r.note}</span>
-                <span aria-hidden="true" className="hidden text-site-dim transition group-hover:translate-x-1 group-hover:text-site-paper md:block">
+                <span
+                  aria-hidden="true"
+                  className="hidden text-site-dim transition group-hover:translate-x-1 group-hover:text-site-paper md:block"
+                >
                   <Arrow size={18} />
                 </span>
               </a>
@@ -757,86 +1115,35 @@ function Close() {
   return (
     <section aria-labelledby="close-title" className="border-t border-site-rule">
       <div className="mx-auto grid max-w-[1320px] items-end gap-10 px-6 pb-28 pt-20 md:px-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:pb-40 lg:pt-32">
-        <FitType as="h2" id="close-title" label="Run it before it runs you." lines={CLOSE_LINES} bigFirst animate={false} />
+        <FitType
+          as="h2"
+          id="close-title"
+          label="Run it before it runs you."
+          lines={CLOSE_LINES}
+          bigFirst
+          animate={false}
+        />
         <div>
           <p className="max-w-[30rem] text-lg leading-relaxed text-site-mist">
-            The whole week is ready now. Apply for partner access, or start your own team on a free 14-day trial at the founding price.
+            The whole week is ready now. Apply for partner access, or start your own team on a free
+            14-day trial at the founding price.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="/partners" className={`${btn.primary} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto`}>
+            <a
+              href="/partners"
+              className={`${btn.primary} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto`}
+            >
               Apply for partner access <Arrow size={17} />
             </a>
-            <a href="/pricing#trial" className={`${btn.ghost} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto`}>
+            <a
+              href="/pricing#trial"
+              className={`${btn.ghost} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto`}
+            >
               Start a free trial
             </a>
           </div>
         </div>
       </div>
     </section>
-  );
-}
-
-/* ---------------------------------------------------------------- the partner portal, shown live with sample data */
-
-const SAMPLE = [
-  { name: "Pinecrest Credit Union", pct: 69, tone: "amber" as const, label: "Due in 2 days" },
-  { name: "Acme Freight", pct: 60, tone: "violet" as const, label: "In progress" },
-  { name: "Summit Orthopedics", pct: 25, tone: "alarm" as const, label: "Overdue" },
-];
-const FEED = [
-  ["Quinn F.", "made the right call on the USB drop", "Pinecrest", "1 min ago"],
-  ["Jamal D.", "finished Monday", "Summit Ortho", "9 min ago"],
-  ["Maria O.", "reported the phishing email", "Acme Freight", "25 min ago"],
-];
-
-function PortalPreview() {
-  return (
-    <figure className="mt-16">
-      <div className="aurora p-4 sm:p-6 lg:p-8">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="panel !bg-[#121620]/80">
-            <div className="flex flex-wrap items-center justify-between gap-6">
-              <div className="min-w-0">
-                <p className="text-sm text-site-mist">Good evening,</p>
-                <p className="text-3xl font-extrabold" style={{ fontStretch: "118%" }}>Northbridge IT</p>
-                <p className="mt-2 text-site-mist">14 of 28 people across 5 clients have finished Monday.</p>
-              </div>
-              <Gauge value={50} size={132} sub="finished" />
-            </div>
-            <ul className="mt-6 space-y-2">
-              {SAMPLE.map((c) => (
-                <li key={c.name} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-                  <MiniRing value={c.pct} size={36} />
-                  <span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span>
-                  <Pill tone={c.tone} dot>
-                    {c.label}
-                  </Pill>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="panel !bg-[#121620]/80">
-            <div className="flex items-center justify-between">
-              <p className="font-bold">Live activity</p>
-              <LiveDot />
-            </div>
-            <ul className="mt-4 space-y-3">
-              {FEED.map(([who, what, org, when]) => (
-                <li key={who} className="flex gap-3 text-[14px] leading-snug">
-                  <Avatar name={who} size={30} />
-                  <span>
-                    <b>{who}</b> <span className="text-site-mist">{what}</span>
-                    <span className="mt-0.5 block text-[12.5px] text-site-dim">
-                      {org} · {when}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </div>
-      <figcaption className="mt-6 text-sm text-site-dim">The partner portal, with sample data. Every client's readiness, one-click reminders, and evidence on demand.</figcaption>
-    </figure>
   );
 }

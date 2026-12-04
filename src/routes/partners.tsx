@@ -1,7 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
 import { FitType } from "@/site/FitType";
 import { LeadForm } from "@/site/LeadForm";
+import { MarginCalc } from "@/site/MarginCalc";
+import { PortalPreview } from "@/site/PortalPreview";
+import { Arrow, btn } from "@/portal/ui";
 
 export const Route = createFileRoute("/partners")({
   head: () => ({
@@ -20,10 +24,26 @@ export const Route = createFileRoute("/partners")({
 });
 
 const TERMS = [
-  ["$1.25", "per active learner, per month", "Billed monthly to you. Ex-employees and unused seats are never billed. Set your own client price."],
-  ["25 seats", "free for your own team (NFR)", "Train your staff and demo it live to prospects, for as long as you're a partner."],
-  ["1 portal", "for every client you manage", "Invite people, send reminders and export records per client, from one place."],
-  ["Your program", "per client, or one default for all", "Pick what's required (AI shifts optional) and the pace: monthly, weekly, or a sprint before an audit. New hires enroll themselves on day one."],
+  [
+    "$1.25",
+    "per active learner, per month",
+    "Billed monthly to you. Ex-employees and unused seats are never billed. Set your own client price.",
+  ],
+  [
+    "25 seats",
+    "free for your own team (NFR)",
+    "Train your staff and demo it live to prospects, for as long as you're a partner.",
+  ],
+  [
+    "1 portal",
+    "for every client you manage",
+    "Invite people, send reminders and export records per client, from one place.",
+  ],
+  [
+    "Your program",
+    "per client, or one default for all",
+    "Pick what's required (AI shifts optional) and the pace: monthly, weekly, or a sprint before an audit. New hires enroll themselves on day one.",
+  ],
 ] as const;
 
 const PILOT = [
@@ -38,6 +58,65 @@ const STEPS = [
   "Play Monday's shift with your team on your free seats. It takes about twenty minutes.",
   "Set your default program once, then add your first client. Their team gets an invite with their own company name in it, the schedule runs itself, and you get the record.",
 ] as const;
+
+/** Founding spots left, live from the server. Hidden until it loads (and if it can't), so it never shows a guess. */
+function Spots({ meter = false, className = "" }: { meter?: boolean; className?: string }) {
+  const [s, setS] = useState<{ left: number; total: number } | null>(null);
+  useEffect(() => {
+    void fetch("/api/spots")
+      .then((r) => r.json() as Promise<{ left: number | null; total: number }>)
+      .then((d) => d.left !== null && setS({ left: d.left, total: d.total }))
+      .catch(() => {});
+  }, []);
+  if (!s) return null;
+  const taken = s.total - s.left;
+  if (!meter)
+    return (
+      <p
+        className={`inline-flex items-center gap-2.5 rounded-full border border-site-mint/25 bg-site-mint/[0.07] px-3.5 py-1.5 text-[14px] text-site-mint ${className}`}
+      >
+        <span className="live-dot" aria-hidden="true" />
+        {s.left > 0
+          ? `${s.left} of ${s.total} Founding Partner spots left`
+          : "Founding Partner spots are full. Apply for the waitlist."}
+      </p>
+    );
+  return (
+    <div className={className}>
+      <div className="flex gap-1" aria-hidden="true">
+        {Array.from({ length: s.total }, (_, i) => (
+          <span
+            key={i}
+            className={`h-2.5 flex-1 rounded-sm ${i < taken ? "bg-site-violet" : "bg-white/[0.08]"}`}
+          />
+        ))}
+      </div>
+      <p className="mt-2.5 text-[14px] text-site-dim">
+        {taken} taken · <span className="text-site-mint">{s.left} left</span>
+      </p>
+    </div>
+  );
+}
+
+function ClientCard({
+  tag,
+  title,
+  children,
+}: {
+  tag: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <article className="flex flex-col rounded-[20px] border border-white/[0.08] bg-[#121620] p-5 sm:p-6">
+      <p className="font-game text-xs tracking-[0.2em] text-[#c4a574]">{tag.toUpperCase()}</p>
+      <h3 className="mb-4 mt-2 text-2xl font-bold" style={{ fontStretch: "112%" }}>
+        {title}
+      </h3>
+      {children}
+    </article>
+  );
+}
 
 function Partners() {
   return (
@@ -60,8 +139,32 @@ function Partners() {
             />
           </div>
           <p className="mt-6 max-w-[40rem] text-lg leading-relaxed text-site-mist">
-            Dry Run Cyber is security awareness training played as a first-person night shift. Your clients make real calls under pressure, wrong answers play
-            out in the room, and you get the record insurers and auditors ask for.
+            Dry Run Cyber is security awareness training played as a first-person night shift. Your
+            clients make real calls under pressure, wrong answers play out in the room, and you get
+            the record insurers and auditors ask for.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <a
+              href="#apply"
+              className={`${btn.primary} w-full justify-center !px-6 !py-3.5 text-base sm:w-auto`}
+            >
+              Start a Founding Partner Pilot <Arrow size={17} />
+            </a>
+            <a
+              href="#numbers"
+              className={`${btn.ghost} w-full justify-center !px-6 !py-3.5 text-base sm:w-auto`}
+            >
+              Run your numbers
+            </a>
+          </div>
+          <Spots className="mt-7" />
+        </section>
+
+        <section aria-label="The partner portal" className="mx-auto max-w-[1240px] px-6 md:px-10">
+          <PortalPreview className="mt-2" caption={false} />
+          <p className="mt-5 text-sm text-site-dim">
+            Your portal, with sample data: every client's readiness, live decisions, one-click
+            reminders and evidence on demand.
           </p>
         </section>
 
@@ -79,30 +182,146 @@ function Partners() {
           </dl>
         </section>
 
-        <section aria-labelledby="pilot-title" className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10">
+        <section
+          id="numbers"
+          aria-labelledby="numbers-title"
+          className="mx-auto mt-20 max-w-[1240px] scroll-mt-24 px-6 md:px-10"
+        >
+          <div className="border-t border-site-rule pt-12">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end lg:gap-12">
+              <h2
+                id="numbers-title"
+                className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+              >
+                Run your numbers.
+              </h2>
+              <p className="max-w-[36rem] text-lg leading-relaxed text-site-mist">
+                Drag in your own book. You pay a flat {"$1.25"} per active learner; whatever you
+                charge above that is yours, every month.
+              </p>
+            </div>
+            <div className="mt-10">
+              <MarginCalc />
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="get-title" className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10">
+          <div className="border-t border-site-rule pt-12">
+            <h2
+              id="get-title"
+              className="display section-head max-w-[18ch] text-[34px] sm:text-[44px] lg:text-[52px]"
+            >
+              What your clients get.
+            </h2>
+            <div className="mt-10 grid gap-5 lg:grid-cols-3">
+              <ClientCard tag="The training" title="A night shift they finish">
+                <div className="relative aspect-[16/10] overflow-hidden rounded-xl">
+                  <img
+                    src="/brand/game/office-sm.webp"
+                    alt="The office floor at night in the game"
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute bottom-2.5 left-3 font-game text-[11px] tracking-[0.2em] text-[#c4a574]">
+                    TUESDAY, 21:04
+                  </span>
+                </div>
+                <p className="mt-4 text-[15.5px] leading-relaxed text-site-mist">
+                  First person in a real office, or a quick click-through. Ten to twenty minutes,
+                  and the mistakes play out in the room.
+                </p>
+              </ClientCard>
+              <ClientCard tag="Your brand" title="Your name on every invite">
+                <div className="rounded-xl bg-[#f6f5f2] p-4 text-[#1b1d24] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.8)]">
+                  <p className="text-[12.5px] text-[#6b6f7b]">
+                    From: Northbridge IT via Dry Run Cyber
+                  </p>
+                  <p className="mt-1 text-[15px] font-bold">
+                    You're invited to Dry Run Cyber by Northbridge IT
+                  </p>
+                  <p className="mt-2 text-[13.5px] leading-snug text-[#3d414c]">
+                    Your first night shift is ready. About twenty minutes, no install.
+                  </p>
+                  <span className="mt-3 inline-block rounded-lg bg-[#1b1d24] px-3 py-1.5 text-[12.5px] font-semibold text-white">
+                    Start your shift
+                  </span>
+                </div>
+                <p className="mt-4 text-[15.5px] leading-relaxed text-site-mist">
+                  Invites go out under your name, and your logo is what their people see when they
+                  sign in. We stay in the background.
+                </p>
+              </ClientCard>
+              <ClientCard tag="The proof" title="A record for the audit">
+                <dl className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 text-[13.5px]">
+                  {[
+                    ["Decision", "Called the CFO back before paying"],
+                    ["Outcome", "Correct"],
+                    ["NIST 800-53", "AT-2(3), AT-2(4)"],
+                    ["HIPAA", "164.308(a)(5)(ii)(A)"],
+                    ["CMMC L2", "AT.L2-3.2.1"],
+                  ].map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="flex justify-between gap-3 border-b border-white/[0.05] py-1.5 last:border-0"
+                    >
+                      <dt className="text-site-dim">{k}</dt>
+                      <dd
+                        className={k === "Outcome" ? "font-semibold text-site-mint" : "text-right"}
+                      >
+                        {v}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-4 text-[15.5px] leading-relaxed text-site-mist">
+                  Every decision is logged against NIST, CIS, HIPAA and CMMC controls, and you get a
+                  monthly report across all your clients.{" "}
+                  <a href="/sample-record" className="underline underline-offset-4">
+                    See a sample record
+                  </a>
+                  .
+                </p>
+              </ClientCard>
+            </div>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="pilot-title"
+          className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10"
+        >
           <div className="grid gap-10 border-t border-site-rule pt-12 lg:grid-cols-[1fr_1.4fr]">
             <div>
-              <h2 id="pilot-title" className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]">
+              <h2
+                id="pilot-title"
+                className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+              >
                 Founding Partner Pilot.
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-site-mist">
                 25 spots. Your team plays tonight. Your first client plays next week.
               </p>
+              <Spots meter className="mt-6" />
             </div>
             <div>
               <ul className="grid gap-4">
                 {PILOT.map((line) => (
-                  <li key={line} className="border-b border-site-rule pb-4 text-[17px] leading-relaxed text-site-paper">
+                  <li
+                    key={line}
+                    className="border-b border-site-rule pb-4 text-[17px] leading-relaxed text-site-paper"
+                  >
                     {line}
                   </li>
                 ))}
               </ul>
               <p className="mt-6 text-[16px] leading-relaxed text-site-mist">
-                Every decision a learner makes is recorded and mapped to the frameworks your clients get asked about: NIST, CIS, HIPAA and CMMC. Built
-                to support their security awareness requirements, and fun enough that people finish it.
+                Every decision a learner makes is recorded and mapped to the frameworks your clients
+                get asked about: NIST, CIS, HIPAA and CMMC. Built to support their security
+                awareness requirements, and fun enough that people finish it.
               </p>
-              <a href="#apply" className="mt-8 inline-flex justify-center rounded-xl bg-site-violet px-5 py-3 font-semibold text-site-paper transition hover:bg-site-violet-hi">
-                Start a Founding Partner Pilot
+              <a href="#apply" className={`${btn.primary} mt-8 !px-6 !py-3.5 text-base`}>
+                Start a Founding Partner Pilot <Arrow size={17} />
               </a>
             </div>
           </div>
@@ -110,7 +329,10 @@ function Partners() {
 
         <section aria-labelledby="how-title" className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10">
           <div className="border-t border-site-rule pt-12">
-            <h2 id="how-title" className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]">
+            <h2
+              id="how-title"
+              className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+            >
               How it works.
             </h2>
             <ol className="mt-8 grid gap-8 lg:grid-cols-3">
@@ -124,17 +346,28 @@ function Partners() {
           </div>
         </section>
 
-        <section id="apply" aria-labelledby="apply-title" className="mx-auto mt-20 max-w-[1240px] scroll-mt-24 px-6 pb-24 md:px-10">
+        <section
+          id="apply"
+          aria-labelledby="apply-title"
+          className="mx-auto mt-20 max-w-[1240px] scroll-mt-24 px-6 pb-24 md:px-10"
+        >
           <div className="grid gap-10 border-t border-site-rule pt-14 lg:grid-cols-[1fr_1.4fr]">
             <div>
-              <h2 id="apply-title" className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]">
+              <h2
+                id="apply-title"
+                className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+              >
                 Start your pilot.
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-site-mist">
-                Takes two minutes. No card, no commitment, and nothing to pay until a client pilot converts.
+                Takes two minutes. No card, no commitment, and nothing to pay until a client pilot
+                converts.
               </p>
             </div>
-            <LeadForm kind="partner" roles={["Owner or founder", "Sales or account management", "Technical lead", "Other"]} />
+            <LeadForm
+              kind="partner"
+              roles={["Owner or founder", "Sales or account management", "Technical lead", "Other"]}
+            />
           </div>
         </section>
       </main>

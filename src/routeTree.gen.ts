@@ -48,6 +48,7 @@ import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as ApiOrgRouteImport } from './routes/api/org'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiPartnerRouteImport } from './routes/api/partner'
+import { Route as ApiSpotsRouteImport } from './routes/api/spots'
 import { Route as ApiVoicesRouteImport } from './routes/api/voices'
 import { Route as ApiWorldRouteImport } from './routes/api/world'
 import { Route as CourseShiftIdRouteImport } from './routes/course.$shiftId'
@@ -265,6 +266,11 @@ const ApiPartnerRoute = ApiPartnerRouteImport.update({
   path: '/api/partner',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSpotsRoute = ApiSpotsRouteImport.update({
+  id: '/api/spots',
+  path: '/api/spots',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVoicesRoute = ApiVoicesRouteImport.update({
   id: '/api/voices',
   path: '/api/voices',
@@ -410,6 +416,7 @@ export interface FileRoutesByFullPath {
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
+  '/api/spots': typeof ApiSpotsRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
@@ -470,6 +477,7 @@ export interface FileRoutesByTo {
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
+  '/api/spots': typeof ApiSpotsRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
@@ -533,6 +541,7 @@ export interface FileRoutesById {
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
+  '/api/spots': typeof ApiSpotsRoute
   '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
@@ -597,6 +606,7 @@ export interface FileRouteTypes {
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
+    | '/api/spots'
     | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
@@ -657,6 +667,7 @@ export interface FileRouteTypes {
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
+    | '/api/spots'
     | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
@@ -719,6 +730,7 @@ export interface FileRouteTypes {
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
+    | '/api/spots'
     | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
@@ -782,6 +794,7 @@ export interface RootRouteChildren {
   ApiOrgRoute: typeof ApiOrgRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
   ApiPartnerRoute: typeof ApiPartnerRoute
+  ApiSpotsRoute: typeof ApiSpotsRoute
   ApiVoicesRoute: typeof ApiVoicesRoute
   ApiWorldRoute: typeof ApiWorldRoute
   CourseShiftIdRoute: typeof CourseShiftIdRoute
@@ -1077,6 +1090,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPartnerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/spots': {
+      id: '/api/spots'
+      path: '/api/spots'
+      fullPath: '/api/spots'
+      preLoaderRoute: typeof ApiSpotsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/voices': {
       id: '/api/voices'
       path: '/api/voices'
@@ -1291,6 +1311,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOrgRoute: ApiOrgRoute,
   ApiOwnerRoute: ApiOwnerRoute,
   ApiPartnerRoute: ApiPartnerRoute,
+  ApiSpotsRoute: ApiSpotsRoute,
   ApiVoicesRoute: ApiVoicesRoute,
   ApiWorldRoute: ApiWorldRoute,
   CourseShiftIdRoute: CourseShiftIdRoute,
