@@ -1,7 +1,15 @@
 // Session cookie helpers and the "who is calling" lookup every portal route starts with.
 import { getDb, getEnv, type D1Database, type Env } from "@/server/env";
 import { bad, isLocal } from "@/server/http";
-import { Forbidden, loadAccess, sessionUser, type Access } from "@/server/db";
+import {
+  deleteSession,
+  Forbidden,
+  loadAccess,
+  SESSION_LIMIT,
+  sessionUser,
+  type Access,
+} from "@/server/db";
+import { isOwner } from "@/server/billing";
 
 export const COOKIE = "drc_session";
 
@@ -32,11 +40,26 @@ export async function context(request: Request): Promise<Ctx | Response> {
   if (!db) return bad("The portal database isn't connected here.", 503);
   const token = readCookie(request);
   if (!token) return { db, env, access: null, token: null };
-  const user = await sessionUser(db, token);
-  return { db, env, access: user ? await loadAccess(db, user) : null, token };
+  const found = await sessionUser(db, token);
+  if (!found) return { db, env, access: null, token };
+  const { startedAt, ...user } = found;
+  const access = await loadAccess(db, user);
+  // Admin and owner sign-ins expire sooner than learners': more power, shorter window.
+  const limit = isOwner(env, access)
+    ? SESSION_LIMIT.owner
+    : access.memberships.some((m) => m.role !== "learner")
+      ? SESSION_LIMIT.admin
+      : SESSION_LIMIT.learner;
+  if (Date.now() - startedAt > limit) {
+    await deleteSession(db, token);
+    return { db, env, access: null, token: null };
+  }
+  return { db, env, access, token };
 }
 
-export async function requireAccess(request: Request): Promise<(Ctx & { access: Access }) | Response> {
+export async function requireAccess(
+  request: Request,
+): Promise<(Ctx & { access: Access }) | Response> {
   const ctx = await context(request);
   if (ctx instanceof Response) return ctx;
   if (!ctx.access) return bad("Sign in first.", 401);

@@ -1,3 +1,4 @@
+import { audit } from "@/server/audit";
 import { createFileRoute } from "@tanstack/react-router";
 import { context, sessionCookie } from "@/server/auth";
 import { createSession, findOrCreateUser } from "@/server/db";
@@ -35,6 +36,13 @@ export const Route = createFileRoute("/api/auth/oauth/callback")({
               out.provider,
               out.people,
             );
+            await audit(ctx.db, request, {
+              userId: ctx.access.user.id,
+              email: ctx.access.user.email,
+              area: "org",
+              action: "directory_import",
+              target: `orgId=${imp} people=${out.people.length}`,
+            });
             headers.set("location", `/portal?o=${encodeURIComponent(imp)}&t=people&import=${id}`);
           } catch (err) {
             const code = err instanceof SignInError ? err.code : "failed";
@@ -54,6 +62,12 @@ export const Route = createFileRoute("/api/auth/oauth/callback")({
           const { email, next } = await finishSignIn(ctx.env, request);
           const user = await findOrCreateUser(ctx.db, email);
           const session = await createSession(ctx.db, user.id);
+          await audit(ctx.db, request, {
+            userId: user.id,
+            email: user.email,
+            area: "auth",
+            action: "signin_sso",
+          });
           headers.append("set-cookie", sessionCookie(request, session.token, session.maxAge));
           headers.set("location", safeNext(next));
         } catch (err) {
