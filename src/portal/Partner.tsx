@@ -117,6 +117,7 @@ function Overview({ partnerId, name, orgs, openOrg, goSection, onAdd }: Props & 
               <button type="button" className={btn.ghost} onClick={() => goSection("evidence")}>
                 <Shield /> Evidence
               </button>
+              <ReportButton body={{ action: "reportPreview", partnerId }} path="/api/partner" />
             </div>
           </div>
           <div className="flex items-center gap-6 self-center md:self-auto">
@@ -651,5 +652,31 @@ function DefaultProgram({ partnerId }: { partnerId: string }) {
         <div className="aurora h-[300px] animate-pulse" />
       )}
     </div>
+  );
+}
+
+/** Sends this month's report (normally on the 1st) to the person clicking, so they can see what clients will get. */
+export function ReportButton({ path, body }: { path: string; body: Record<string, unknown> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className={btn.ghost}
+      title="The same report goes out automatically on the 1st of each month."
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const r = await api<{ sent: number; to: string }>(path, body);
+          toast(r.sent ? `Report sent to ${r.to}. It also goes out on the 1st of every month.` : "Nothing to report yet: add a client and invite people first.");
+        } catch (err) {
+          toast((err as Error).message, "err");
+        }
+        setBusy(false);
+      }}
+    >
+      <Mail /> {busy ? "Sending…" : "Email me the monthly report"}
+    </button>
   );
 }

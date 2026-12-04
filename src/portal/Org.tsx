@@ -5,7 +5,7 @@ import { ProgramEditor } from "@/portal/ProgramEditor";
 import { PACES, programDone } from "@/content/week/program";
 import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { api, type Board, type Learner, type OrgDetail } from "@/site/portal-api";
-import { ActivityFeed, clientStatus } from "@/portal/Partner";
+import { ActivityFeed, ReportButton, clientStatus } from "@/portal/Partner";
 import {
   Avatar,
   Shield,
@@ -166,6 +166,7 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
               <a href={`/api/export?org=${encodeURIComponent(orgId)}`} className={btn.ghost}>
                 <Download /> Decision log (CSV)
               </a>
+              <ReportButton path="/api/org" body={{ action: "reportPreview", orgId }} />
             </div>
           </div>
           <Gauge value={completion} size={176} sub="finished" />
