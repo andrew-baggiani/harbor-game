@@ -1,7 +1,9 @@
 import { isOwner } from "@/server/billing";
 import { createFileRoute } from "@tanstack/react-router";
 import { guard, requireAccess } from "@/server/auth";
-import { createOrg, createPartner, partnerOverview } from "@/server/db";
+import { assertPartnerAdmin, createOrg, createPartner, partnerOverview } from "@/server/db";
+import { partnerDefault, savePartnerDefault } from "@/server/program";
+import { cleanProgram, type Program } from "@/content/week/program";
 import { bad, json, readJson } from "@/server/http";
 
 // GET ?partner= → client orgs with completion. POST { action: "create" | "createOrg", ... }.
@@ -14,13 +16,20 @@ export const Route = createFileRoute("/api/partner")({
           if (ctx instanceof Response) return ctx;
           const partnerId = new URL(request.url).searchParams.get("partner");
           if (!partnerId) return bad("partner required");
-          return json({ orgs: await partnerOverview(ctx.db, ctx.access, partnerId) });
+          const orgs = await partnerOverview(ctx.db, ctx.access, partnerId);
+          return json({ orgs, defaultProgram: await partnerDefault(ctx.db, partnerId) });
         }),
       POST: async ({ request }) =>
         guard(async () => {
           const ctx = await requireAccess(request);
           if (ctx instanceof Response) return ctx;
-          const body = await readJson<{ action?: string; name?: string; partnerId?: string; domain?: string }>(request);
+          const body = await readJson<{ action?: string; name?: string; partnerId?: string; domain?: string; shifts?: string[]; pace?: string; windowDays?: number }>(request);
+          // The program new clients start on (each client's admin can still change theirs).
+          if (body?.action === "defaultProgram" && body.partnerId) {
+            assertPartnerAdmin(ctx.access, body.partnerId);
+            const p = cleanProgram({ shifts: Array.isArray(body.shifts) ? body.shifts.map(String) : undefined, pace: body.pace as Program["pace"], windowDays: body.windowDays });
+            return json({ defaultProgram: await savePartnerDefault(ctx.db, body.partnerId, p) });
+          }
           const name = body?.name?.trim().slice(0, 120);
           if (!name) return bad("Name required");
           if (body?.action === "create") {

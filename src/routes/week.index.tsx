@@ -4,7 +4,11 @@ import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { readFinds, readWeek, type WeekRecord } from "@/game/weekplay/progress";
 import { shiftById } from "@/content/week";
 import { FINDS, placeOf } from "@/content/week/play";
-import { lockFor, minutesFor, nextShift, shiftName, weekMinutes, type Lock } from "@/content/week/order";
+import { minutesFor, nextShift, shiftName, weekMinutes } from "@/content/week/order";
+import { PACES, programDue, programLock, programMinutes, schedule, type Program, type ProgramLock } from "@/content/week/program";
+
+type Lock = ProgramLock;
+const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 import type { Me } from "@/site/portal-api";
 
 function LockIcon() {
@@ -23,7 +27,7 @@ function Card({ href, lock, className, children }: { href: string; lock: Lock; c
     <div aria-disabled="true" className={`${className} pointer-events-none opacity-45`}>
       {children}
       <p className="mt-3 flex items-center gap-1.5 font-game text-xs tracking-[0.14em] text-[#a8a59c]">
-        <LockIcon /> OPENS AFTER {shiftName(lock.after).toUpperCase()}
+        <LockIcon /> {"opensAt" in lock ? `OPENS ${shortDate(lock.opensAt).toUpperCase()}` : `OPENS AFTER ${shiftName(lock.after).toUpperCase()}`}
       </p>
     </div>
   );
@@ -53,11 +57,11 @@ function WeekHub() {
   const [done, setDone] = useState<Record<string, WeekRecord>>({});
   const [seen, setSeen] = useState<Record<string, string[]>>({});
   const [mode, setMode] = useState<Mode>("game");
-  const [server, setServer] = useState<{ done: string[]; all: boolean }>({ done: [], all: false });
+  const [server, setServer] = useState<{ done: string[]; all: boolean; plan: { program: Program; start: number } | null }>({ done: [], all: false, plan: null });
   useEffect(() => {
     fetch("/api/me", { credentials: "same-origin" })
       .then((r) => (r.ok ? (r.json() as Promise<Me>) : null))
-      .then((me) => me?.user && setServer({ done: me.done ?? [], all: !!me.allShifts }))
+      .then((me) => me?.user && setServer({ done: me.done ?? [], all: !!me.allShifts, plan: me.program ?? null }))
       .catch(() => {});
     setDone(readWeek());
     setSeen(readFinds());
@@ -78,8 +82,19 @@ function WeekHub() {
 
   // The server's record wins; this browser's passes fill in for a learner who isn't signed in yet.
   const finished = [...new Set([...server.done, ...Object.entries(done).filter(([, r]) => r.passed).map(([id]) => id)])];
-  const lock = (id: string): Lock => (server.all ? { open: true } : lockFor(id, finished));
-  const upNext = nextShift(finished);
+  const plan = server.plan;
+  const lock = (id: string): Lock => (server.all ? { open: true } : programLock(id, finished, plan ? { ...plan, now: Date.now() } : null));
+  const slots = plan ? new Map(schedule(plan.program, plan.start).map((s) => [s.id, s])) : null;
+  /** Required with a due date, or optional, under this learner's program. */
+  const tag = (id: string, optional = true) => {
+    if (!slots) return null;
+    const slot = slots.get(id);
+    if (!slot) return optional ? <span className="font-game text-xs tracking-[0.14em] text-[#a8a59c]">OPTIONAL</span> : null;
+    if (finished.includes(id)) return null;
+    const late = Date.now() > slot.dueAt;
+    return <span className={`font-game text-xs tracking-[0.14em] ${late ? "text-[#ff8a7a]" : "text-[#d8d2c4]"}`}>{late ? "OVERDUE" : `DUE ${shortDate(slot.dueAt).toUpperCase()}`}</span>;
+  };
+  const upNext = plan ? (plan.program.shifts.find((s) => !finished.includes(s)) ?? null) : nextShift(finished);
   const upNextHref = upNext ? hrefFor(upNext === "monday" ? "/play" : `/week/${upNext}`, mode) : null;
 
   return (
@@ -91,9 +106,21 @@ function WeekHub() {
         <h1 className="mt-3 font-display text-5xl sm:text-6xl">The week</h1>
         <p className="mt-3 max-w-xl text-[#d8d2c4]">
           Five night shifts, two weekend games, two AI shifts for everyone, and a short track for whatever your job hands you. Each one maps to its own block of required training.
-          They open in order: finish one and the next unlocks. The whole week takes about {Math.round(weekMinutes(mode) / 5) * 5} minutes
-          {mode === "game" ? " in the game" : " as a click-through"}, one shift at a time, whenever suits you.
+          They open in order: finish one and the next unlocks.
+          {!plan && (
+            <>
+              {" "}The whole week takes about {Math.round(weekMinutes(mode) / 5) * 5} minutes{mode === "game" ? " in the game" : " as a click-through"}, one shift at a
+              time, whenever suits you.
+            </>
+          )}
         </p>
+        {plan && (
+          <p className="mt-4 max-w-xl rounded-xl border border-[#c4a574]/30 bg-[#c4a574]/[0.06] px-4 py-3 text-sm text-[#d8d2c4]">
+            Your training: {plan.program.shifts.length} shifts, about {Math.round(programMinutes(plan.program, mode) / 5) * 5} minutes in all,{" "}
+            {PACES.find((p) => p.id === plan.program.pace)!.label.toLowerCase()}. Finish by {shortDate(programDue(plan.program, plan.start))}. Anything marked
+            optional is extra.
+          </p>
+        )}
         {upNext && upNextHref && (
           <a
             href={upNextHref}
@@ -140,12 +167,15 @@ function WeekHub() {
                     </span>
                     {rec?.passed ? (
                       <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE · {rec.best}%</span>
+                    ) : finished.includes(idOf(s.href)) ? (
+                      <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE</span>
                     ) : rec ? (
                       <span className="font-game text-xs tracking-[0.14em] text-[#a8a59c]">{rec.best}%</span>
                     ) : null}
                   </div>
                   <p className="mt-2 font-display text-2xl">{s.title}</p>
                   <p className="mt-2 text-sm text-[#a8a59c]">{s.topics.replaceAll(" · ", ", ")}.</p>
+                  {lock(idOf(s.href)).open && <p className="mt-3">{tag(idOf(s.href))}</p>}
                   {rec && findsLeft(idOf(s.href), seen) > 0 && (
                     <p className="mt-3 font-game text-xs tracking-[0.14em] text-[#8fe0b4]">{findsLeft(idOf(s.href), seen)} FINDS STILL HIDDEN</p>
                   )}
@@ -164,10 +194,10 @@ function WeekHub() {
             <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
               {AI_ENTRY.day.toUpperCase()} <span className="ml-1 text-[#a8a59c]">· {minutesFor(AI_ENTRY.id, mode)} MIN</span>
             </span>
-            {done[AI_ENTRY.id]?.passed ? (
-              <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE · {done[AI_ENTRY.id].best}%</span>
+            {done[AI_ENTRY.id]?.passed || finished.includes(AI_ENTRY.id) ? (
+              <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE{done[AI_ENTRY.id]?.passed ? ` · ${done[AI_ENTRY.id].best}%` : ""}</span>
             ) : (
-              <span className="font-game text-xs tracking-[0.14em] text-[#a8a59c]">FOR EVERYONE</span>
+              <span className="font-game text-xs tracking-[0.14em] text-[#a8a59c]">{plan && !plan.program.shifts.includes(AI_ENTRY.id) ? "OPTIONAL" : "FOR EVERYONE"}</span>
             )}
           </div>
           <p className="mt-2 font-display text-3xl">{AI_ENTRY.title}</p>
@@ -175,6 +205,7 @@ function WeekHub() {
             The assistant you were given, the answers it invents, the apps that want your mailbox, and the people using AI against you.
           </p>
           <p className="mt-2 text-sm text-[#a8a59c]">{AI_ENTRY.topics.replaceAll(" · ", ", ")}.</p>
+          {lock(AI_ENTRY.id).open && <p className="mt-3">{tag(AI_ENTRY.id, false)}</p>}
         </Card>
 
         <Card
@@ -186,10 +217,10 @@ function WeekHub() {
             <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
               {AGENTS_ENTRY.day.toUpperCase()} <span className="ml-1 text-[#a8a59c]">· {minutesFor(AGENTS_ENTRY.id, mode)} MIN</span>
             </span>
-            {done[AGENTS_ENTRY.id]?.passed ? (
-              <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE · {done[AGENTS_ENTRY.id].best}%</span>
+            {done[AGENTS_ENTRY.id]?.passed || finished.includes(AGENTS_ENTRY.id) ? (
+              <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE{done[AGENTS_ENTRY.id]?.passed ? ` · ${done[AGENTS_ENTRY.id].best}%` : ""}</span>
             ) : (
-              <span className="font-game text-xs tracking-[0.14em] text-[#a8a59c]">FOR EVERYONE</span>
+              <span className="font-game text-xs tracking-[0.14em] text-[#a8a59c]">{plan && !plan.program.shifts.includes(AGENTS_ENTRY.id) ? "OPTIONAL" : "FOR EVERYONE"}</span>
             )}
           </div>
           <p className="mt-2 font-display text-3xl">{AGENTS_ENTRY.title}</p>
@@ -197,6 +228,7 @@ function WeekHub() {
             When the AI stops answering and starts doing: logging in, sending mail, installing connectors and following links. One assistant stars in each scene.
           </p>
           <p className="mt-2 text-sm text-[#a8a59c]">{AGENTS_ENTRY.topics.replaceAll(" · ", ", ")}.</p>
+          {lock(AGENTS_ENTRY.id).open && <p className="mt-3">{tag(AGENTS_ENTRY.id, false)}</p>}
         </Card>
 
         <h2 className="mt-14 font-display text-3xl">Role tracks</h2>
@@ -211,7 +243,7 @@ function WeekHub() {
                     <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
                       {t.day.toUpperCase()} <span className="ml-1 text-[#a8a59c]">· {minutesFor(t.id, mode)} MIN</span>
                     </span>
-                    {rec?.passed && <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE</span>}
+                    {(rec?.passed || finished.includes(t.id)) && <span className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE</span>}
                   </div>
                   <p className="mt-2 font-display text-2xl">{t.title}</p>
                   <p className="mt-2 text-sm text-[#a8a59c]">{t.topics.replaceAll(" · ", ", ")}.</p>

@@ -5,7 +5,9 @@ import { newId, newToken, sha256 } from "@/server/crypto";
 import { partnerPaid, pilotProblem, seatProblem, startClientPilot, startTrial } from "@/server/billing";
 import { choiceOf } from "@/game/scenarios";
 import { SHIFT_IDS, weekChoiceOf } from "@/content/week";
-import { lockFor, shiftName } from "@/content/week/order";
+import { shiftName } from "@/content/week/order";
+import { cleanProgram, programDone, programDue as programDueAt, programLock, type Program } from "@/content/week/program";
+import { learnerProgram, mainCampaign, orgProgram } from "@/server/program";
 import { ensurePilot, isBusinessEmail } from "@/server/pilot";
 
 const now = () => Date.now();
@@ -215,17 +217,30 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
     )
     .bind(partnerId)
     .all<EventLite & { org_id: string }>();
-  const { results: due } = await db
+  // Completion means finishing everything in the client's program, not just Monday.
+  const { results: finishedRows } = await db
     .prepare(
-      `SELECT c.org_id, MAX(c.due_at) AS due_at FROM campaigns c JOIN orgs o ON o.id = c.org_id
-        WHERE o.partner_id = ? GROUP BY c.org_id`,
+      `SELECT DISTINCT e.org_id, e.user_id, e.shift FROM events e JOIN orgs o ON o.id = e.org_id
+        WHERE o.partner_id = ? AND e.kind = 'shift_complete'`,
     )
     .bind(partnerId)
-    .all<{ org_id: string; due_at: number | null }>();
-  const dueBy = new Map(due.map((d) => [d.org_id, d.due_at]));
+    .all<{ org_id: string; user_id: string; shift: string }>();
+  const finishedBy = new Map<string, string[]>();
+  for (const r of finishedRows) finishedBy.set(r.user_id, [...(finishedBy.get(r.user_id) ?? []), r.shift]);
+  const programs = new Map<string, Program>();
+  for (const o of orgs) programs.set(o.id, await orgProgram(db, o.id));
+  const { results: starts } = await db
+    .prepare(
+      `SELECT a.org_id, MIN(a.created_at) AS first FROM assignments a JOIN campaigns c ON c.id = a.campaign_id JOIN orgs o ON o.id = a.org_id
+        WHERE o.partner_id = ? AND c.shifts NOT LIKE '%track-%' GROUP BY a.org_id`,
+    )
+    .bind(partnerId)
+    .all<{ org_id: string; first: number | null }>();
+  const firstBy = new Map(starts.map((r) => [r.org_id, r.first]));
   return orgs.map((o) => {
     const learnerIds = people.filter((p) => p.org_id === o.id).map((p) => p.user_id);
     const best = scoreRuns(events.filter((e) => e.org_id === o.id));
+    const program = programs.get(o.id)!;
     let completed = 0;
     let inProgress = 0;
     let scoreSum = 0;
@@ -233,13 +248,17 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
     let lastActive = 0;
     for (const id of learnerIds) {
       const b = best.get(id);
+      const finished = finishedBy.get(id) ?? [];
+      if (programDone(program, finished)) completed++;
+      else if (b || finished.length) inProgress++;
       if (!b) continue;
-      if (b.status === "Complete") completed++;
-      else inProgress++;
       scoreSum += b.score;
       scored++;
       lastActive = Math.max(lastActive, b.last);
     }
+    // The program's due date for the earliest-enrolled person: the date a client is measured against.
+    const first = firstBy.get(o.id);
+    const dueAt = first ? programDueAt(program, first) : null;
     const learners = learnerIds.length;
     return {
       ...o,
@@ -250,7 +269,8 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
       completion: learners ? Math.round((completed / learners) * 100) : 0,
       avgScore: scored ? Math.round(scoreSum / scored) : null,
       lastActive: lastActive || null,
-      dueAt: dueBy.get(o.id) ?? null,
+      dueAt,
+      programShifts: program.shifts.length,
     };
   });
 }
@@ -382,10 +402,12 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
     )
     .bind(orgId)
     .all<{ scenario_id: string; good: number; total: number }>();
-  const campaign = await db
-    .prepare(`SELECT id, name, shifts, due_at FROM campaigns WHERE org_id = ? AND ${NOT_TRACK} ORDER BY created_at DESC LIMIT 1`)
-    .bind(orgId)
-    .first<{ id: string; name: string; shifts: string; due_at: number | null }>();
+  const campaign = await mainCampaign(db, orgId);
+  const program = await orgProgram(db, orgId);
+  const { results: assignedRows } = campaign
+    ? await db.prepare("SELECT user_id, created_at FROM assignments WHERE campaign_id = ?").bind(campaign.id).all<{ user_id: string; created_at: number }>()
+    : { results: [] as { user_id: string; created_at: number }[] };
+  const startBy = new Map(assignedRows.map((r) => [r.user_id, r.created_at]));
   const learners = people.map((p) => {
     const b = best.get(p.user_id);
     return {
@@ -400,12 +422,16 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
       tracks: tracksBy.get(p.user_id) ?? [],
       lastReminder: lastReminder.get(p.user_id) ?? null,
       time: timeBy.get(p.user_id) ?? null,
+      // When this person's program clock started (their schedule and due dates count from here).
+      start: startBy.get(p.user_id) ?? p.created_at,
     };
   });
   return {
     org: { id: org.id, name: org.name, domain: org.domain, partnerId: org.partner_id, leaderboardEnabled: !!org.leaderboard_enabled },
     learners,
-    campaign: campaign ? { id: campaign.id, name: campaign.name, shifts: JSON.parse(campaign.shifts) as string[], dueAt: campaign.due_at } : null,
+    campaign: campaign ? { id: campaign.id, name: "Training program", shifts: program.shifts, dueAt: campaign.due_at } : null,
+    program,
+    programSet: !!campaign?.pace,
     scenarios: perScenario.map((r) => ({ id: r.scenario_id, good: r.good, total: r.total })),
   };
 }
@@ -468,7 +494,9 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
       .run();
     added.push(user);
   }
-  const campaign = await db.prepare(`SELECT id FROM campaigns WHERE org_id = ? AND ${NOT_TRACK} ORDER BY created_at DESC LIMIT 1`).bind(orgId).first<{ id: string }>();
+  // New people join the org's program straight away (the partner's default if the org hasn't set one), so their
+  // schedule starts the day they're invited.
+  const campaign = (await mainCampaign(db, orgId)) ?? (await writeProgram(db, orgId, await orgProgram(db, orgId)));
   if (campaign) {
     for (const u of added) {
       await db
@@ -480,19 +508,29 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
   return { added, already };
 }
 
-/** One campaign per org for now: Monday, with an optional due date. Assigns every current learner. */
-export async function setCampaign(db: D1Database, a: Access, orgId: string, dueAt: number | null) {
-  await assertOrgAdmin(db, a, orgId);
-  let campaign = await db.prepare(`SELECT id FROM campaigns WHERE org_id = ? AND ${NOT_TRACK} ORDER BY created_at DESC LIMIT 1`).bind(orgId).first<{ id: string }>();
-  if (campaign) {
-    await db.prepare("UPDATE campaigns SET due_at = ? WHERE id = ? AND org_id = ?").bind(dueAt, campaign.id, orgId).run();
-  } else {
-    campaign = { id: newId("c_") };
+/** Saves an org's program on its main campaign (creating it if needed). */
+async function writeProgram(db: D1Database, orgId: string, p: Program): Promise<{ id: string }> {
+  const c = cleanProgram(p);
+  const existing = await mainCampaign(db, orgId);
+  if (existing) {
     await db
-      .prepare("INSERT INTO campaigns (id, org_id, name, shifts, due_at, created_at) VALUES (?, ?, 'Monday: First night', ?, ?, ?)")
-      .bind(campaign.id, orgId, JSON.stringify(SHIFTS), dueAt, now())
+      .prepare("UPDATE campaigns SET name = 'Training program', shifts = ?, pace = ?, window_days = ?, due_at = ? WHERE id = ? AND org_id = ?")
+      .bind(JSON.stringify(c.shifts), c.pace, c.windowDays, c.dueAt ?? null, existing.id, orgId)
       .run();
+    return { id: existing.id };
   }
+  const id = newId("c_");
+  await db
+    .prepare("INSERT INTO campaigns (id, org_id, name, shifts, due_at, pace, window_days, created_at) VALUES (?, ?, 'Training program', ?, ?, ?, ?, ?)")
+    .bind(id, orgId, JSON.stringify(c.shifts), c.dueAt ?? null, c.pace, c.windowDays, now())
+    .run();
+  return { id };
+}
+
+/** Sets the org's training program (what's required and how fast) and assigns every current learner. */
+export async function setCampaign(db: D1Database, a: Access, orgId: string, program: Program) {
+  await assertOrgAdmin(db, a, orgId);
+  const campaign = await writeProgram(db, orgId, program);
   const { results } = await db.prepare("SELECT user_id FROM memberships WHERE org_id = ? AND role = 'learner'").bind(orgId).all<{ user_id: string }>();
   for (const r of results) {
     await db
@@ -624,8 +662,9 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
     if (!(SHIFT_IDS as readonly string[]).includes(shift) || shift === "reminder") throw new Forbidden("Unknown shift");
     // Shifts unlock in order: a completion for one that isn't open yet doesn't count.
     if (!staff) {
-      const lock = lockFor(shift, await finishedShifts(db, a.user.id));
-      if (!lock.open) throw new Forbidden(`Finish ${shiftName(lock.needs)} first`);
+      const lp = await learnerProgram(db, a.user.id, orgId);
+      const lock = programLock(shift, await finishedShifts(db, a.user.id), lp ? { ...lp, now: ts } : null);
+      if (!lock.open) throw new Forbidden("opensAt" in lock ? `${shiftName(shift)} isn't open yet` : `Finish ${shiftName(lock.needs)} first`);
     }
     const statement = {
       actor,

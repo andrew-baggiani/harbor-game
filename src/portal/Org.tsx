@@ -1,6 +1,8 @@
 // One organization: people, leaderboard, training plan, settings.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { BillingCard } from "@/portal/Billing";
+import { ProgramEditor } from "@/portal/ProgramEditor";
+import { PACES, programDone } from "@/content/week/program";
 import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { api, type Board, type Learner, type OrgDetail } from "@/site/portal-api";
 import { ActivityFeed, clientStatus } from "@/portal/Partner";
@@ -72,6 +74,7 @@ export function useBoard(orgId: string) {
 }
 
 export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Props) {
+  const toast = useToast();
   const [d, setD] = useState<OrgDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -103,8 +106,11 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
   if (!d) return <div className="aurora h-[300px] animate-pulse" />;
 
   const people = d.learners.filter((l) => l.role === "learner");
-  const done = people.filter((l) => l.monday === "Complete").length;
-  const playing = people.filter((l) => l.monday === "In progress").length;
+  // Finished = everything the program requires (Monday's record lives apart from the rest of the week).
+  const finishedSet = (l: Learner) => [...(l.monday === "Complete" ? ["monday"] : []), ...Object.entries(l.week ?? {}).filter(([, v]) => v === "Complete").map(([k]) => k)];
+  const done = people.filter((l) => programDone(d.program, finishedSet(l))).length;
+  // Started but not finished the program: any shift underway or done.
+  const playing = people.filter((l) => !programDone(d.program, finishedSet(l)) && (l.monday !== "Not started" || Object.keys(l.week ?? {}).length > 0)).length;
   const scored = people.filter((l) => l.monday !== "Not started");
   const avg = scored.length
     ? Math.round(scored.reduce((a, l) => a + l.score, 0) / scored.length)
@@ -142,8 +148,8 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
             </h1>
             <p className="mt-3 text-[17px] text-site-mist">
               {people.length
-                ? `${done} of ${people.length} finished Monday${d.campaign?.dueAt ? `, due ${shortDate(d.campaign.dueAt)}` : ""}.`
-                : "No one's enrolled yet. Invite the team to send out Monday."}
+                ? `${done} of ${people.length} finished the program (${d.program.shifts.length} shifts, ${PACES.find((p) => p.id === d.program.pace)!.label.toLowerCase()}).`
+                : "No one's enrolled yet. Invite the team and their training starts the day they're invited."}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button type="button" className={btn.primary} onClick={() => setInviting(true)}>
@@ -185,7 +191,7 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
           [
             ["people", "People", <Users key="i" size={17} />, people.length],
             ["leaderboard", "Leaderboard", <Trophy key="i" size={17} />, null],
-            ["plan", "Training plan", <Calendar key="i" size={17} />, null],
+            ["plan", "Training program", <Calendar key="i" size={17} />, null],
             ["settings", "Settings", <Gear key="i" size={17} />, null],
           ] as const
         ).map(([k, label, icon, count]) => (
@@ -227,11 +233,22 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
         />
       ) : null}
       {tab === "plan" ? (
-        <Plan
-          orgId={orgId}
-          dueAt={d.campaign?.dueAt ?? null}
-          hasCampaign={!!d.campaign}
-          onDone={refresh}
+        <ProgramEditor
+          value={d.program}
+          intro={
+            d.programSet
+              ? "This client's training program. Changes apply to everyone, with dates counted from the day each person was invited."
+              : "Nothing's been chosen yet, so the recommended program applies: the work week, the weekend and AI at work, one shift a month. Change anything and save."
+          }
+          onSave={async (p) => {
+            try {
+              await api("/api/org", { action: "campaign", orgId, shifts: p.shifts, pace: p.pace, windowDays: p.windowDays, dueAt: p.dueAt ? new Date(p.dueAt).toISOString() : null });
+              toast("Program saved. Everyone's schedule is updated.");
+              refresh();
+            } catch (err) {
+              toast((err as Error).message, "err");
+            }
+          }}
         />
       ) : null}
       {tab === "settings" ? <Settings orgId={orgId} d={d} onDone={refresh} /> : null}
@@ -708,105 +725,6 @@ function LeaderboardTab({
           </button>
         ) : null}
       </Panel>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ training plan */
-
-function Plan({
-  orgId,
-  dueAt,
-  hasCampaign,
-  onDone,
-}: {
-  orgId: string;
-  dueAt: number | null;
-  hasCampaign: boolean;
-  onDone: () => void;
-}) {
-  const toIso = (ms: number | null) => (ms ? new Date(ms).toISOString().slice(0, 10) : "");
-  const [date, setDate] = useState(toIso(dueAt));
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  useEffect(() => setDate(toIso(dueAt)), [dueAt]);
-  const left = daysUntil(dueAt);
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await api("/api/org", { action: "campaign", orgId, dueAt: date ? `${date}T23:59:00` : null });
-      toast(hasCampaign ? "Due date saved." : "Monday is assigned to everyone.");
-      onDone();
-    } catch (err) {
-      toast((err as Error).message, "err");
-    }
-    setBusy(false);
-  }
-  return (
-    <div className="space-y-4">
-      <p className="text-site-mist">
-        One shift a day, about 20 minutes each. Monday is live now; the rest of the week unlocks as
-        it ships.
-      </p>
-      <ol className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        {WEEK.map((s) => {
-          const open = s.status === "open";
-          return (
-            <li
-              key={s.day}
-              className={`panel flex flex-col ${open ? "ring-1 ring-site-violet/50 md:col-span-2 xl:col-span-2" : "opacity-80"}`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className={`text-sm font-bold ${open ? "text-site-mint" : "text-site-dim"}`}>
-                  {s.day}
-                </span>
-                {open ? (
-                  <Pill tone="mint" dot>
-                    Live
-                  </Pill>
-                ) : (
-                  <Pill tone="dim">
-                    <Lock size={13} /> Coming soon
-                  </Pill>
-                )}
-              </div>
-              <h3 className="mt-3 text-xl font-bold">{s.title}</h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-site-dim">
-                {s.topics.split(" · ").join(", ")}.
-              </p>
-              {open ? (
-                <form onSubmit={save} className="mt-auto pt-6">
-                  <label htmlFor="due" className="block text-sm font-semibold">
-                    Due date <span className="font-normal text-site-dim">(optional)</span>
-                  </label>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <input
-                      id="due"
-                      type="date"
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      className={`${field} flex-1 [color-scheme:dark]`}
-                    />
-                    <button type="submit" disabled={busy} className={btn.primary}>
-                      {hasCampaign ? "Save" : "Assign Monday"}
-                    </button>
-                  </div>
-                  {left !== null ? (
-                    <p className="mt-2 text-sm text-site-dim">
-                      {left < 0
-                        ? "Past due."
-                        : left === 0
-                          ? "Due today."
-                          : `${left} day${left === 1 ? "" : "s"} left.`}
-                    </p>
-                  ) : null}
-                </form>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
     </div>
   );
 }

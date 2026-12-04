@@ -8,7 +8,7 @@ export type Membership = {
   displayName: string | null;
 };
 export type Brand = { name: string; logo: string | null };
-export type Me = { user: { id: string; email: string } | null; learnerOrg?: string | null; memberships?: Membership[]; canPlay?: boolean; owner?: boolean; done?: string[]; allShifts?: boolean; brand?: Brand | null };
+export type Me = { user: { id: string; email: string } | null; learnerOrg?: string | null; memberships?: Membership[]; canPlay?: boolean; owner?: boolean; done?: string[]; allShifts?: boolean; program?: { program: import("@/content/week/program").Program; start: number } | null; brand?: Brand | null };
 export type Learner = {
   userId: string;
   email: string;
@@ -22,12 +22,17 @@ export type Learner = {
   lastReminder?: number | null;
   /** Seconds across finished shifts: on the decisions vs. optional exploring. */
   time?: { onTask: number; exploring: number } | null;
+  /** When their program schedule started. */
+  start?: number;
 };
 export type OrgDetail = {
   org: { id: string; name: string; domain: string | null; partnerId: string | null; leaderboardEnabled: boolean };
   learners: Learner[];
   campaign: { id: string; name: string; shifts: string[]; dueAt: number | null } | null;
   scenarios: { id: string; good: number; total: number }[];
+  program: import("@/content/week/program").Program;
+  /** False until an admin (or the partner default) has chosen a program for this org. */
+  programSet?: boolean;
 };
 export type PartnerOrg = {
   id: string;
