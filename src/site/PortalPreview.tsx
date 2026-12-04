@@ -49,7 +49,7 @@ const since = (at: number, now: number) => {
 };
 
 export function PortalPreview({
-  partner = "Northbridge IT",
+  partner = "Copperline Networks",
   caption = true,
   className = "mt-16",
 }: {

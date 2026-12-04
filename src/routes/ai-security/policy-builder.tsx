@@ -280,11 +280,11 @@ function Basics({ p, set }: { p: PolicyInput; set: Setter }) {
         ))}
       </div>
       <Field label="Organization name">
-        <input className={field} value={p.org} onChange={(e) => set("org", e.target.value)} placeholder={p.audience === "msp" ? "Northbridge IT" : "Acme Freight"} />
+        <input className={field} value={p.org} onChange={(e) => set("org", e.target.value)} placeholder={p.audience === "msp" ? "Copperline Networks" : "Acme Freight"} />
       </Field>
       {p.audience === "client" ? (
         <Field label="Prepared by" hint="Your MSP's name, shown on the policy.">
-          <input className={field} value={p.preparedBy} onChange={(e) => set("preparedBy", e.target.value)} placeholder="Northbridge IT" />
+          <input className={field} value={p.preparedBy} onChange={(e) => set("preparedBy", e.target.value)} placeholder="Copperline Networks" />
         </Field>
       ) : null}
       <div>
@@ -337,7 +337,7 @@ function Basics({ p, set }: { p: PolicyInput; set: Setter }) {
         <input className={field} value={p.contact} onChange={(e) => set("contact", e.target.value)} placeholder="it@company.com or the help desk line" />
       </Field>
       <Field label="Escalation contact" hint="Optional. Who to call if the first contact can't be reached.">
-        <input className={field} value={p.escalation} onChange={(e) => set("escalation", e.target.value)} placeholder="Northbridge IT security line, 555-0100" />
+        <input className={field} value={p.escalation} onChange={(e) => set("escalation", e.target.value)} placeholder="Copperline Networks security line, 555-0100" />
       </Field>
     </Section>
   );
