@@ -128,6 +128,8 @@ export class SignInError extends Error {
   constructor(
     public code:
       "state" | "denied" | "email" | "config" | "failed" | "unchecked" | "api_off" | "not_admin",
+    /** What the provider said, shown to the admin so a refusal can be fixed. */
+    public detail?: string,
   ) {
     super(code);
   }
@@ -261,11 +263,24 @@ export async function finishImport(
           retry = true;
           continue;
         }
+        let said = "";
+        try {
+          said = String(
+            (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? "",
+          );
+        } catch {
+          said = "";
+        }
+        const detail =
+          `${r.status} ${byDomain ? `(domain ${hd})` : "(account)"}: ${said || body}`.slice(0, 200);
         if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(body))
-          throw new SignInError("api_off");
+          throw new SignInError("api_off", detail);
         if (r.status === 403)
-          throw new SignInError(/not authorized|insufficient/i.test(body) ? "not_admin" : "denied");
-        throw new SignInError("failed");
+          throw new SignInError(
+            /not authorized|insufficient/i.test(body) ? "not_admin" : "denied",
+            detail,
+          );
+        throw new SignInError("failed", detail);
       }
       const j = (await r.json()) as {
         users?: { primaryEmail?: string; name?: { fullName?: string }; suspended?: boolean }[];

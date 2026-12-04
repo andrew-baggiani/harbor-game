@@ -82,7 +82,7 @@ const LANDED_IMPORT = (() => {
   const q = new URLSearchParams(window.location.search);
   const id = q.get("import");
   const failed = q.get("import_error");
-  return id || failed ? { org: q.get("o"), id, failed } : null;
+  return id || failed ? { org: q.get("o"), id, failed, detail: q.get("import_detail") } : null;
 })();
 
 export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Props) {
@@ -96,10 +96,10 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
   useEffect(() => {
     if (!d || !pendingImport || handledImport.current) return;
     handledImport.current = true;
-    const { id, failed } = pendingImport;
+    const { id, failed, detail } = pendingImport;
     if (failed) {
       toast(
-        failed === "unchecked"
+        (failed === "unchecked"
           ? "The directory permission wasn't ticked on the sign-in screen. Try again and tick the box to see users in your domain."
           : failed === "api_off"
             ? "Google directory access isn't switched on for Dry Run yet. We're on it; try again later."
@@ -109,7 +109,8 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
                 ? "The directory didn't share its people. Your admin may need to approve read access, or try the other provider."
                 : failed === "config"
                   ? "Directory import isn't set up for that provider yet."
-                  : "The directory import didn't finish. Try again.",
+                  : "The directory import didn't finish. Try again.") +
+          (detail ? ` Google said: ${detail}` : ""),
         "err",
       );
       return;
