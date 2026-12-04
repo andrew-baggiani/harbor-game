@@ -490,3 +490,30 @@ html.reveal-on .site .section-head {
   .reel-frame, .cast-figure { transition: opacity 0.3s; transform: none !important; }
   .reel-caption { animation: none; }
 }
+
+/* Site motion: new portal activity slides in; rings fill rather than jump. */
+.feed-in { animation: feed-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes feed-in { from { opacity: 0; transform: translateY(-8px); } }
+.aurora circle, .calc circle { transition: stroke-dasharray 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .feed-in { animation: none; }
+  .aurora circle, .calc circle { transition: none; }
+}
+
+/* "They come back": the consequence lands after its delay has run. Visible by default (no JS, reduced motion). */
+.later-row.is-armed .later-out { opacity: 0; transform: translateY(6px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.later-row.is-armed.is-landed .later-out { opacity: 1; transform: none; }
+.later-row.is-armed .later-gap { opacity: 0.35; transition: opacity 0.4s ease; }
+.later-row.is-armed.is-landed .later-gap, .later-row.is-armed:has(.tabular-nums) .later-gap { opacity: 1; }
+
+/* Range sliders on the site calculators. */
+.range { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--color-site-violet, #8b2cf5) var(--fill, 50%), rgba(255,255,255,0.08) var(--fill, 50%)); cursor: pointer; }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #f5f3ff; border: 4px solid var(--color-site-violet, #8b2cf5); box-shadow: 0 4px 16px -4px rgba(139,44,245,0.8); transition: transform 0.15s ease; }
+.range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #f5f3ff; border: 4px solid var(--color-site-violet, #8b2cf5); }
+.range:active::-webkit-slider-thumb { transform: scale(1.12); }
+.range:focus-visible { outline: 2px solid var(--color-site-violet-hi, #a855f7); outline-offset: 6px; }
+
+/* Hero reel: the current frame's bar fills over its 5.2 seconds, like a story. */
+.reel-tick.is-on { width: 100%; animation: reel-tick 5.2s linear both; }
+@keyframes reel-tick { from { width: 0; } to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .reel-tick.is-on { animation: none; } }
