@@ -2,11 +2,23 @@
 // access context and checks it against the org or partner before touching the row.
 import type { D1Database } from "@/server/env";
 import { newId, newToken, sha256 } from "@/server/crypto";
-import { partnerPaid, pilotProblem, seatProblem, startClientPilot, startTrial } from "@/server/billing";
+import {
+  partnerPaid,
+  pilotProblem,
+  seatProblem,
+  startClientPilot,
+  startTrial,
+} from "@/server/billing";
 import { choiceOf } from "@/game/scenarios";
 import { SHIFT_IDS, weekChoiceOf } from "@/content/week";
 import { shiftName } from "@/content/week/order";
-import { cleanProgram, programDone, programDue as programDueAt, programLock, type Program } from "@/content/week/program";
+import {
+  cleanProgram,
+  programDone,
+  programDue as programDueAt,
+  programLock,
+  type Program,
+} from "@/content/week/program";
 import { learnerProgram, mainCampaign, orgProgram } from "@/server/program";
 import { ensurePilot, isBusinessEmail } from "@/server/pilot";
 
@@ -44,52 +56,96 @@ export function normEmail(email: string): string | null {
 }
 
 export async function findOrCreateUser(db: D1Database, email: string): Promise<User> {
-  const existing = await db.prepare("SELECT id, email, name FROM users WHERE email = ?").bind(email).first<User>();
+  const existing = await db
+    .prepare("SELECT id, email, name FROM users WHERE email = ?")
+    .bind(email)
+    .first<User>();
   if (existing) return existing;
   const user = { id: newId("u_"), email, name: null };
-  await db.prepare("INSERT INTO users (id, email, name, created_at) VALUES (?, ?, NULL, ?)").bind(user.id, email, now()).run();
+  await db
+    .prepare("INSERT INTO users (id, email, name, created_at) VALUES (?, ?, NULL, ?)")
+    .bind(user.id, email, now())
+    .run();
   return user;
 }
 
-export async function createMagicLink(db: D1Database, userId: string, next: string): Promise<string> {
+export async function createMagicLink(
+  db: D1Database,
+  userId: string,
+  next: string,
+): Promise<string> {
   const token = newToken();
   await db
-    .prepare("INSERT INTO magic_links (token_hash, user_id, next_path, expires_at) VALUES (?, ?, ?, ?)")
+    .prepare(
+      "INSERT INTO magic_links (token_hash, user_id, next_path, expires_at) VALUES (?, ?, ?, ?)",
+    )
     .bind(await sha256(token), userId, next, now() + MAGIC_TTL)
     .run();
   return token;
 }
 
-export async function consumeMagicLink(db: D1Database, token: string): Promise<{ userId: string; next: string } | null> {
+export async function consumeMagicLink(
+  db: D1Database,
+  token: string,
+): Promise<{ userId: string; next: string } | null> {
   const hash = await sha256(token);
   const row = await db
     .prepare("SELECT user_id, next_path, expires_at, used_at FROM magic_links WHERE token_hash = ?")
     .bind(hash)
-    .first<{ user_id: string; next_path: string | null; expires_at: number; used_at: number | null }>();
+    .first<{
+      user_id: string;
+      next_path: string | null;
+      expires_at: number;
+      used_at: number | null;
+    }>();
   if (!row || row.used_at || row.expires_at < now()) return null;
-  const res = await db.prepare("UPDATE magic_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL").bind(now(), hash).run();
+  const res = await db
+    .prepare("UPDATE magic_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL")
+    .bind(now(), hash)
+    .run();
   if (!res.meta?.changes) return null;
   return { userId: row.user_id, next: row.next_path ?? "/portal" };
 }
 
-export async function createSession(db: D1Database, userId: string): Promise<{ token: string; maxAge: number }> {
+export async function createSession(
+  db: D1Database,
+  userId: string,
+): Promise<{ token: string; maxAge: number }> {
   const token = newToken();
   await db
-    .prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
+    .prepare(
+      "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+    )
     .bind(await sha256(token), userId, now(), now() + SESSION_TTL)
     .run();
   return { token, maxAge: Math.floor(SESSION_TTL / 1000) };
 }
 
-export async function sessionUser(db: D1Database, token: string): Promise<User | null> {
-  return db
-    .prepare("SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?")
+export async function sessionUser(
+  db: D1Database,
+  token: string,
+): Promise<(User & { startedAt: number }) | null> {
+  const row = await db
+    .prepare(
+      "SELECT u.id, u.email, u.name, s.created_at AS started_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+    )
     .bind(await sha256(token), now())
-    .first<User>();
+    .first<User & { started_at: number }>();
+  return row ? { id: row.id, email: row.email, name: row.name, startedAt: row.started_at } : null;
 }
 
+/** How long a sign-in lasts depends on what it can do: learners 30 days, admins 7, the owner 12 hours. */
+export const SESSION_LIMIT = {
+  learner: SESSION_TTL,
+  admin: 7 * 24 * 60 * 60 * 1000,
+  owner: 12 * 60 * 60 * 1000,
+} as const;
+
 export async function deleteSession(db: D1Database, token: string): Promise<void> {
-  await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(token)).run();
+  await db
+    .prepare("DELETE FROM sessions WHERE token_hash = ?")
+    .bind(await sha256(token))
+    .run();
 }
 
 export async function loadAccess(db: D1Database, user: User): Promise<Access> {
@@ -111,14 +167,22 @@ export async function loadAccess(db: D1Database, user: User): Promise<Access> {
 /* ------------------------------------------------------------------ permission checks */
 
 function partnerIds(a: Access, role: Role = "partner_admin") {
-  return a.memberships.filter((m) => m.role === role && m.partner_id).map((m) => m.partner_id as string);
+  return a.memberships
+    .filter((m) => m.role === role && m.partner_id)
+    .map((m) => m.partner_id as string);
 }
 
 async function orgRow(db: D1Database, orgId: string) {
   return db
     .prepare("SELECT id, partner_id, name, domain, leaderboard_enabled FROM orgs WHERE id = ?")
     .bind(orgId)
-    .first<{ id: string; partner_id: string | null; name: string; domain: string | null; leaderboard_enabled: number }>();
+    .first<{
+      id: string;
+      partner_id: string | null;
+      name: string;
+      domain: string | null;
+      leaderboard_enabled: number;
+    }>();
 }
 
 /** Admin of the org directly, or a partner admin of the partner that owns it. */
@@ -137,7 +201,10 @@ export async function assertOrgMember(db: D1Database, a: Access, orgId: string) 
   const member = a.memberships.some((m) => m.org_id === orgId);
   const viaPartner = org.partner_id !== null && partnerIds(a).includes(org.partner_id);
   if (!member && !viaPartner) throw new Forbidden("Not a member of this org");
-  return { org, isAdmin: viaPartner || a.memberships.some((m) => m.role === "org_admin" && m.org_id === orgId) };
+  return {
+    org,
+    isAdmin: viaPartner || a.memberships.some((m) => m.role === "org_admin" && m.org_id === orgId),
+  };
 }
 
 export function assertPartnerAdmin(a: Access, partnerId: string) {
@@ -146,7 +213,11 @@ export function assertPartnerAdmin(a: Access, partnerId: string) {
 
 /** The org a learner's decisions are filed under: their first org membership. */
 export function homeOrg(a: Access): string | null {
-  return a.memberships.find((m) => m.org_id && m.role === "learner")?.org_id ?? a.memberships.find((m) => m.org_id)?.org_id ?? null;
+  return (
+    a.memberships.find((m) => m.org_id && m.role === "learner")?.org_id ??
+    a.memberships.find((m) => m.org_id)?.org_id ??
+    null
+  );
 }
 
 /* ------------------------------------------------------------------ tenants */
@@ -154,16 +225,24 @@ export function homeOrg(a: Access): string | null {
 export async function createPartner(db: D1Database, a: Access, name: string) {
   const id = newId("p_");
   await db.batch([
-    db.prepare("INSERT INTO partners (id, name, created_at) VALUES (?, ?, ?)").bind(id, name, now()),
     db
-      .prepare("INSERT INTO memberships (id, user_id, partner_id, role, created_at) VALUES (?, ?, ?, 'partner_admin', ?)")
+      .prepare("INSERT INTO partners (id, name, created_at) VALUES (?, ?, ?)")
+      .bind(id, name, now()),
+    db
+      .prepare(
+        "INSERT INTO memberships (id, user_id, partner_id, role, created_at) VALUES (?, ?, ?, 'partner_admin', ?)",
+      )
       .bind(newId("m_"), a.user.id, id, now()),
   ]);
   return { id, name };
 }
 
 /** A direct customer (creator becomes its admin), or a client org under a partner the caller administers. */
-export async function createOrg(db: D1Database, a: Access, input: { name: string; domain?: string | null; partnerId?: string | null }) {
+export async function createOrg(
+  db: D1Database,
+  a: Access,
+  input: { name: string; domain?: string | null; partnerId?: string | null },
+) {
   if (input.partnerId) assertPartnerAdmin(a, input.partnerId);
   // An MSP that isn't paying yet gets a few free client pilots (the Founding Partner Pilot), then starts its plan.
   const pilot = input.partnerId ? await pilotProblem(db, input.partnerId) : null;
@@ -173,7 +252,9 @@ export async function createOrg(db: D1Database, a: Access, input: { name: string
   if (pilotNeeded) {
     const domain = (input.domain ?? "").toLowerCase();
     if (!domain || !domain.includes(".") || !isBusinessEmail(`x@${domain}`))
-      throw new Forbidden("Add the client's email domain (like acmefreight.com). During the pilot, invites go only to addresses at that domain.");
+      throw new Forbidden(
+        "Add the client's email domain (like acmefreight.com). During the pilot, invites go only to addresses at that domain.",
+      );
     input = { ...input, domain };
   }
   const id = newId("o_");
@@ -185,7 +266,9 @@ export async function createOrg(db: D1Database, a: Access, input: { name: string
   if (!input.partnerId) {
     stmts.push(
       db
-        .prepare("INSERT INTO memberships (id, user_id, org_id, role, created_at) VALUES (?, ?, ?, 'org_admin', ?)")
+        .prepare(
+          "INSERT INTO memberships (id, user_id, org_id, role, created_at) VALUES (?, ?, ?, 'org_admin', ?)",
+        )
         .bind(newId("m_"), a.user.id, id, now()),
     );
   }
@@ -226,7 +309,8 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
     .bind(partnerId)
     .all<{ org_id: string; user_id: string; shift: string }>();
   const finishedBy = new Map<string, string[]>();
-  for (const r of finishedRows) finishedBy.set(r.user_id, [...(finishedBy.get(r.user_id) ?? []), r.shift]);
+  for (const r of finishedRows)
+    finishedBy.set(r.user_id, [...(finishedBy.get(r.user_id) ?? []), r.shift]);
   const programs = new Map<string, Program>();
   for (const o of orgs) programs.set(o.id, await orgProgram(db, o.id));
   const { results: starts } = await db
@@ -276,7 +360,11 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
 }
 
 /** Recent decisions and finished shifts, newest first, for a partner (all clients) or one org. */
-export async function activity(db: D1Database, a: Access, scope: { partnerId?: string | null; orgId?: string | null }) {
+export async function activity(
+  db: D1Database,
+  a: Access,
+  scope: { partnerId?: string | null; orgId?: string | null },
+) {
   let where: string;
   let bind: string;
   if (scope.partnerId) {
@@ -299,7 +387,17 @@ export async function activity(db: D1Database, a: Access, scope: { partnerId?: s
         ORDER BY e.ts DESC LIMIT 14`,
     )
     .bind(bind)
-    .all<{ id: string; kind: string; scenario_id: string | null; good: number | null; ts: number; org_id: string; org_name: string; email: string; display_name: string | null }>();
+    .all<{
+      id: string;
+      kind: string;
+      scenario_id: string | null;
+      good: number | null;
+      ts: number;
+      org_id: string;
+      org_name: string;
+      email: string;
+      display_name: string | null;
+    }>();
   return results.map((r) => ({
     id: r.id,
     kind: r.kind,
@@ -326,11 +424,18 @@ function scoreRuns(events: EventLite[]) {
     r.last = Math.max(r.last, e.ts);
     runs.set(key, r);
   }
-  const best = new Map<string, { score: number; status: "In progress" | "Complete"; last: number }>();
+  const best = new Map<
+    string,
+    { score: number; status: "In progress" | "Complete"; last: number }
+  >();
   for (const r of runs.values()) {
     const prev = best.get(r.user);
     const status = r.complete || prev?.status === "Complete" ? "Complete" : "In progress";
-    best.set(r.user, { score: Math.max(prev?.score ?? 0, r.points), status, last: Math.max(prev?.last ?? 0, r.last) });
+    best.set(r.user, {
+      score: Math.max(prev?.score ?? 0, r.points),
+      status,
+      last: Math.max(prev?.last ?? 0, r.last),
+    });
   }
   return best;
 }
@@ -344,7 +449,13 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
         WHERE m.org_id = ? ORDER BY m.created_at`,
     )
     .bind(orgId)
-    .all<{ user_id: string; email: string; display_name: string | null; role: Role; created_at: number }>();
+    .all<{
+      user_id: string;
+      email: string;
+      display_name: string | null;
+      role: Role;
+      created_at: number;
+    }>();
   const { results: allEvents } = await db
     .prepare("SELECT user_id, run_id, kind, points, ts, shift FROM events WHERE org_id = ?")
     .bind(orgId)
@@ -360,13 +471,16 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
   }
   // Time on the decisions vs. exploring, from each learner's latest completion of every shift.
   const { results: doneRows } = await db
-    .prepare("SELECT user_id, shift, xapi, ts FROM events WHERE org_id = ? AND kind = 'shift_complete' ORDER BY ts")
+    .prepare(
+      "SELECT user_id, shift, xapi, ts FROM events WHERE org_id = ? AND kind = 'shift_complete' ORDER BY ts",
+    )
     .bind(orgId)
     .all<{ user_id: string; shift: string; xapi: string; ts: number }>();
   const latest = new Map<string, { onTask: number; exploring: number }>();
   for (const r of doneRows) {
     try {
-      const ext = (JSON.parse(r.xapi) as { result?: { extensions?: Record<string, number> } }).result?.extensions;
+      const ext = (JSON.parse(r.xapi) as { result?: { extensions?: Record<string, number> } })
+        .result?.extensions;
       if (!ext) continue;
       latest.set(`${r.user_id}|${r.shift}`, {
         onTask: Number(ext["https://dryruncyber.com/xapi/on-task-seconds"]) || 0,
@@ -385,7 +499,9 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
     timeBy.set(user, sum);
   }
   const lastReminder = new Map<string, number>();
-  for (const e of allEvents) if (e.shift === "reminder") lastReminder.set(e.user_id, Math.max(lastReminder.get(e.user_id) ?? 0, e.ts));
+  for (const e of allEvents)
+    if (e.shift === "reminder")
+      lastReminder.set(e.user_id, Math.max(lastReminder.get(e.user_id) ?? 0, e.ts));
   const { results: trackRows } = await db
     .prepare(
       `SELECT a.user_id, c.shifts FROM assignments a JOIN campaigns c ON c.id = a.campaign_id
@@ -394,7 +510,11 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
     .bind(orgId)
     .all<{ user_id: string; shifts: string }>();
   const tracksBy = new Map<string, string[]>();
-  for (const r of trackRows) tracksBy.set(r.user_id, [...(tracksBy.get(r.user_id) ?? []), ...(JSON.parse(r.shifts) as string[])]);
+  for (const r of trackRows)
+    tracksBy.set(r.user_id, [
+      ...(tracksBy.get(r.user_id) ?? []),
+      ...(JSON.parse(r.shifts) as string[]),
+    ]);
   const { results: perScenario } = await db
     .prepare(
       `SELECT scenario_id, SUM(good) AS good, COUNT(*) AS total FROM events
@@ -405,7 +525,10 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
   const campaign = await mainCampaign(db, orgId);
   const program = await orgProgram(db, orgId);
   const { results: assignedRows } = campaign
-    ? await db.prepare("SELECT user_id, created_at FROM assignments WHERE campaign_id = ?").bind(campaign.id).all<{ user_id: string; created_at: number }>()
+    ? await db
+        .prepare("SELECT user_id, created_at FROM assignments WHERE campaign_id = ?")
+        .bind(campaign.id)
+        .all<{ user_id: string; created_at: number }>()
     : { results: [] as { user_id: string; created_at: number }[] };
   const startBy = new Map(assignedRows.map((r) => [r.user_id, r.created_at]));
   const learners = people.map((p) => {
@@ -427,9 +550,22 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
     };
   });
   return {
-    org: { id: org.id, name: org.name, domain: org.domain, partnerId: org.partner_id, leaderboardEnabled: !!org.leaderboard_enabled },
+    org: {
+      id: org.id,
+      name: org.name,
+      domain: org.domain,
+      partnerId: org.partner_id,
+      leaderboardEnabled: !!org.leaderboard_enabled,
+    },
     learners,
-    campaign: campaign ? { id: campaign.id, name: "Training program", shifts: program.shifts, dueAt: campaign.due_at } : null,
+    campaign: campaign
+      ? {
+          id: campaign.id,
+          name: "Training program",
+          shifts: program.shifts,
+          dueAt: campaign.due_at,
+        }
+      : null,
     program,
     programSet: !!campaign?.pace,
     scenarios: perScenario.map((r) => ({ id: r.scenario_id, good: r.good, total: r.total })),
@@ -444,25 +580,43 @@ const UNPAID_INVITES_PER_DAY = 40;
  * workspace's own email domain, and only so many a day. It keeps the free tier from being a way to email strangers.
  */
 async function unpaidPartnerInviteCheck(db: D1Database, orgId: string, emails: string[]) {
-  const org = await db.prepare("SELECT partner_id, domain FROM orgs WHERE id = ?").bind(orgId).first<{ partner_id: string | null; domain: string | null }>();
+  const org = await db
+    .prepare("SELECT partner_id, domain FROM orgs WHERE id = ?")
+    .bind(orgId)
+    .first<{ partner_id: string | null; domain: string | null }>();
   if (!org?.partner_id || (await partnerPaid(db, org.partner_id))) return;
   // Only Founding Partner Pilot MSPs; partners set up by hand before the pilot (and paying ones) are untouched.
   await ensurePilot(db);
-  if (!(await db.prepare("SELECT 1 AS ok FROM founding_partners WHERE partner_id = ?").bind(org.partner_id).first())) return;
+  if (
+    !(await db
+      .prepare("SELECT 1 AS ok FROM founding_partners WHERE partner_id = ?")
+      .bind(org.partner_id)
+      .first())
+  )
+    return;
   const domain = (org.domain ?? "").toLowerCase();
-  if (!domain) throw new Forbidden("Set this workspace's email domain first. Until your partner plan starts, invites go only to addresses at that domain.");
+  if (!domain)
+    throw new Forbidden(
+      "Set this workspace's email domain first. Until your partner plan starts, invites go only to addresses at that domain.",
+    );
   const outside = emails.filter((e) => {
     const d = e.split("@")[1]?.toLowerCase() ?? "";
     return d !== domain && !d.endsWith(`.${domain}`);
   });
   if (outside.length)
-    throw new Forbidden(`Until your partner plan starts, invites here go only to @${domain} addresses. Not sent: ${outside.slice(0, 3).join(", ")}${outside.length > 3 ? ` and ${outside.length - 3} more` : ""}.`);
+    throw new Forbidden(
+      `Until your partner plan starts, invites here go only to @${domain} addresses. Not sent: ${outside.slice(0, 3).join(", ")}${outside.length > 3 ? ` and ${outside.length - 3} more` : ""}.`,
+    );
   const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM memberships m JOIN orgs o ON o.id = m.org_id WHERE o.partner_id = ? AND m.role = 'learner' AND m.created_at > ?")
+    .prepare(
+      "SELECT COUNT(*) AS n FROM memberships m JOIN orgs o ON o.id = m.org_id WHERE o.partner_id = ? AND m.role = 'learner' AND m.created_at > ?",
+    )
     .bind(org.partner_id, now() - 86_400_000)
     .first<{ n: number }>();
   if ((row?.n ?? 0) + emails.length > UNPAID_INVITES_PER_DAY)
-    throw new Forbidden(`During the pilot you can invite up to ${UNPAID_INVITES_PER_DAY} people a day. Try the rest tomorrow, or reply to your welcome email and I'll lift it.`);
+    throw new Forbidden(
+      `During the pilot you can invite up to ${UNPAID_INVITES_PER_DAY} people a day. Try the rest tomorrow, or reply to your welcome email and I'll lift it.`,
+    );
 }
 
 /** Adds learners (creating user records as needed). Returns the users that are new to this org. */
@@ -472,7 +626,9 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
   let fresh = 0;
   for (const email of emails) {
     const hit = await db
-      .prepare("SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = ? AND m.org_id = ? AND m.role = 'learner'")
+      .prepare(
+        "SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = ? AND m.org_id = ? AND m.role = 'learner'",
+      )
       .bind(email, orgId)
       .first();
     if (!hit) fresh += 1;
@@ -483,24 +639,32 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
   const already: string[] = [];
   for (const email of emails) {
     const user = await findOrCreateUser(db, email);
-    const exists = await db.prepare("SELECT id FROM memberships WHERE user_id = ? AND org_id = ? AND role = 'learner'").bind(user.id, orgId).first();
+    const exists = await db
+      .prepare("SELECT id FROM memberships WHERE user_id = ? AND org_id = ? AND role = 'learner'")
+      .bind(user.id, orgId)
+      .first();
     if (exists) {
       already.push(email);
       continue;
     }
     await db
-      .prepare("INSERT INTO memberships (id, user_id, org_id, role, created_at) VALUES (?, ?, ?, 'learner', ?)")
+      .prepare(
+        "INSERT INTO memberships (id, user_id, org_id, role, created_at) VALUES (?, ?, ?, 'learner', ?)",
+      )
       .bind(newId("m_"), user.id, orgId, now())
       .run();
     added.push(user);
   }
   // New people join the org's program straight away (the partner's default if the org hasn't set one), so their
   // schedule starts the day they're invited.
-  const campaign = (await mainCampaign(db, orgId)) ?? (await writeProgram(db, orgId, await orgProgram(db, orgId)));
+  const campaign =
+    (await mainCampaign(db, orgId)) ?? (await writeProgram(db, orgId, await orgProgram(db, orgId)));
   if (campaign) {
     for (const u of added) {
       await db
-        .prepare("INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, invited_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .prepare(
+          "INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, invited_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
         .bind(newId("as_"), orgId, campaign.id, u.id, now(), now())
         .run();
     }
@@ -514,14 +678,18 @@ async function writeProgram(db: D1Database, orgId: string, p: Program): Promise<
   const existing = await mainCampaign(db, orgId);
   if (existing) {
     await db
-      .prepare("UPDATE campaigns SET name = 'Training program', shifts = ?, pace = ?, window_days = ?, due_at = ? WHERE id = ? AND org_id = ?")
+      .prepare(
+        "UPDATE campaigns SET name = 'Training program', shifts = ?, pace = ?, window_days = ?, due_at = ? WHERE id = ? AND org_id = ?",
+      )
       .bind(JSON.stringify(c.shifts), c.pace, c.windowDays, c.dueAt ?? null, existing.id, orgId)
       .run();
     return { id: existing.id };
   }
   const id = newId("c_");
   await db
-    .prepare("INSERT INTO campaigns (id, org_id, name, shifts, due_at, pace, window_days, created_at) VALUES (?, ?, 'Training program', ?, ?, ?, ?, ?)")
+    .prepare(
+      "INSERT INTO campaigns (id, org_id, name, shifts, due_at, pace, window_days, created_at) VALUES (?, ?, 'Training program', ?, ?, ?, ?, ?)",
+    )
     .bind(id, orgId, JSON.stringify(c.shifts), c.dueAt ?? null, c.pace, c.windowDays, now())
     .run();
   return { id };
@@ -531,10 +699,15 @@ async function writeProgram(db: D1Database, orgId: string, p: Program): Promise<
 export async function setCampaign(db: D1Database, a: Access, orgId: string, program: Program) {
   await assertOrgAdmin(db, a, orgId);
   const campaign = await writeProgram(db, orgId, program);
-  const { results } = await db.prepare("SELECT user_id FROM memberships WHERE org_id = ? AND role = 'learner'").bind(orgId).all<{ user_id: string }>();
+  const { results } = await db
+    .prepare("SELECT user_id FROM memberships WHERE org_id = ? AND role = 'learner'")
+    .bind(orgId)
+    .all<{ user_id: string }>();
   for (const r of results) {
     await db
-      .prepare("INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, created_at) VALUES (?, ?, ?, ?, ?)")
+      .prepare(
+        "INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, created_at) VALUES (?, ?, ?, ?, ?)",
+      )
       .bind(newId("as_"), orgId, campaign.id, r.user_id, now())
       .run();
   }
@@ -548,10 +721,20 @@ const TRACK_NAME: Record<TrackId, string> = {
 };
 
 /** Assign or remove a role track for one learner. Each track is its own campaign, so records stay separate. */
-export async function setTrack(db: D1Database, a: Access, orgId: string, userId: string, track: TrackId, on: boolean) {
+export async function setTrack(
+  db: D1Database,
+  a: Access,
+  orgId: string,
+  userId: string,
+  track: TrackId,
+  on: boolean,
+) {
   await assertOrgAdmin(db, a, orgId);
   if (!TRACKS.includes(track)) throw new Forbidden("Unknown track");
-  const member = await db.prepare("SELECT id FROM memberships WHERE org_id = ? AND user_id = ? AND role = 'learner'").bind(orgId, userId).first();
+  const member = await db
+    .prepare("SELECT id FROM memberships WHERE org_id = ? AND user_id = ? AND role = 'learner'")
+    .bind(orgId, userId)
+    .first();
   if (!member) throw new Forbidden("Not a learner in this org");
   let campaign = await db
     .prepare("SELECT id FROM campaigns WHERE org_id = ? AND shifts = ? LIMIT 1")
@@ -561,36 +744,61 @@ export async function setTrack(db: D1Database, a: Access, orgId: string, userId:
     if (!on) return { ok: true };
     campaign = { id: newId("c_") };
     await db
-      .prepare("INSERT INTO campaigns (id, org_id, name, shifts, due_at, created_at) VALUES (?, ?, ?, ?, NULL, ?)")
+      .prepare(
+        "INSERT INTO campaigns (id, org_id, name, shifts, due_at, created_at) VALUES (?, ?, ?, ?, NULL, ?)",
+      )
       .bind(campaign.id, orgId, TRACK_NAME[track], JSON.stringify([track]), now())
       .run();
   }
   if (on) {
     await db
-      .prepare("INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, created_at) VALUES (?, ?, ?, ?, ?)")
+      .prepare(
+        "INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, created_at) VALUES (?, ?, ?, ?, ?)",
+      )
       .bind(newId("as_"), orgId, campaign.id, userId, now())
       .run();
   } else {
-    await db.prepare("DELETE FROM assignments WHERE campaign_id = ? AND user_id = ? AND org_id = ?").bind(campaign.id, userId, orgId).run();
+    await db
+      .prepare("DELETE FROM assignments WHERE campaign_id = ? AND user_id = ? AND org_id = ?")
+      .bind(campaign.id, userId, orgId)
+      .run();
   }
   return { ok: true };
 }
 
-export async function setLeaderboardEnabled(db: D1Database, a: Access, orgId: string, enabled: boolean) {
+export async function setLeaderboardEnabled(
+  db: D1Database,
+  a: Access,
+  orgId: string,
+  enabled: boolean,
+) {
   await assertOrgAdmin(db, a, orgId);
-  await db.prepare("UPDATE orgs SET leaderboard_enabled = ? WHERE id = ?").bind(enabled ? 1 : 0, orgId).run();
+  await db
+    .prepare("UPDATE orgs SET leaderboard_enabled = ? WHERE id = ?")
+    .bind(enabled ? 1 : 0, orgId)
+    .run();
 }
 
-export async function setDisplayName(db: D1Database, a: Access, orgId: string, name: string | null) {
+export async function setDisplayName(
+  db: D1Database,
+  a: Access,
+  orgId: string,
+  name: string | null,
+) {
   await assertOrgMember(db, a, orgId);
-  await db.prepare("UPDATE memberships SET display_name = ? WHERE user_id = ? AND org_id = ?").bind(name, a.user.id, orgId).run();
+  await db
+    .prepare("UPDATE memberships SET display_name = ? WHERE user_id = ? AND org_id = ?")
+    .bind(name, a.user.id, orgId)
+    .run();
 }
 
 export async function leaderboard(db: D1Database, a: Access, orgId: string) {
   const { org, isAdmin } = await assertOrgMember(db, a, orgId);
   if (!org.leaderboard_enabled) return { enabled: false, isAdmin, rows: [] as LeaderRow[] };
   const { results: people } = await db
-    .prepare("SELECT user_id, display_name FROM memberships WHERE org_id = ? AND role = 'learner' ORDER BY created_at")
+    .prepare(
+      "SELECT user_id, display_name FROM memberships WHERE org_id = ? AND role = 'learner' ORDER BY created_at",
+    )
     .bind(orgId)
     .all<{ user_id: string; display_name: string | null }>();
   const { results: events } = await db
@@ -610,7 +818,13 @@ export async function leaderboard(db: D1Database, a: Access, orgId: string) {
     .map((r, i) => ({ ...r, rank: i + 1 }));
   return { enabled: true, isAdmin, rows };
 }
-export type LeaderRow = { rank?: number; name: string; score: number; complete: boolean; you: boolean };
+export type LeaderRow = {
+  rank?: number;
+  name: string;
+  score: number;
+  complete: boolean;
+  you: boolean;
+};
 
 export async function exportEvents(db: D1Database, a: Access, orgId: string) {
   await assertOrgAdmin(db, a, orgId);
@@ -621,17 +835,37 @@ export async function exportEvents(db: D1Database, a: Access, orgId: string) {
         WHERE e.org_id = ? ORDER BY e.ts`,
     )
     .bind(orgId)
-    .all<{ ts: number; email: string; shift: string; kind: string; scenario_id: string | null; choice_id: string | null; good: number | null; points: number; controls: string | null; run_id: string }>();
+    .all<{
+      ts: number;
+      email: string;
+      shift: string;
+      kind: string;
+      scenario_id: string | null;
+      choice_id: string | null;
+      good: number | null;
+      points: number;
+      controls: string | null;
+      run_id: string;
+    }>();
   return results;
 }
 
 /* ------------------------------------------------------------------ the decision log */
 
-export type EventInput = { runId: string; choiceId?: string; complete?: boolean; shift?: string; timing?: unknown };
+export type EventInput = {
+  runId: string;
+  choiceId?: string;
+  complete?: boolean;
+  shift?: string;
+  timing?: unknown;
+};
 
 /** Shifts this person has finished (passed), in either the game or the click-through. */
 export async function finishedShifts(db: D1Database, userId: string): Promise<string[]> {
-  const rows = await db.prepare("SELECT DISTINCT shift FROM events WHERE user_id = ? AND kind = 'shift_complete'").bind(userId).all<{ shift: string }>();
+  const rows = await db
+    .prepare("SELECT DISTINCT shift FROM events WHERE user_id = ? AND kind = 'shift_complete'")
+    .bind(userId)
+    .all<{ shift: string }>();
   return (rows.results ?? []).map((r) => r.shift);
 }
 
@@ -641,11 +875,26 @@ export function skipsOrder(a: Access, owner: boolean): boolean {
 }
 
 /** Client-reported time split for a finished shift. Clamped: it's informational, never scored. */
-function cleanTiming(t: unknown): { onTask: number; exploring: number; finds: number; findsTotal: number; mode: "game" | "course" } | null {
+function cleanTiming(
+  t: unknown,
+): {
+  onTask: number;
+  exploring: number;
+  finds: number;
+  findsTotal: number;
+  mode: "game" | "course";
+} | null {
   if (!t || typeof t !== "object") return null;
   const o = t as Record<string, unknown>;
-  const n = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
-  return { onTask: n(o.onTask, 4 * 3600), exploring: n(o.exploring, 4 * 3600), finds: n(o.finds, 50), findsTotal: n(o.findsTotal, 50), mode: o.mode === "course" ? "course" : "game" };
+  const n = (v: unknown, max: number) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0;
+  return {
+    onTask: n(o.onTask, 4 * 3600),
+    exploring: n(o.exploring, 4 * 3600),
+    finds: n(o.finds, 50),
+    findsTotal: n(o.findsTotal, 50),
+    mode: o.mode === "course" ? "course" : "game",
+  };
 }
 
 /** Scored on the server from the scenario content: the client only says which choice it made. */
@@ -654,22 +903,38 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
   if (!orgId) throw new Forbidden("Not a learner in any org");
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.runId)) throw new Forbidden("Bad run id");
   const ts = now();
-  const actor = { objectType: "Agent", account: { homePage: "https://dryruncyber.com", name: a.user.id } };
+  const actor = {
+    objectType: "Agent",
+    account: { homePage: "https://dryruncyber.com", name: a.user.id },
+  };
 
   if (input.complete) {
     const shift = input.shift ?? "monday";
     const timing = cleanTiming(input.timing);
-    if (!(SHIFT_IDS as readonly string[]).includes(shift) || shift === "reminder") throw new Forbidden("Unknown shift");
+    if (!(SHIFT_IDS as readonly string[]).includes(shift) || shift === "reminder")
+      throw new Forbidden("Unknown shift");
     // Shifts unlock in order: a completion for one that isn't open yet doesn't count.
     if (!staff) {
       const lp = await learnerProgram(db, a.user.id, orgId);
-      const lock = programLock(shift, await finishedShifts(db, a.user.id), lp ? { ...lp, now: ts } : null);
-      if (!lock.open) throw new Forbidden("opensAt" in lock ? `${shiftName(shift)} isn't open yet` : `Finish ${shiftName(lock.needs)} first`);
+      const lock = programLock(
+        shift,
+        await finishedShifts(db, a.user.id),
+        lp ? { ...lp, now: ts } : null,
+      );
+      if (!lock.open)
+        throw new Forbidden(
+          "opensAt" in lock
+            ? `${shiftName(shift)} isn't open yet`
+            : `Finish ${shiftName(lock.needs)} first`,
+        );
     }
     const statement = {
       actor,
       verb: { id: "http://adlnet.gov/expapi/verbs/completed", display: { "en-US": "completed" } },
-      object: { id: `https://dryruncyber.com/xapi/shift/${shift}`, definition: { name: { "en-US": shift } } },
+      object: {
+        id: `https://dryruncyber.com/xapi/shift/${shift}`,
+        definition: { name: { "en-US": shift } },
+      },
       result: {
         completion: true,
         score: { raw: POINTS.complete },
@@ -693,7 +958,16 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
         `INSERT OR IGNORE INTO events (id, org_id, user_id, run_id, shift, kind, points, xapi, ts)
          VALUES (?, ?, ?, ?, ?, 'shift_complete', ?, ?, ?)`,
       )
-      .bind(newId("e_"), orgId, a.user.id, input.runId, shift, POINTS.complete, JSON.stringify(statement), ts)
+      .bind(
+        newId("e_"),
+        orgId,
+        a.user.id,
+        input.runId,
+        shift,
+        POINTS.complete,
+        JSON.stringify(statement),
+        ts,
+      )
       .run();
     return { orgId, points: POINTS.complete, recorded: !!res.meta?.changes };
   }
@@ -708,7 +982,10 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
   const statement = {
     actor,
     verb: { id: "http://adlnet.gov/expapi/verbs/answered", display: { "en-US": "answered" } },
-    object: { id: `https://dryruncyber.com/xapi/scenario/${scenario.id}`, definition: { name: { "en-US": scenario.id } } },
+    object: {
+      id: `https://dryruncyber.com/xapi/scenario/${scenario.id}`,
+      definition: { name: { "en-US": scenario.id } },
+    },
     result: { success: good, response: choice.id, score: { raw: points } },
     context: { extensions: { "https://dryruncyber.com/xapi/controls": controls } },
     timestamp: new Date(ts).toISOString(),
@@ -718,7 +995,20 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
       `INSERT OR IGNORE INTO events (id, org_id, user_id, run_id, shift, kind, scenario_id, choice_id, good, points, controls, xapi, ts)
        VALUES (?, ?, ?, ?, ?, 'decision', ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(newId("e_"), orgId, a.user.id, input.runId, shift, scenario.id, choice.id, good ? 1 : 0, points, JSON.stringify(controls), JSON.stringify(statement), ts)
+    .bind(
+      newId("e_"),
+      orgId,
+      a.user.id,
+      input.runId,
+      shift,
+      scenario.id,
+      choice.id,
+      good ? 1 : 0,
+      points,
+      JSON.stringify(controls),
+      JSON.stringify(statement),
+      ts,
+    )
     .run();
   return { orgId, points, recorded: !!res.meta?.changes };
 }
