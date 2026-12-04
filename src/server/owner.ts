@@ -5,7 +5,7 @@ import type { D1Database, Env } from "@/server/env";
 import { createMagicLink, findOrCreateUser, normEmail } from "@/server/db";
 import { sendMagicLink } from "@/server/email";
 import { newId } from "@/server/crypto";
-import { grantNfr, PLAN } from "@/server/billing";
+import { grantNfr, PLAN, teamTier } from "@/server/billing";
 import { ensureAudit } from "@/server/audit";
 
 const DAY_MS = 86_400_000;
@@ -69,13 +69,14 @@ export type Account = {
   notes: number;
 };
 
-const price = (plan: string | null) =>
+/** List rate for a plan; teams plans use the volume tier for their seat count. */
+const price = (plan: string | null, seats: number = PLAN.minimumLearners) =>
   plan === "msp"
     ? PLAN.partnerPerLearnerMonth
     : plan === "founders"
-      ? PLAN.foundingPerLearnerMonth
+      ? teamTier(seats).founding
       : plan === "teams"
-        ? PLAN.businessPerLearnerMonth
+        ? teamTier(seats).list
         : 0;
 
 function derivedStage(a: Pick<Account, "paid" | "status" | "plan">): Stage {
@@ -213,7 +214,7 @@ export async function ownerOverview(db: D1Database) {
         endsAt: sub?.status === "trialing" ? toMs(sub.trial_ends_at) : null,
         mrr:
           paid && sub?.status !== "canceled"
-            ? Math.round(seats * price(sub?.plan ?? null) * 100) / 100
+            ? Math.round(seats * price(sub?.plan ?? null, seats) * 100) / 100
             : 0,
         lastActive: activity.get(o.id) ?? null,
         founding: null,
