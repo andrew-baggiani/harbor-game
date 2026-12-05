@@ -22,18 +22,26 @@ export function checkLearner(): Promise<boolean> {
   return learner;
 }
 
+// Requests go out one after another: a shift's completion only counts once the server holds every decision of the
+// run, so it must never overtake the last decision on the wire.
+let queue: Promise<unknown> = Promise.resolve();
+
 function send(body: Record<string, unknown>) {
   if (!learner) return;
-  void learner.then((ok) => {
-    if (!ok) return;
-    fetch("/api/events", {
-      method: "POST",
-      keepalive: true,
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ runId: (runId ||= newRun()), ...body }),
-    }).catch(() => {});
-  });
+  const payload = JSON.stringify({ runId: (runId ||= newRun()), ...body });
+  const gate = learner;
+  queue = queue.then(() =>
+    gate.then((ok) => {
+      if (!ok) return;
+      return fetch("/api/events", {
+        method: "POST",
+        keepalive: true,
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: payload,
+      }).catch(() => {});
+    }),
+  );
 }
 
 /** shift: when a cut of another shift is playing (Monday Express, the new-hire shift, a drill), record it there. */
@@ -46,8 +54,8 @@ export function logDecision(choiceId: string, shift?: string) {
 /** Seconds spent on the decisions vs. exploring (toys, finds, wandering), and finds spotted. */
 export type ShiftTiming = { onTask: number; exploring: number; finds: number; findsTotal: number; /** How it was taken: the 3D game or the click-through course. */ mode?: "game" | "course" };
 
-export function logShiftComplete(shift = "monday", timing?: ShiftTiming) {
-  send({ complete: true, shift, ...(timing ? { timing } : {}) });
+export function logShiftComplete(shift = "monday", timing?: ShiftTiming, sort?: { id: string; risky: boolean }[]) {
+  send({ complete: true, shift, ...(timing ? { timing } : {}), ...(sort ? { sort } : {}) });
 }
 
 /** A replay is a new run: its score stands on its own and the best run counts. */

@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/me")({
           owner,
           // Shifts unlock in order (src/content/week/order.ts): what this person has finished, and whether they skip it.
           done: await finishedShifts(ctx.db, user.id),
-          allShifts: skipsOrder(ctx.access, owner),
+          allShifts: await skipsOrder(ctx.db, ctx.access, owner, learnerOrg),
           // Their org's training program and the day their schedule started.
           program: learnerOrg ? await learnerProgram(ctx.db, user.id, learnerOrg) : null,
           learnerOrg,
