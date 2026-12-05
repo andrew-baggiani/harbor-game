@@ -785,18 +785,18 @@ function PlaybookProps() {
   const poster = useMemo(() => canvasTexture(600, 840, (g) => drawPlaybookPoster(g, pb)), [pb]);
   return (
     <group>
-      {/* on the bezel of your monitor, bottom left as you sit (the password sticky is bottom right) */}
-      <mesh geometry={PLANE} position={[-5.585, 51.553, -1.583]} rotation={[0, Math.PI, 0]} scale={[0.11, 0.05, 1]}>
+      {/* on the monitor's chin, under the screen, bottom left as you sit (the password sticky is bottom right) */}
+      <mesh geometry={PLANE} position={[-5.6, 51.513, -1.583]} rotation={[0, Math.PI, 0]} scale={[0.11, 0.05, 1]}>
         <meshStandardMaterial map={sticker} roughness={0.6} />
       </mesh>
-      {/* north wall, left of the floor directory, facing the elevators */}
-      <B p={[-1.32, 52.05, -16.587]} s={[0.54, 0.74, 0.02]} c="#0d0f12" r={0.4} />
-      <mesh geometry={PLANE} position={[-1.32, 52.05, -16.574]} scale={[0.5, 0.7, 1]}>
+      {/* the server closet's outside wall, facing the elevators */}
+      <B p={[-0.89, 52.05, -15.45]} s={[0.02, 0.74, 0.54]} c="#0d0f12" r={0.4} />
+      <mesh geometry={PLANE} position={[-0.877, 52.05, -15.45]} rotation={[0, Math.PI / 2, 0]} scale={[0.5, 0.7, 1]}>
         <meshStandardMaterial map={poster} roughness={0.5} emissive="#ffffff" emissiveMap={poster} emissiveIntensity={0.2} />
       </mesh>
-      {/* kitchen, east wall between the dish rack and the fridge */}
-      <B p={[9.962, 52.3, -12.62]} s={[0.02, 0.66, 0.48]} c="#0d0f12" r={0.4} />
-      <mesh geometry={PLANE} position={[9.949, 52.3, -12.62]} rotation={[0, -Math.PI / 2, 0]} scale={[0.44, 0.62, 1]}>
+      {/* kitchen, on the back (north) wall over the shred bin, where people stand waiting for the coffee */}
+      <B p={[6.9, 52.2, -16.587]} s={[0.5, 0.68, 0.02]} c="#0d0f12" r={0.4} />
+      <mesh geometry={PLANE} position={[6.9, 52.2, -16.574]} scale={[0.46, 0.64, 1]}>
         <meshStandardMaterial map={poster} roughness={0.5} emissive="#ffffff" emissiveMap={poster} emissiveIntensity={0.2} />
       </mesh>
     </group>

@@ -61,8 +61,8 @@ export function drawMonitorSticker(g: CanvasRenderingContext2D, pb: Playbook) {
   g.fillRect(0, 0, W, H * 0.3);
   g.fillStyle = "#ffffff";
   g.textBaseline = "middle";
-  fit(g, "IT HELP · NOT THE NUMBER IN THE EMAIL", W - 24, Math.round(H * 0.17), "800", 10);
-  g.fillText(clip(g, "IT HELP · NOT THE NUMBER IN THE EMAIL", W - 24), 12, H * 0.15);
+  fit(g, "IT HELP", W - 24, Math.round(H * 0.2), "800", 10);
+  g.fillText("IT HELP", 12, H * 0.155);
   const name = pb.helpdeskName || (pb.helpdeskPhone ? "Helpdesk" : "IT help desk");
   const phone = pb.helpdeskPhone || (pb.helpdeskName ? pb.helpdeskEmail : "") || (hasProcedures(pb) ? "" : "ext 4100");
   g.fillStyle = "#1b1d22";
@@ -81,7 +81,7 @@ export function drawMonitorSticker(g: CanvasRenderingContext2D, pb: Playbook) {
 type Row = { k: string; v: string };
 
 /** What the posters say: the company's own rules, or the floor's generic ones. */
-export function posterRows(pb: Playbook): { title: string; sub: string; rows: Row[]; call: string; portal: string } {
+export function posterRows(pb: Playbook): { title: string; sub: string; rows: Row[]; call: string; after: string; portal: string } {
   const generic = !hasProcedures(pb);
   const report =
     pb.phishMethod === "forward" && forwardAddress(pb)
@@ -102,7 +102,8 @@ export function posterRows(pb: Playbook): { title: string; sub: string; rows: Ro
     title: "HOW WE DO IT HERE",
     sub: pb.companyName && !generic ? `${pb.companyName} · security playbook` : "Security on floor 14",
     rows,
-    call: after ? `${call}${call ? "   ·   " : ""}${after}` : call,
+    call,
+    after: after ? `After hours: ${after}` : "",
     portal: pb.helpdeskPortal ? pb.helpdeskPortal.replace(/^https:\/\//, "") : "",
   };
 }
@@ -126,27 +127,39 @@ export function drawPlaybookPoster(g: CanvasRenderingContext2D, pb: Playbook) {
   g.fillStyle = "#c4a574";
   fit(g, p.sub, W - pad * 2, 26, "600", 14);
   g.fillText(clip(g, p.sub, W - pad * 2), pad, 124);
-  let y = 214;
-  for (const r of p.rows) {
-    g.fillStyle = "#8a6f45";
-    g.font = `800 26px ${SANS}`;
-    g.fillText(r.k.toUpperCase(), pad, y);
-    y += 42;
-    g.fillStyle = "#1b1d22";
-    g.font = `600 31px ${SANS}`;
-    y = wrap(g, r.v.replace(/\.$/, ""), pad, y, W - pad * 2, 38, 3) + 26;
-  }
-  // The number to call, in a band at the bottom.
-  const band = H - 170;
+  // The number to call, in a band at the bottom; the rules fill the space above it.
+  const extra = (p.after ? 1 : 0) + (p.portal ? 1 : 0);
+  const bandH = 140 + extra * 36;
+  const band = H - bandH;
+  // Largest type that fits above the band: measure with a dry run (wrap draws, so draw off-canvas), then draw.
+  const layout = (size: number, draw: boolean) => {
+    let y = 222;
+    for (const r of p.rows) {
+      g.fillStyle = "#8a6f45";
+      g.font = `800 ${Math.round(size * 0.8)}px ${SANS}`;
+      if (draw) g.fillText(r.k.toUpperCase(), pad, y);
+      y += Math.round(size * 1.35);
+      g.fillStyle = "#1b1d22";
+      g.font = `600 ${size}px ${SANS}`;
+      y = (draw ? wrap(g, r.v.replace(/\.$/, ""), pad, y, W - pad * 2, Math.round(size * 1.22), 3) : wrap(g, r.v.replace(/\.$/, ""), -9999, y, W - pad * 2, Math.round(size * 1.22), 3)) + Math.round(size * 0.85);
+    }
+    return y;
+  };
+  let size = 34;
+  while (size > 18 && layout(size, false) > band + 8) size -= 2;
+  layout(size, true);
   g.fillStyle = "#b3261e";
-  g.fillRect(0, band, W, 170);
+  g.fillRect(0, band, W, bandH);
   g.fillStyle = "#ffffff";
   g.font = `800 24px ${SANS}`;
-  g.fillText("NOT SURE? CALL", pad, band + 46);
-  fit(g, p.call || "your helpdesk", W - pad * 2, 40, "800", 16);
-  g.fillText(clip(g, p.call || "your helpdesk", W - pad * 2), pad, band + 98);
-  if (p.portal) {
-    g.font = `500 22px ${SANS}`;
-    g.fillText(clip(g, p.portal, W - pad * 2), pad, band + 140);
+  g.fillText("NOT SURE? CALL", pad, band + 44);
+  fit(g, p.call || "your helpdesk", W - pad * 2, 42, "800", 18);
+  g.fillText(clip(g, p.call || "your helpdesk", W - pad * 2), pad, band + 96);
+  let ly = band + 96;
+  for (const t of [p.after, p.portal]) {
+    if (!t) continue;
+    ly += 36;
+    fit(g, t, W - pad * 2, 24, "500", 14);
+    g.fillText(clip(g, t, W - pad * 2), pad, ly);
   }
 }

@@ -143,7 +143,7 @@ export function PlaybookEditor({ level, id, onSaved, compact }: { level: Level; 
                     level={level}
                     inherit={inherits(k)}
                     inherited={inheritedValue(k)}
-                    inheritLabel={k === "companyName" ? "Use the client's name" : hasPartner ? "Use the MSP default" : "Not set"}
+                    inheritLabel={k === "companyName" ? "Use the client's name" : k === "logo" ? "No logo" : hasPartner ? "Use the MSP default" : "Leave unset"}
                     value={String((draft as Record<string, string | undefined>)[k] ?? "")}
                     error={err?.field === k ? err.message : null}
                     suggestDomain={ed.suggest.domain}
