@@ -1333,3 +1333,44 @@ html.reveal-on .site .section-head {
   .site .faq-a { display: none; padding-bottom: 16px; font-size: 15px; }
   .site .faq > [data-open] .faq-a { display: block; }
 }
+
+/* Horizontal rails: a row of cards that swipes on small screens (the next card peeks in) and is a grid above. */
+@media (max-width: 639px) { .site .rail-sm { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1.5rem; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 6px; } .site .rail-sm::-webkit-scrollbar { display: none; } }
+@media (max-width: 767px) { .site .rail-md { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1.5rem; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 6px; } .site .rail-md::-webkit-scrollbar { display: none; } }
+@media (max-width: 1023px) {
+  .site .rail-lg { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1.5rem; scrollbar-width: none; overscroll-behavior-x: contain; padding-top: 4px; padding-bottom: 6px; }
+  .site .rail-lg::-webkit-scrollbar { display: none; }
+  .site .rules > .rules-card { width: min(86%, 26rem); flex-shrink: 0; scroll-snap-align: start; }
+}
+
+/* Home on phones: each story beat fits about a screen. */
+@media (max-width: 639px) {
+  .site .rules-card { padding: 20px; }
+  .site .rules-card ul { margin-top: 12px; font-size: 14.5px; }
+  .site .rules-card ul > li + li { margin-top: 8px; }
+  .site .rules-card dl { margin-top: 14px; font-size: 14.5px; row-gap: 8px; }
+  .site .try-mail > div:first-child { padding: 12px 16px; }
+  .site .try-mail > div:nth-child(2) { padding: 14px 16px; }
+  .site .try-mail > div:nth-child(2) > * + * { margin-top: 10px; }
+  .site .try-clock { margin-top: 1.25rem; }
+  .site .scrub-panel { min-height: 0; padding: 20px 52px 22px 18px; gap: 1rem; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .site .scrub-window { width: 64px; border-radius: 14px; }
+  .site .scrub-panel .display { font-size: 27px; margin-top: 6px; }
+  .site .scrub-panel p.mt-4 { margin-top: 8px; font-size: 15px; }
+  .site .scrub-play { top: 10px; right: 10px; width: 44px; height: 44px; }
+  .site .scrub-rail { margin-top: 10px; }
+  .site .chain-pick { padding: 13px 12px 13px 10px; font-size: 15.5px; row-gap: 3px; }
+  .site .chain-fig { padding: 14px; border-radius: 18px; }
+  .site .chain-list .chain-fig { margin: 2px 0 12px; }
+  .site .chain-node { padding: 11px 13px; }
+  .site .chain-node p { margin-top: 4px; font-size: 15px; }
+  .site .chain-fuse { height: 18px; padding-left: 20px; }
+  .site .chain-gap { margin: 4px 0; font-size: 19px; }
+  .site .dossier-head { padding: 11px 16px; }
+  .site .dossier-row { padding: 10px 16px; font-size: 15px; }
+  .site .aurora { padding: 10px; }
+  .site .aurora .panel { padding: 16px; }
+  .site .aurora [aria-live="off"] > li:nth-child(n + 3) { display: none; }
+  .site .week-rail a > span:nth-child(3) { font-size: 14px; }
+  .site .facade { height: 84px; }
+}
