@@ -30,3 +30,13 @@ export function outsideAdminDomain(adminEmail: string, emails: string[]): string
   });
 }
 
+
+/**
+ * Google sign-in for a company address must come from that company's Google Workspace: the ID token's `hd` (hosted
+ * domain) claim must equal the email's domain. A consumer Google account registered on a work address has no `hd`,
+ * and keeps working after the work mailbox is shut off, so it's refused. Personal Gmail-type addresses have no `hd`.
+ */
+export function googleDomainOk(email: string, hd: unknown): boolean {
+  if (!isBusinessEmail(email)) return true;
+  return typeof hd === "string" && hd.toLowerCase() === domainOf(email);
+}
