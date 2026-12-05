@@ -66,13 +66,27 @@ const IDLE: Prop = { kind: "screen", text: "Harbor & Co. · Floor 14 · Signed i
 export function MonitorArt({ name, prop, flipped, idle, idleText }: { name: string; prop: Prop | null; flipped: boolean; idle?: string; idleText?: string }) {
   const scene = useThree((s) => s.scene);
   const applied = useRef("");
+  const lastKey = useRef("");
+  const wait = useRef(0);
+  // A new prop or flip: build the key again next frame.
+  useEffect(() => {
+    lastKey.current = "";
+  }, [name, prop, flipped, idle, idleText]);
   useFrame(() => {
+    // Nothing to do once the art is on: skip even building the key (this runs every frame for every monitor).
+    if (applied.current && applied.current === lastKey.current) return;
     const p = prop ?? (idleText ? { kind: "screen" as const, text: idleText } : idle ? { kind: "screen" as const, a: idle } : IDLE);
     const file = flipped ? (p.b ?? p.a) : p.a;
     const key = `${name}|${file ?? ""}|${flipped ? p.textB ?? p.text : p.text}`;
+    lastKey.current = key;
     if (applied.current === key) return;
+    // getObjectByName walks the whole tower: while the model is still loading, look a few times a second, not 60.
+    if (wait.current-- > 0) return;
     const mesh = scene.getObjectByName(name);
-    if (!mesh) return;
+    if (!mesh) {
+      wait.current = 12;
+      return;
+    }
     let url: string | null = file ? `/assets/textures/${file}` : null;
     if (!url) {
       const tex = propTexture(p, flipped);

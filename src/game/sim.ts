@@ -2,7 +2,7 @@ import { enterFocus, focusActive, showApp } from "@/game/focus";
 import { playSfx, setBed, setBedFor, warmSounds } from "@/game/sound";
 import { mondayNearby, mondayUse, pokeClock } from "@/game/mondayPlay";
 import { tickFallout } from "@/game/fallout";
-import { DESK, DOOR, ELEVATOR, ELEVATOR_F14, LAPTOP, MAYA, OFFICE_Y, PRINTER, USB, blocked, slide, walker } from "@/game/layout";
+import { type Box, DESK, DOOR, ELEVATOR, ELEVATOR_F14, LAPTOP, MAYA, OFFICE_Y, PRINTER, USB, blocked, slide, walker } from "@/game/layout";
 import { blip, caption, say, setEngine, setRing, setWalking, tickAudio, voiceBusy, sayNext } from "@/game/audio";
 import { objectiveFor } from "@/game/story";
 import { MONDAY_FINDS, MONDAY_TOYS } from "@/content/week/play";
@@ -56,8 +56,14 @@ function standStill() {
   if (!world.driving) {
     world.moving = false;
     world.speed = 0;
+    world.vx = 0;
+    world.vz = 0;
   }
 }
+
+/** How quickly walking speeds up and slows down (1/s): about 0.2 s to get going, 0.15 s to stop. */
+const ACCEL = 11;
+const DECEL = 15;
 
 export function step(dt: number) {
   const store = useHarbor.getState();
@@ -215,18 +221,37 @@ export function step(dt: number) {
     fleet[0].z = world.carZ;
     fleet[0].yaw = world.carYaw;
   } else {
-    const speed = pace;
-    const next = slide(world.px, world.pz, world.py, mx * speed * dt, mz * speed * dt, 0.32, [...doorBlock(), ...gateBlock()]);
-    world.moving = Math.hypot(next.x - world.px, next.z - world.pz) > 0.001;
-    world.speed = world.moving ? speed : 0;
+    // Ease the velocity toward what's asked: no instant starts and stops (the camera follows the body, so this is
+    // most of what makes walking feel smooth rather than twitchy).
+    const wantX = mx * pace;
+    const wantZ = mz * pace;
+    const speeding = wantX * wantX + wantZ * wantZ > world.vx * world.vx + world.vz * world.vz;
+    const k = 1 - Math.exp(-(speeding ? ACCEL : DECEL) * dt);
+    world.vx += (wantX - world.vx) * k;
+    world.vz += (wantZ - world.vz) * k;
+    if (pace === 0 && world.vx * world.vx + world.vz * world.vz < 0.0025) {
+      world.vx = 0;
+      world.vz = 0;
+    }
+    const next = slide(world.px, world.pz, world.py, world.vx * dt, world.vz * dt, 0.32, movingBlocks());
+    const moved = Math.hypot(next.x - world.px, next.z - world.pz);
+    world.moving = moved > 0.001;
+    // What actually happened: pressing into a wall doesn't build up speed, and the legs match the ground covered.
+    if (dt > 0) {
+      world.vx = (next.x - world.px) / dt;
+      world.vz = (next.z - world.pz) / dt;
+    }
+    const speed = world.moving && dt > 0 ? moved / dt : 0;
+    world.speed = speed;
     world.px = next.x;
     world.pz = next.z;
     if (world.py > 40) {
       world.px = Math.max(-9.5, Math.min(9.5, world.px));
       world.pz = Math.max(-17.8, Math.min(-1.05, world.pz));
     }
-    if (world.moving) {
-      const desired = Math.atan2(mz, mx);
+    if (world.moving && speed > 0.05) {
+      // Face where you're going (the eased velocity, not the raw input: letting go doesn't snap you round).
+      const desired = Math.atan2(world.vz, world.vx);
       world.face = dampAngle(world.face, desired, 10, dt);
       // Follow camera: a moment after the player stops steering the camera themselves, it swings in
       // behind them as they walk, so turning with A/D (or the stick) carves a smooth arc with the camera
@@ -403,16 +428,20 @@ export function skipWalk(): boolean {
 }
 
 /** "follow" (default): the camera settles in behind the player as they walk. "free": it stays where it's put. */
+let followCache: boolean | null = null;
 export function cameraFollows(): boolean {
+  if (followCache !== null) return followCache;
   try {
-    return window.localStorage.getItem("drc-camera") !== "free";
+    followCache = window.localStorage.getItem("drc-camera") !== "free";
   } catch {
-    return true;
+    followCache = true;
   }
+  return followCache;
 }
 
 export function toggleCameraFollow(): boolean {
   const on = !cameraFollows();
+  followCache = on;
   try {
     window.localStorage.setItem("drc-camera", on ? "follow" : "free");
   } catch {
@@ -421,9 +450,19 @@ export function toggleCameraFollow(): boolean {
   return on;
 }
 
-function doorBlock() {
-  if (world.doorOpen > 0.55 || world.py > 4) return [];
-  return [{ minX: -1.4, maxX: 1.4, minZ: -1.2, maxZ: -0.45, minY: 0, maxY: 2.7 }];
+const DOOR_BOX: Box = { minX: -1.4, maxX: 1.4, minZ: -1.2, maxZ: -0.45, minY: 0, maxY: 2.7 };
+const GATE_BOXES: Box[] = [];
+const blockList: Box[] = [];
+
+/** The lobby door and closed gate lanes, as one reused list (it used to be rebuilt every frame). */
+function movingBlocks(): Box[] {
+  blockList.length = 0;
+  if (world.py > 4) return blockList;
+  if (world.doorOpen <= 0.55) blockList.push(DOOR_BOX);
+  GATE_LANES.forEach((_, index) => {
+    if (world.laneT[index] <= 0.75) blockList.push(GATE_BOXES[index]);
+  });
+  return blockList;
 }
 
 const GATE_LANES: [number, number][] = [
@@ -433,10 +472,7 @@ const GATE_LANES: [number, number][] = [
   [1.6, 2.7],
 ];
 
-function gateBlock() {
-  if (world.py > 4) return [];
-  return GATE_LANES.flatMap(([minX, maxX], index) => (world.laneT[index] > 0.75 ? [] : [{ minX, maxX, minZ: -12.35, maxZ: -11.65, minY: 0, maxY: 1.5 }]));
-}
+for (const [minX, maxX] of GATE_LANES) GATE_BOXES.push({ minX, maxX, minZ: -12.35, maxZ: -11.65, minY: 0, maxY: 1.5 });
 
 const RIDE_FLOORS = ["L", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14"];
 
@@ -1144,10 +1180,14 @@ export function markerNow(): { x: number; y: number; z: number } | null {
   return null;
 }
 
+let probe: Record<string, unknown> | null = null;
+
+/** The test hook. Built once: rebuilding ~40 closures every frame was pure garbage for the collector. */
 function publishProbe() {
   if (typeof window === "undefined") return;
   const win = window as unknown as { __controlsTest?: Record<string, unknown> };
-  win.__controlsTest = {
+  if (probe && win.__controlsTest === probe) return;
+  win.__controlsTest = probe = {
     getYaw: () => (world.driving ? world.carYaw : world.face),
     getSpeed: () => (world.driving ? world.carSpeed : world.speed),
     getPitch: () => world.camPitch,

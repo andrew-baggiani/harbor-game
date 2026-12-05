@@ -24,7 +24,7 @@ import {
 } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
-import { Marker, People, Rain, Rig, Sky, Trail } from "@/game/draw";
+import { Marker, People, Rain, Rig, Sky, Trail, cineVignette } from "@/game/draw";
 import { HarborWorld } from "@/game/scenery";
 import { DeskScreen } from "@/game/mail/DeskScreen";
 import { missedSigns, nightLog } from "@/game/fallout";
@@ -35,6 +35,7 @@ import { nightPath, reportLines, scoreOf } from "@/game/story";
 import { exportRecord } from "@/game/records";
 import { cameraFollows, markerNow, skipTarget, skipWalk, toggleCameraFollow, useSpot } from "@/game/sim";
 import { PokeGlow } from "@/game/pokeglow";
+import { RewindOverlay } from "@/game/rewind";
 import { MondayType } from "@/game/mondaytype";
 import { slotBusy } from "@/game/cards";
 import { keys, useHarbor, world, fleet } from "@/game/state";
@@ -171,7 +172,7 @@ export function Harbor({
             <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
             <BrightnessContrast brightness={0.01} contrast={0.05} />
             <HueSaturation saturation={0} />
-            <Vignette offset={0.28} darkness={0.28} />
+            <Vignette ref={cineVignette as never} offset={0.28} darkness={0.28} />
             <SMAA />
           </EffectComposer>
         )}
@@ -308,14 +309,15 @@ function RideFade() {
   const arrow = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let id = 0;
+    let shown = -1;
     const tick = () => {
-      if (veil.current) {
-        veil.current.style.opacity = String(world.fade);
-        veil.current.style.visibility = world.fade > 0.01 ? "visible" : "hidden";
+      // Only touch the DOM when the fade changes (a style write every frame costs a style recalc every frame).
+      const fade = Math.round(world.fade * 200) / 200;
+      if (veil.current && fade !== shown) {
+        shown = fade;
+        veil.current.style.opacity = String(fade);
+        veil.current.style.visibility = fade > 0.01 ? "visible" : "hidden";
       }
-      // The floor count now lives on the readout inside the cab; this veil is only for scene fades.
-      if (floor.current) floor.current.textContent = "";
-      if (arrow.current) arrow.current.textContent = "";
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
@@ -340,6 +342,7 @@ function Waypoint({ beat }: { beat: string }) {
   const label = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     let id = 0;
+    const last = { op: "", x: -1, y: -1, m: -1 };
     const tick = () => {
       const el = ref.current;
       if (el) {
@@ -347,10 +350,10 @@ function Waypoint({ beat }: { beat: string }) {
         const dist = spot ? Math.hypot(world.px - spot.x, world.py - spot.y, world.pz - spot.z) : 0;
         // Up close the gold glow on the target (and any title in the world) already says where: the pin steps aside.
         const aside = slotBusy.main || slotBusy.callout || (spot && dist < 7);
-        if (!world.markerOn) {
-          el.style.opacity = "0";
+        if (!world.markerOn || aside) {
+          if (last.op !== "0") el.style.opacity = last.op = "0";
         } else {
-          el.style.opacity = aside ? "0" : "1";
+          if (last.op !== "1") el.style.opacity = last.op = "1";
           let x = world.markerSx;
           let y = world.markerSy;
           if (world.markerBehind) {
@@ -359,10 +362,18 @@ function Waypoint({ beat }: { beat: string }) {
           }
           x = Math.min(0.9, Math.max(0.1, x));
           y = Math.min(0.82, Math.max(0.14, y));
-          el.style.left = `${x * 100}%`;
-          el.style.top = `${y * 100}%`;
-          if (label.current) {
-            label.current.textContent = `${Math.max(0, Math.round(dist))} m`;
+          // Moves with transform (no layout), and only when it moved a visible amount.
+          const qx = Math.round(x * 1000);
+          const qy = Math.round(y * 1000);
+          if (qx !== last.x || qy !== last.y) {
+            last.x = qx;
+            last.y = qy;
+            el.style.transform = `translate3d(${qx / 10}vw, ${qy / 10}dvh, 0)`;
+          }
+          const m = Math.max(0, Math.round(dist));
+          if (label.current && m !== last.m) {
+            last.m = m;
+            label.current.textContent = `${m} m`;
           }
         }
       }
@@ -374,7 +385,7 @@ function Waypoint({ beat }: { beat: string }) {
   return (
     <div
       ref={ref}
-      className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center transition-opacity duration-300"
+      className="pointer-events-none absolute top-0 left-0 z-20 -translate-x-1/2 -translate-y-full text-center transition-opacity duration-300 will-change-transform"
     >
       <div className="mx-auto h-7 w-px bg-[#c4a574]" />
       <div className="mx-auto -mt-px h-1.5 w-1.5 rounded-full bg-[#c4a574]" />
@@ -435,8 +446,10 @@ function Hud({
   useEffect(() => {
     const id = window.setInterval(() => {
       setPick(world.choice);
-      if (caption.t > 0) setSpoken({ who: caption.who, text: caption.text });
-      else setSpoken({ who: "", text: "" });
+      // Same caption: hand React the same object, so the whole HUD doesn't re-render eight times a second.
+      const who = caption.t > 0 ? caption.who : "";
+      const text = caption.t > 0 ? caption.text : "";
+      setSpoken((prev) => (prev.who === who && prev.text === text ? prev : { who, text }));
     }, 120);
     return () => window.clearInterval(id);
   }, []);
@@ -457,8 +470,12 @@ function Hud({
 
   useEffect(() => {
     let frame = 0;
+    let odd = false;
     const draw = () => {
       frame = requestAnimationFrame(draw);
+      // The minimap is a small 2D canvas: 30 redraws a second is plenty and leaves the frame to the 3D.
+      odd = !odd;
+      if (odd) return;
       const canvas = map.current;
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
@@ -592,13 +609,14 @@ function Hud({
       </div>
       <Waypoint beat={beat} />
       <RideFade />
+      <RewindOverlay />
       <canvas
         ref={map}
         width={180}
         height={180}
         className={
           coarse
-            ? "pointer-events-none absolute left-4 top-32 h-16 w-16 rounded-full"
+            ? "pointer-events-none absolute bottom-40 left-5 h-16 w-16 rounded-full"
             : "pointer-events-none absolute bottom-5 left-5 h-24 w-24 rounded-full md:h-28 md:w-28"
         }
       />
@@ -707,6 +725,13 @@ function Hud({
               )}
             </div>
           </div>
+        </div>
+      ) : null}
+      {report ? (
+        // Letterbox bars for the end shot (the camera cranes out to the tower behind the report).
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+          <div className="drc-bar-top absolute inset-x-0 top-0 h-[7dvh] bg-[#05060a]" />
+          <div className="drc-bar-bottom absolute inset-x-0 bottom-0 h-[7dvh] bg-[#05060a]" />
         </div>
       ) : null}
       {report ? (
@@ -914,7 +939,7 @@ function SkipWalk({ beat }: { beat: string }) {
   return (
     <div
       // Top right, under the finds count: clear of the prompt, the keys row, the thumb pad and the USE button.
-      className="absolute right-4 top-36 z-20 md:right-6 md:top-24"
+      className="absolute right-4 bottom-44 z-20 sm:bottom-auto sm:top-36 md:right-6 md:top-24"
     >
       <button
         type="button"

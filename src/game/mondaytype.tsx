@@ -233,11 +233,11 @@ function closeTitle() {
     kicker: `MONDAY · ${clockText(world.minutes)}`,
     title: "SHIFT FILED",
     sub: scored.title.toUpperCase(),
-    // Over the waterfront, in the part of the screen the report doesn't cover (right on desktop, top on phones).
-    at: wide
-      ? { screenX: 0.44, screenY: 0.16, depth: 24 }
-      : { screenX: 0, screenY: 0.62, depth: 24 },
-    size: wide ? 1.6 : 1.25,
+    // In the dark above the lobby canopy, in the part of the screen the report doesn't cover (right on desktop, top on
+    // phones). The end shot sits about 14 m from the glass, so the card stands well in front of it (closer than that,
+    // or the facade cuts through the letters).
+    at: wide ? { x: DOOR.x + 2.6, y: 4.7, z: DOOR.z + 6.5 } : { screenX: 0, screenY: 0.62, depth: 8 },
+    size: wide ? 0.34 : 0.42,
     hold: Infinity,
     ready: () => performance.now() - t0 > 700,
     until: () => !useHarbor.getState().report,

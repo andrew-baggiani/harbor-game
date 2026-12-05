@@ -8,7 +8,7 @@ import { Figure } from "@/game/draw";
 import { CastActor } from "@/game/cast";
 import { Human } from "@/game/human";
 import { PlayerAvatar } from "@/game/PlayerAvatar";
-import { blocked, walker } from "@/game/layout";
+import { blocked, slideBy, walker } from "@/game/layout";
 import { makeBoom, stepBoom } from "@/game/camboom";
 import { roomBlocked } from "@/game/weekplay/BakedRoom";
 import { blockedIn, type RoomSet, type Spot } from "@/game/weekplay/sets";
@@ -33,6 +33,13 @@ export const player = {
   /** Which way the player's body faces (it turns toward where they walk), and how fast they're going. */
   face: 0,
   speed: 0,
+  /** Walking velocity, eased toward the input (no instant starts or stops). */
+  vx: 0,
+  vz: 0,
+  /** The camera pivot, trailing the body by a few centimetres. */
+  cx: 0,
+  cz: 0,
+  pivotInit: false,
   /** How far the over-the-shoulder camera sits right now (pulled in near walls). */
   camDist: 2.6,
 };
@@ -387,15 +394,34 @@ export function Walker({
     const sin = Math.sin(player.yaw);
     const cos = Math.cos(player.yaw);
     // Camera looks down -Z at yaw 0. Forward is (-sin, -cos); right is (cos, -sin).
-    const dx = (-sin * fwd + cos * side) * speed * dt;
-    const dz = (-cos * fwd - sin * side) * speed * dt;
+    const wantX = (-sin * fwd + cos * side) * speed;
+    const wantZ = (-cos * fwd - sin * side) * speed;
+    // Ease toward the asked-for velocity: about 0.2 s to get going, 0.15 s to stop.
+    const speeding = wantX * wantX + wantZ * wantZ > player.vx * player.vx + player.vz * player.vz;
+    const ease = 1 - Math.exp(-(speeding ? 11 : 15) * dt);
+    player.vx += (wantX - player.vx) * ease;
+    player.vz += (wantZ - player.vz) * ease;
+    if (len <= 0.1 && player.vx * player.vx + player.vz * player.vz < 0.0025) {
+      player.vx = 0;
+      player.vz = 0;
+    }
     const floor = set.harbor?.y ?? 0;
     const hit = (x: number, z: number) => (set.harbor ? blocked(x, z, floor, 0.26) : set.baked ? roomBlocked(x, z, floor, 0.26) : blockedIn(set, x, z));
-    if (!hit(player.x + dx, player.z)) player.x += dx;
-    if (!hit(player.x, player.z + dz)) player.z += dz;
+    const ox = player.x;
+    const oz = player.z;
+    const next = slideBy(hit, ox, oz, player.vx * dt, player.vz * dt);
+    player.x = next.x;
+    player.z = next.z;
+    const dx = player.x - ox;
+    const dz = player.z - oz;
+    if (dt > 0) {
+      player.vx = dx / dt;
+      player.vz = dz / dt;
+    }
     // The body turns toward where it's walking; standing still, it keeps facing the way it was.
-    player.speed = len > 0.1 ? speed * len : 0;
-    if (len > 0.1) {
+    const moved = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
+    player.speed = moved > 0.08 ? moved : 0;
+    if (player.speed > 0.08) {
       const want = Math.atan2(dx, dz);
       let d = want - player.face;
       while (d > Math.PI) d -= Math.PI * 2;
@@ -409,7 +435,17 @@ export function Walker({
     // or desk is between the player and the camera (marching the floor plan, cheaper than a raycast every frame).
     const cp = Math.cos(player.pitch);
     const fx = -sin * cp, fy = Math.sin(player.pitch), fz = -cos * cp;
-    const px = player.x + cos * CAM.shoulder, pz = player.z - sin * CAM.shoulder, py = floor + CAM.pivot;
+    // The pivot trails the body a touch (snaps if the player was moved by a script or a teleport).
+    if (!player.pivotInit || Math.hypot(player.x - player.cx, player.z - player.cz) > 2) {
+      player.cx = player.x;
+      player.cz = player.z;
+      player.pivotInit = true;
+    } else {
+      const kp = 1 - Math.exp(-18 * dt);
+      player.cx += (player.x - player.cx) * kp;
+      player.cz += (player.z - player.cz) * kp;
+    }
+    const px = player.cx + cos * CAM.shoulder, pz = player.cz - sin * CAM.shoulder, py = floor + CAM.pivot;
     // Where the first wall starts along the boom (floor-plan march, then a short binary search to find its edge).
     let wall = Infinity;
     for (let i = 1; i <= 12; i++) {
@@ -448,7 +484,7 @@ export function Walker({
       camera.rotation.set(player.pitch + (lean.pitch - player.pitch) * e, player.yaw + dy * e, 0);
     }
     const near = !!target && Math.hypot(player.x - target.x, player.z - target.z) < 1.2;
-    player.moving = len > 0.1;
+    player.moving = player.speed > 0.08;
     if (near !== lastNear.current) {
       lastNear.current = near;
       player.near = near;

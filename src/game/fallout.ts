@@ -61,6 +61,10 @@ export function flushFallout() {
 export function tickFallout(dt: number) {
   clock += dt;
   if (timers.length === 0) return;
+  // Runs every frame: only build lists when something is actually due.
+  let any = false;
+  for (const t of timers) if (clock >= t.at) any = true;
+  if (!any) return;
   const due = timers.filter((t) => clock >= t.at);
   if (due.length === 0) return;
   timers = timers.filter((t) => clock < t.at);

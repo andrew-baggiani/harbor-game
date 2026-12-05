@@ -1,7 +1,9 @@
 import { readMondaySave, restoreMonday } from "@/game/mondaySave";
 import { ago, clearSave } from "@/game/save";
 import { Briefing, needsBriefing } from "@/game/Briefing";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useProgress } from "@react-three/drei";
+import { onWorldPhase, worldPhase } from "@/game/scenery";
 import { blip, say, unlockAudio } from "@/game/audio";
 import { useHarbor } from "@/game/state";
 
@@ -33,10 +35,40 @@ export function TitleScreen() {
   const [sel, setSel] = useState(0);
 
   const [briefing, setBriefing] = useState(false);
+  // Pressing Start before the tower has loaded and compiled used to drop you into a half-built, hitching world.
+  // Now the press is remembered and the shift starts the moment it's ready (or after 25 s, whatever happens).
+  const phase = useSyncExternalStore(onWorldPhase, worldPhase, () => "loading" as const);
+  const pending = useRef<(() => void) | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const enter = (fn: () => void) => {
+    if (worldPhase() === "ready") {
+      fn();
+      return;
+    }
+    pending.current = fn;
+    setWaiting(true);
+  };
+  useEffect(() => {
+    if (!waiting) return;
+    const run = () => {
+      const fn = pending.current;
+      pending.current = null;
+      setWaiting(false);
+      fn?.();
+    };
+    if (phase === "ready") {
+      run();
+      return;
+    }
+    const id = window.setTimeout(run, 25000);
+    return () => window.clearTimeout(id);
+  }, [waiting, phase]);
   const go = () => {
     setBriefing(false);
-    say("brief");
-    useHarbor.getState().setBoot(false);
+    enter(() => {
+      say("brief");
+      useHarbor.getState().setBoot(false);
+    });
   };
   const start = () => {
     unlockAudio();
@@ -45,8 +77,10 @@ export function TitleScreen() {
       setBriefing(true);
       return;
     }
-    say("brief");
-    useHarbor.getState().setBoot(false);
+    enter(() => {
+      say("brief");
+      useHarbor.getState().setBoot(false);
+    });
   };
 
   // Auto-save: offer to carry on a Monday that wasn't finished.
@@ -55,8 +89,10 @@ export function TitleScreen() {
     if (!saved) return;
     unlockAudio();
     blip(440);
-    restoreMonday(saved);
-    useHarbor.getState().setBoot(false);
+    enter(() => {
+      restoreMonday(saved);
+      useHarbor.getState().setBoot(false);
+    });
   };
   const items: { label: string; note?: string; act: () => void }[] = [
     ...(saved ? [{ label: "Continue", note: `Saved ${ago(saved.savedAt)}`, act: cont }] : []),
@@ -107,6 +143,7 @@ export function TitleScreen() {
   return (
     <div className="absolute inset-0 z-20 overflow-y-auto font-ui text-[#f4f0e6]">
       {briefing && <Briefing onDone={go} />}
+      {waiting && !briefing && <Readying phase={phase} />}
       {/* cinematic vignette over the live scene */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_40%,transparent_0%,rgba(7,9,14,0.55)_55%,rgba(7,9,14,0.95)_100%)]" />
       <div className="pointer-events-none absolute inset-y-0 left-0 w-full bg-gradient-to-r from-[#07090e]/95 via-[#07090e]/60 to-transparent md:w-3/4" />
@@ -293,5 +330,24 @@ function Back({ onBack, inline = false }: { onBack: () => void; inline?: boolean
     >
       <Key wide>Esc</Key> Back
     </button>
+  );
+}
+
+/** Shown only if Start was pressed before the tower was ready: where it's at, and it carries on by itself. */
+function Readying({ phase }: { phase: "loading" | "compiling" | "ready" }) {
+  const { progress } = useProgress();
+  const pct = phase === "loading" ? Math.min(90, progress * 0.9) : phase === "compiling" ? 94 : 100;
+  const line = phase === "loading" ? (progress < 45 ? "Unlocking the lobby" : "Switching on floor fourteen") : "Warming up the lights";
+  return (
+    <div role="status" aria-live="polite" className="absolute inset-0 z-50 flex items-center justify-center bg-[#07090e]/80 backdrop-blur-[2px]">
+      <div className="w-[min(22rem,calc(100%-3rem))]">
+        <p className="font-game text-[11px] tracking-[0.3em] text-[#c4a574] uppercase">Monday · getting the tower ready</p>
+        <p className="mt-2 font-display text-3xl text-[#f4f0e6]">{line}…</p>
+        <div className="mt-5 h-[3px] w-full overflow-hidden bg-white/10">
+          <div className="h-full bg-gradient-to-r from-[#8a6f45] to-[#e8c48a] transition-[width] duration-500" style={{ width: `${Math.max(4, pct)}%` }} />
+        </div>
+        <p className="mt-3 text-sm text-[#a8a59c]">Your shift starts by itself in a moment.</p>
+      </div>
+    </div>
   );
 }

@@ -27,6 +27,9 @@ type Stats = { fps: number; ms: number; calls: number; tris: number; lights: num
 
 type PerfState = {
   level: number;
+  /** Dynamic resolution, 0.7..1 of the level's resolution: nudged in small steps to hold the frame rate, before
+   *  anything as visible as dropping the post effects or shadows. */
+  scale: number;
   idle: boolean;
   stats: Stats | null;
   setIdle: (idle: boolean) => void;
@@ -38,16 +41,31 @@ function startLevel(): number {
     const q = new URLSearchParams(window.location.search).get("quality");
     if (q === "low") return 3;
     if (q === "high") return 0;
-    const saved = Number(window.sessionStorage.getItem("drc-quality"));
-    if (saved >= 0 && saved < LEVELS.length) return saved;
+    const saved = window.sessionStorage.getItem("drc-quality");
+    if (saved !== null && Number(saved) >= 0 && Number(saved) < LEVELS.length) return Number(saved);
   } catch {
     /* fine */
   }
+  // Phones start on the lighter path (1x resolution, no real-time shadows, effects kept) instead of finding out the
+  // hard way: stepping down mid-play costs a stall, starting there costs nothing. Dynamic resolution does the rest.
+  if (isPhone()) return 2;
   return 0;
+}
+
+/** A phone-sized touch screen (tablets and touch laptops keep the full path). */
+export function isPhone(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const coarse = window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches;
+    return coarse && Math.min(window.screen.width, window.screen.height) < 600;
+  } catch {
+    return false;
+  }
 }
 
 export const usePerf = create<PerfState>((set) => ({
   level: startLevel(),
+  scale: 1,
   idle: false,
   stats: null,
   setIdle: (idle) => set((s) => (s.idle === idle ? s : { idle })),
@@ -67,6 +85,8 @@ export function useQuality() {
   return LEVELS[level];
 }
 
+const SCALE_MIN = 0.7;
+
 /** ?quality=high|low pins the level (no auto changes): for screenshots and side-by-side tests. */
 const pinned = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("quality");
 
@@ -74,16 +94,17 @@ export const debugOn = () => typeof window !== "undefined" && new URLSearchParam
 
 /** Drives rendering for a frameloop="demand" canvas, and adapts quality to what the machine can do. */
 export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
-  const { invalidate, setDpr, gl, scene } = useThree();
+  const { invalidate, setDpr, gl, scene, camera } = useThree();
   const level = usePerf((s) => s.level);
   const frames = useRef(0);
   const debug = useRef(debugOn());
 
-  // Resolution follows the quality level (never above the screen's own density).
+  // Resolution follows the quality level (never above the screen's own density), times the dynamic scale below.
+  const scale = usePerf((s) => s.scale);
   useEffect(() => {
     const cap = Math.min(LEVELS[level].dpr, maxDpr, window.devicePixelRatio || 1);
-    setDpr(Math.max(0.75, cap));
-  }, [level, maxDpr, setDpr]);
+    setDpr(Math.max(0.6, Math.round(Math.max(0.75, cap) * scale * 100) / 100));
+  }, [level, maxDpr, setDpr, scale]);
 
   // Shadows: off on the lower levels, and refreshed at ~15 Hz instead of every frame.
   useEffect(() => {
@@ -135,6 +156,79 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
           return `${(p as unknown as { name: string }).name}#${(h >>> 0).toString(36)}`;
         }),
       lights: () => visibleLights(scene),
+      // What's under a screen point (normalised -1..1): nearest visible meshes, for tracking down stray geometry.
+      pick: (nx: number, ny: number) => {
+        const rc = new THREE.Raycaster();
+        rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        return rc
+          .intersectObjects(scene.children, true)
+          .filter((h) => (h.object as THREE.Mesh).isMesh && h.object.visible)
+          .slice(0, 4)
+          .map((h) => {
+            const path: string[] = [];
+            for (let o: THREE.Object3D | null = h.object; o && path.length < 5; o = o.parent) path.push(o.name || o.type);
+            return `${path.join(" < ")} @${h.distance.toFixed(1)}m [${h.point.toArray().map((v) => v.toFixed(1)).join(",")}]`;
+          });
+      },
+      // Debugging looks: meshes whose name (or parent's) matches, with their material settings; and hide/show them.
+      find: (re: string) => {
+        const rx = new RegExp(re);
+        const out: unknown[] = [];
+        scene.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || !rx.test(`${m.name} ${m.parent?.name ?? ""}`)) return;
+          const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshPhysicalMaterial;
+          out.push({
+            name: m.name,
+            parent: m.parent?.name,
+            visible: m.visible,
+            type: mat.type,
+            color: mat.color?.getHexString(),
+            emissive: mat.emissive?.getHexString(),
+            ei: mat.emissiveIntensity,
+            opacity: mat.opacity,
+            transparent: mat.transparent,
+            map: !!mat.map,
+            emap: !!mat.emissiveMap,
+            lightMap: !!mat.lightMap,
+            env: mat.envMapIntensity,
+            rough: mat.roughness,
+          });
+        });
+        return out;
+      },
+      show: (re: string, on: boolean) => {
+        const rx = new RegExp(re);
+        let n = 0;
+        scene.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh && rx.test(`${o.name} ${o.parent?.name ?? ""}`)) {
+            o.visible = on;
+            n++;
+          }
+        });
+        return n;
+      },
+      // What the frame draws, by top-level model: visible meshes, unique materials, triangles. For finding draw calls.
+      census: () => {
+        const out: Record<string, { meshes: number; materials: number; tris: number; shadow: number }> = {};
+        const mats: Record<string, Set<string>> = {};
+        for (const top of scene.children) {
+          if (!top.visible) continue;
+          top.traverseVisible((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            const key = (top.name || top.type) + ":" + (o.parent === top ? "" : (top.children.find((c) => c === o || c.getObjectById(o.id))?.name ?? ""));
+            const r = (out[key] ??= { meshes: 0, materials: 0, tris: 0, shadow: 0 });
+            r.meshes += 1;
+            if (m.castShadow) r.shadow += 1;
+            const g = m.geometry;
+            r.tris += ((g.index ? g.index.count : (g.attributes.position?.count ?? 0)) / 3) * ((m as THREE.InstancedMesh).count ?? 1);
+            (mats[key] ??= new Set()).add(Array.isArray(m.material) ? "multi" : m.material.uuid);
+            r.materials = mats[key].size;
+          });
+        }
+        return out;
+      },
     };
   }, [gl, scene]);
 
@@ -186,7 +280,26 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
       // Give loading and shader compiles time to settle before judging.
       if (pinned()) return;
       if (now - started < 6000 || now - lastChange < 4000) return;
+      // First the resolution, a few percent at a time (hard to see; keeps every effect). Up again slowly.
+      const sc = usePerf.getState().scale;
+      if (fps < target * 0.9 && sc > SCALE_MIN + 1e-3) {
+        usePerf.setState({ scale: Math.max(SCALE_MIN, +(sc - 0.1).toFixed(2)) });
+        lastChange = now - 2000;
+        good = 0;
+        return;
+      }
+      if (fps >= target * 0.97 && sc < 1) {
+        good += 1;
+        if (good >= 3) {
+          usePerf.setState({ scale: Math.min(1, +(sc + 0.05).toFixed(2)) });
+          good = 0;
+        }
+        return;
+      }
       if (fps < target * 0.8 && lv < LEVELS.length - 1) {
+        // Keep the resolution where it is (or lower) across the step: only the effects or shadows change.
+        const now_ = LEVELS[lv].dpr * sc;
+        usePerf.setState({ scale: Math.max(SCALE_MIN, Math.min(1, +(now_ / LEVELS[lv + 1].dpr).toFixed(2))) });
         setLevel(lv + 1);
         lastChange = now;
         good = 0;

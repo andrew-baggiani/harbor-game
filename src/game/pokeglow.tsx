@@ -109,7 +109,10 @@ export function PokeGlow({ at }: { at: () => GlowSpot }) {
     const beat = still.current ? 1 : 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(t * 4.2));
     g.position.set(spot.x, spot.y, spot.z);
     glow.current.quaternion.copy(camera.quaternion);
-    glow.current.scale.setScalar(s * 1.35 * (still.current ? 1 : 0.94 + 0.06 * beat));
+    // Never bigger than about ten degrees of the view: up close (a ceiling camera over your head) a full-size halo
+    // turned into a blinding disc.
+    const cd = Math.hypot(camera.position.x - spot.x, camera.position.y - spot.y, camera.position.z - spot.z);
+    glow.current.scale.setScalar(Math.min(s * 1.35, cd * 0.2) * (still.current ? 1 : 0.94 + 0.06 * beat));
     haloMat.opacity = beat * st.a;
     const floor = spot.floor ?? spot.y - Math.max(0.5, Math.min(1.3, spot.y - Math.floor(spot.y / 50.6) * 50.6));
     ring.current.position.set(0, floor - spot.y + 0.03, 0);

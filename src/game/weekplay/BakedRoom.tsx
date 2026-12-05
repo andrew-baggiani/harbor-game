@@ -45,14 +45,23 @@ export function BakedRoom({ file }: { file: string }) {
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         const p = m as THREE.MeshPhysicalMaterial;
         if (view) {
-          // The street through the glass is a lit picture: keep it dim so it reads as night, not a lightbox.
-          p.emissiveIntensity = 0.32;
-          p.color.setScalar(0.25);
+          // The street through the glass is a lit picture: emissive only. Its glossy diffuse used to catch the room's
+          // lights and the env map, which washed the night skyline out to a pale lavender lightbox.
+          p.emissiveIntensity = 0.62;
+          p.color.setScalar(0);
+          p.roughness = 1;
+          p.metalness = 0;
+          p.envMapIntensity = 0;
         }
         if (p.transmission > 0) {
           p.transmission = 0;
           p.transparent = true;
-          p.opacity = 0.18;
+          // The big window panes (glass_clear) over a night street: nearly clear with a faint tint. At 0.18 they caught
+          // the room's warm light and laid a pale lavender veil over the whole skyline. Jars and the like keep 0.18.
+          const pane = /glass_clear/.test(p.name) || /Glass/.test(`${mesh.name} ${mesh.parent?.name ?? ""}`);
+          p.opacity = pane ? 0.05 : 0.18;
+          if (pane) p.color.multiplyScalar(0.4);
+          p.envMapIntensity = Math.min(p.envMapIntensity ?? 1, 0.35);
           p.depthWrite = false;
         }
       }

@@ -41,6 +41,7 @@ import { screenFor } from "@/content/week/screens";
 import { PokeGlow, type GlowSpot } from "@/game/pokeglow";
 import { ShiftType } from "@/game/weekplay/ShiftType";
 import { foundCard, verdict } from "@/game/reactions";
+import { RewindOverlay, clearRewind, rewind } from "@/game/rewind";
 import { slotBusy } from "@/game/cards";
 import { compileForPlay, keepLights } from "@/game/perf";
 import {
@@ -328,6 +329,7 @@ export function ShiftGame({
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
       for (const t of timers.current) window.clearTimeout(t);
+      clearRewind();
       player.keys.clear();
     };
   }, [placePlayer, shift]);
@@ -620,6 +622,8 @@ export function ShiftGame({
       timers.current.push(
         window.setTimeout(() => {
           if (step.flip) setFlipped((f) => ({ ...f, [id]: true }));
+          // The first time the call comes back, the night winds back to it for a moment (rewind.tsx).
+          if (i === 0 && clearToShow()) rewind({ fromMinute: null, toMinute: null, line: choice.label, where: SETS[beat.set].spots[beat.spot]?.label ?? beat.scenario.prompt.who });
           pushBark(step.who, step.text, true);
           // The room shows it too: the prop jolts, and a flip sets off a red pulse where it happened.
           const kind = step.fx ?? (step.flip ? "alarm" : "buzz");
@@ -918,6 +922,7 @@ export function ShiftGame({
 
       <LookLayer active={phase === "play"} />
       {spot && !near && <Waypoint label={spot.label} />}
+      <RewindOverlay />
       <div
         className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-500 ${fade ? "opacity-100" : "opacity-0"}`}
       />
@@ -1722,8 +1727,12 @@ function TouchStick() {
           y = (y / len) * R;
         }
         setKnob({ x, y });
-        player.moveX = x / R;
-        player.moveZ = y / R;
+        // A small dead zone (a resting thumb doesn't creep), then the full range: half a push is half pace.
+        const r = Math.hypot(x, y) / R;
+        const dead = 0.14;
+        const k = r < dead ? 0 : (r - dead) / ((1 - dead) * r);
+        player.moveX = (x / R) * k;
+        player.moveZ = (y / R) * k;
       }}
       onPointerUp={end}
       onPointerCancel={end}
@@ -1765,13 +1774,15 @@ function Waypoint({ label }: { label: string }) {
   const dist = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     let id = 0;
+    const last = { op: "", x: -1, y: -1, m: -1, edge: "-" };
     const tick = () => {
       const el = ref.current;
       if (el) {
         // Steps aside up close (the gold glow says where) and while a title or a reaction is up in the world.
-        if (!beacon.on || beacon.dist < 1.6 || slotBusy.main || slotBusy.callout) el.style.opacity = "0";
-        else {
-          el.style.opacity = "1";
+        if (!beacon.on || beacon.dist < 1.6 || slotBusy.main || slotBusy.callout) {
+          if (last.op !== "0") el.style.opacity = last.op = "0";
+        } else {
+          if (last.op !== "1") el.style.opacity = last.op = "1";
           let x = beacon.sx;
           let y = beacon.sy;
           if (beacon.behind) {
@@ -1781,9 +1792,16 @@ function Waypoint({ label }: { label: string }) {
           const edge = beacon.behind || x < 0.1 || x > 0.9 || y < 0.14 || y > 0.82;
           x = Math.min(0.9, Math.max(0.1, x));
           y = Math.min(0.82, Math.max(0.14, y));
-          el.style.left = `${x * 100}%`;
-          el.style.top = `${y * 100}%`;
-          el.dataset.edge = edge
+          // Only write what changed (each style write costs a style recalc).
+          const qx = Math.round(x * 1000);
+          const qy = Math.round(y * 1000);
+          if (qx !== last.x || qy !== last.y) {
+            last.x = qx;
+            last.y = qy;
+            el.style.left = `${qx / 10}%`;
+            el.style.top = `${qy / 10}%`;
+          }
+          const edgeName = edge
             ? x <= 0.1
               ? "left"
               : x >= 0.9
@@ -1792,7 +1810,12 @@ function Waypoint({ label }: { label: string }) {
                   ? "down"
                   : "up"
             : "";
-          if (dist.current) dist.current.textContent = `${Math.round(beacon.dist)} m`;
+          if (edgeName !== last.edge) el.dataset.edge = last.edge = edgeName;
+          const m = Math.round(beacon.dist);
+          if (dist.current && m !== last.m) {
+            last.m = m;
+            dist.current.textContent = `${m} m`;
+          }
         }
       }
       id = requestAnimationFrame(tick);

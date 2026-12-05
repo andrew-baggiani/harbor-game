@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { compileForPlay, keepLights } from "@/game/perf";
+import { StaticMerge } from "@/game/merge";
 import { loadGLTF, useGLTFOnce } from "@/game/models";
 import { applyBakedLighting, hideReplaced } from "@/game/baked";
 import { applyScreenImage, focus, registerScreen } from "@/game/focus";
@@ -18,7 +19,7 @@ export const MODEL_FALLBACK = "https://raw.githubusercontent.com/andrew-baggiani
 export const GLTF_LIGHT_SCALE = 0.000055;
 const SIMPLE_GLASS = true;
 /** Floor 14's baked light, relative to the bake. */
-const F14_EXPOSURE = 0.84;
+const F14_EXPOSURE = 0.76;
 
 const preloadGLTF = [
   "harbor_block.glb",
@@ -48,7 +49,40 @@ type Entry = {
   box: THREE.Box3;
   /** Smaller than a person in every direction: the walker still bumps into it, the camera ignores it. */
   small?: boolean;
+  /** Rides with the elevator cab: its bounds and transform are measured on every query instead of cached. */
+  moves?: boolean;
+  /** Mesh colliders: world-space bounds, the inverse world matrix and its largest scale, cached for static meshes. */
+  wbox?: THREE.Box3;
+  inv?: THREE.Matrix4;
+  scale?: number;
+  cached?: boolean;
 };
+
+/**
+ * Mesh colliders are hundreds of BVHs across the tower. Testing each one for every walk step and every camera ray
+ * (with a matrix inverse each time) was about half the game's JavaScript per frame on floor 14, and three-mesh-bvh's
+ * sphere test allocates as it goes (megabytes a frame, so GC hitches). So each mesh gets cached world bounds and a
+ * cached inverse once, and queries skip every mesh whose bounds are nowhere near.
+ */
+function meshFrame(entry: Entry): Entry & { wbox: THREE.Box3; inv: THREE.Matrix4; scale: number } {
+  const mesh = entry.mesh!;
+  if (!entry.cached || entry.moves) {
+    mesh.updateWorldMatrix(true, false);
+    entry.inv ??= new THREE.Matrix4();
+    entry.inv.copy(mesh.matrixWorld).invert();
+    entry.scale = mesh.matrixWorld.getMaxScaleOnAxis() || 1;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    entry.wbox ??= new THREE.Box3();
+    entry.wbox.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+    entry.cached = true;
+  }
+  return entry as Entry & { wbox: THREE.Box3; inv: THREE.Matrix4; scale: number };
+}
+
+/** Forget cached collider transforms (after the scene graph is rebuilt). */
+function resetColliderCache() {
+  for (const entry of colliders) entry.cached = false;
+}
 
 const _size = new THREE.Vector3();
 /** Under this on its longest side (metres), a collider doesn't stop the camera. */
@@ -78,29 +112,36 @@ export function sceneryReady() {
 const _center = new THREE.Vector3();
 const _local = new THREE.Vector3();
 const _sphere = new THREE.Sphere();
-const _inv = new THREE.Matrix4();
+
+const SAMPLE_LOW = 0.45;
+const SAMPLE_HIGH = 1.05;
 
 function hitScenery(x: number, z: number, y: number, radius: number) {
   if (!ready) return false;
-  const samples = [y + 0.45, y + 1.05];
+  const lowY = y + SAMPLE_LOW;
+  const highY = y + SAMPLE_HIGH;
   for (const entry of colliders) {
     if (entry.kind === "box") {
       const box = entry.dynamic ? entry.box.setFromObject(entry.object) : entry.box;
-      for (const sy of samples) {
-        _center.set(x, sy, z);
-        if (box.distanceToPoint(_center) < radius) return true;
-      }
+      // Broadphase: the two samples span a short vertical capsule.
+      if (x < box.min.x - radius || x > box.max.x + radius || z < box.min.z - radius || z > box.max.z + radius) continue;
+      if (highY < box.min.y - radius || lowY > box.max.y + radius) continue;
+      _center.set(x, lowY, z);
+      if (box.distanceToPoint(_center) < radius) return true;
+      _center.set(x, highY, z);
+      if (box.distanceToPoint(_center) < radius) return true;
     } else if (entry.tree && entry.mesh) {
-      const mesh = entry.mesh;
-      mesh.updateWorldMatrix(true, false);
-      _inv.copy(mesh.matrixWorld).invert();
-      const scale = mesh.matrixWorld.getMaxScaleOnAxis() || 1;
-      for (const sy of samples) {
-        _local.set(x, sy, z).applyMatrix4(_inv);
-        _sphere.center.copy(_local);
-        _sphere.radius = radius / scale;
-        if (entry.tree.intersectsSphere(_sphere)) return true;
-      }
+      const e = meshFrame(entry);
+      const b = e.wbox;
+      if (x < b.min.x - radius || x > b.max.x + radius || z < b.min.z - radius || z > b.max.z + radius) continue;
+      if (highY < b.min.y - radius || lowY > b.max.y + radius) continue;
+      _sphere.radius = radius / e.scale;
+      _local.set(x, lowY, z).applyMatrix4(e.inv);
+      _sphere.center.copy(_local);
+      if (entry.tree.intersectsSphere(_sphere)) return true;
+      _local.set(x, highY, z).applyMatrix4(e.inv);
+      _sphere.center.copy(_local);
+      if (entry.tree.intersectsSphere(_sphere)) return true;
     }
   }
   return false;
@@ -136,12 +177,16 @@ export function cameraReach(fx: number, fy: number, fz: number, tx: number, ty: 
       if (box.isEmpty() || box.containsPoint(_rayO)) continue;
       if (_ray.intersectBox(box, _boxHit)) best = Math.min(best, _rayO.distanceTo(_boxHit));
     } else if (entry.tree && entry.mesh) {
-      const mesh = entry.mesh;
-      mesh.updateWorldMatrix(true, false);
-      _inv.copy(mesh.matrixWorld).invert();
-      _localRay.copy(_ray).applyMatrix4(_inv);
+      const e = meshFrame(entry);
+      // Broadphase: skip meshes the ray misses, or only meets beyond the camera or beyond a nearer hit.
+      if (!e.wbox.containsPoint(_rayO)) {
+        if (!_ray.intersectBox(e.wbox, _boxHit)) continue;
+        const near = _rayO.distanceTo(_boxHit);
+        if (near > len || near >= best) continue;
+      }
+      _localRay.copy(_ray).applyMatrix4(e.inv);
       const hit = entry.tree.raycastFirst(_localRay, THREE.DoubleSide);
-      if (hit) best = Math.min(best, _rayO.distanceTo(hit.point.applyMatrix4(mesh.matrixWorld)));
+      if (hit) best = Math.min(best, _rayO.distanceTo(hit.point.applyMatrix4(entry.mesh.matrixWorld)));
     }
   }
   return best;
@@ -200,8 +245,9 @@ function prepare(root: THREE.Object3D, casts = true) {
         }
         if (point.isPointLight) point.decay = 2;
       } else if (lamp.startsWith("F14_")) {
-        light.color.set("#e7eef8");
-        light.intensity = 12;
+        // A night office, not a daytime one: a touch dimmer and warmer than the fixtures' daylight white.
+        light.color.set("#efeae2");
+        light.intensity = 10.5;
         if (point.isPointLight) point.distance = 16;
       } else if (lamp === "Elevator_Cab_Light") {
         light.color.set("#f1f4ff");
@@ -241,7 +287,27 @@ function prepare(root: THREE.Object3D, casts = true) {
   });
 }
 
-function collect(root: THREE.Object3D) {
+/**
+ * Stop recomposing the local matrix of every node that never moves (three.js rebuilds each one from position,
+ * rotation and scale every frame by default). Nodes in `moving` keep updating; their children keep following them,
+ * because a parent that changes still pushes its new world matrix down. Returns what it froze, to undo.
+ */
+function freezeStatic(roots: THREE.Object3D[], moving: Set<THREE.Object3D>): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [];
+  for (const root of roots) {
+    root.traverse((node) => {
+      if (node === root || moving.has(node) || !node.matrixAutoUpdate) return;
+      node.updateMatrix();
+      node.matrixAutoUpdate = false;
+      out.push(node);
+    });
+  }
+  return out;
+}
+
+let collectMoving = false;
+function collect(root: THREE.Object3D, moving = false) {
+  collectMoving = moving;
   root.traverse((obj) => {
     if (!shown(obj)) return;
     const data = obj.userData as { collider?: string; surface?: string; role?: string; default_visible?: boolean };
@@ -262,7 +328,7 @@ function collect(root: THREE.Object3D) {
       const tree = new MeshBVH(mesh.geometry);
       const box = new THREE.Box3().setFromObject(mesh);
       const small = !box.isEmpty() && Math.max(...box.getSize(_size).toArray()) < CAMERA_IGNORES;
-      colliders.push({ object: obj, kind: "mesh", mesh, tree, dynamic: false, box: new THREE.Box3(), small });
+      colliders.push({ object: obj, kind: "mesh", mesh, tree, dynamic: false, box: new THREE.Box3(), small, moves: collectMoving });
     });
   });
 }
@@ -577,6 +643,28 @@ export function HarborWorld() {
       const opts = scene === f14Baked.scene ? { exposure: F14_EXPOSURE } : {};
       bakedReady.push(applyBakedLighting(scene, MODEL_BASE, opts).catch(() => undefined));
     }
+    // The tower's lit-window cells came in a flat cool grey (#b0bcc6 glow), which read as blank grey slabs above the
+    // canopy in the end shot. Warm, dimmer office light reads as lit windows at night. Same material type: no recompile.
+    const warmWindow = new Map<THREE.Material, THREE.Material>();
+    for (const root of [...baked, block.scene, shaft.scene]) {
+      root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+        let tower = false;
+        for (let o: THREE.Object3D | null = mesh; o; o = o.parent) if (o.name.startsWith("Harbor_Tower")) tower = true;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (!tower || !mat.emissive || mat.emissive.getHex() !== 0xb0bcc6) return;
+        let warm = warmWindow.get(mat) as THREE.MeshStandardMaterial | undefined;
+        if (!warm) {
+          warm = mat.clone();
+          warm.color.set("#3a3126");
+          warm.emissive.set("#e8c48a");
+          warm.emissiveIntensity = 0.3;
+          warmWindow.set(mat, warm);
+        }
+        mesh.material = warm;
+      });
+    }
     const cabRoot = byName(cab.scene, "Elevator_Cab");
     const cabShell = byName(cabBaked.scene, "Elevator_Cab_Shell_Baked");
     if (cabRoot && cabShell) cabRoot.add(cabShell);
@@ -618,13 +706,14 @@ export function HarborWorld() {
     collect(lobbyDetail.scene);
     collect(floorDetail.scene);
     cab.scene.visible = true;
-    collect(cab.scene);
+    collect(cab.scene, true);
     cab.scene.visible = false;
     collect(shaft.scene);
     collect(beats.scene);
     collect(lobbyBaked.scene);
     collect(frontBaked.scene);
     collect(f14Baked.scene);
+    resetColliderCache();
     ready = true;
     setWorldLive(true);
     const left = byName(block.scene, "Lobby_Door_L");
@@ -667,7 +756,26 @@ export function HarborWorld() {
     const ring = byName(office.scene, "DeskPhone_RingLight");
     if (envelope) envelope.visible = false;
     if (ring) ring.visible = false;
+    // Everything else in the tower stands still: stop three.js recomposing thousands of local matrices every frame.
+    const moving = new Set<THREE.Object3D>(
+      [
+        left,
+        right,
+        ...elev.current,
+        ...flaps.current.map((f) => f.node),
+        cabRoot.current,
+        byName(props.scene, "Courier_BlankCard"),
+        byName(props.scene, "Maya_Phone"),
+        byName(props.scene, "Wire_Form"),
+        byName(beats.scene, "Beat_Signin_Phone"),
+      ].filter((n): n is THREE.Object3D => !!n),
+    );
+    const frozen = freezeStatic(
+      [block.scene, office.scene, props.scene, lobbyDetail.scene, floorDetail.scene, cab.scene, shaft.scene, security.scene, beats.scene, lobbyBaked.scene, frontBaked.scene, f14Baked.scene],
+      moving,
+    );
     return () => {
+      for (const node of frozen) node.matrixAutoUpdate = true;
       ready = false;
       setWorldLive(false);
       colliders.length = 0;
@@ -816,7 +924,9 @@ export function HarborWorld() {
       <primitive object={scenes.frontBaked} />
       <primitive object={scenes.f14Baked} />
       <group ref={f14Extra}>
-        <FloorDetail />
+        <StaticMerge>
+          <FloorDetail />
+        </StaticMerge>
         <FloorLife />
         <Haze />
       </group>
@@ -833,6 +943,19 @@ export function HarborWorld() {
  * lobby again on the way down: a freeze of a second or more each time. compile() walks hidden objects too, so the
  * floors you can't see yet are included.
  */
+/** Where the tower is in getting ready: models downloading, shaders compiling, or ready to play without hitches. */
+export type WarmPhase = "loading" | "compiling" | "ready";
+let warmPhase: WarmPhase = "loading";
+const warmSubs = new Set<() => void>();
+const emitWarm = () => warmSubs.forEach((f) => f());
+export function worldPhase(): WarmPhase {
+  return warmPhase;
+}
+export function onWorldPhase(f: () => void): () => void {
+  warmSubs.add(f);
+  return () => warmSubs.delete(f);
+}
+
 function WorldWarmup() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -843,7 +966,14 @@ function WorldWarmup() {
       void Promise.allSettled(bakedReady).then(() => {
         if (cancelled) return;
         keepLights(scene);
-        if (!(window as any).__noWarm) compileForPlay(gl, scene, camera).catch(() => undefined);
+        warmPhase = "compiling";
+        emitWarm();
+        const done = () => {
+          warmPhase = "ready";
+          emitWarm();
+        };
+        if (!(window as any).__noWarm) compileForPlay(gl, scene, camera).then(done, done);
+        else done();
       });
     }, 1200);
     return () => {
