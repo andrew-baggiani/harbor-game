@@ -1915,6 +1915,9 @@ const _followLook = new THREE.Vector3();
 const _cabPos = new THREE.Vector3();
 const _cabLook = new THREE.Vector3();
 const cabCam = { k: 0 };
+/** The camera's pivot, trailing the player by a few centimetres: takes the edge off starts, stops and steps. */
+const pivot = { x: 0, y: 0, z: 0, init: false };
+const _marker = new THREE.Vector3();
 
 /** Inside the cab for the ride: from stepping in until stepping back out. */
 function cabCamWanted() {
@@ -1945,9 +1948,22 @@ export function Rig() {
     const yaw = orbit.yaw;
     const pitch = Math.max(-1.05, Math.min(1.15, orbit.pitch));
     const dist = aerial ? 34 : world.driving ? 9.2 : 4.45;
-    const focusX = aerial ? 27 : world.px;
-    const focusY = aerial ? 16 : world.py + 1.38;
-    const focusZ = aerial ? 6 : world.pz;
+    // The pivot eases after the player (snaps on teleports, skips and big jumps; height snaps while riding the cab).
+    const jump = Math.hypot(world.px - pivot.x, world.py - pivot.y, world.pz - pivot.z);
+    if (world.snap || !pivot.init || jump > 2.5 || aerial) {
+      pivot.x = world.px;
+      pivot.y = world.py;
+      pivot.z = world.pz;
+      pivot.init = true;
+    } else {
+      const kxz = 1 - Math.exp(-18 * dt);
+      pivot.x += (world.px - pivot.x) * kxz;
+      pivot.z += (world.pz - pivot.z) * kxz;
+      pivot.y = world.ride !== "idle" ? world.py : pivot.y + (world.py - pivot.y) * (1 - Math.exp(-12 * dt));
+    }
+    const focusX = aerial ? 27 : pivot.x;
+    const focusY = aerial ? 16 : pivot.y + 1.38;
+    const focusZ = aerial ? 6 : pivot.z;
     const lookUp = Math.max(0, -pitch);
     const lookDown = Math.max(0, pitch);
     const horiz = dist * (1 - lookDown * 0.32) * (1 - lookUp * 0.15);
@@ -1996,7 +2012,7 @@ export function Rig() {
     }
     const spot = focus.phase !== "off" ? null : markerNow();
     if (spot) {
-      const p = new THREE.Vector3(spot.x, spot.y + 2.2, spot.z).project(camera);
+      const p = _marker.set(spot.x, spot.y + 2.2, spot.z).project(camera);
       world.markerSx = p.x * 0.5 + 0.5;
       world.markerSy = -p.y * 0.5 + 0.5;
       world.markerBehind = p.z > 1;

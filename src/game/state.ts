@@ -71,6 +71,9 @@ export const world = {
   /** Seconds on the main path vs. exploring this run (see sim stepTiming). */
   time: { onTask: 0, exploring: 0, lastDist: Infinity },
   speed: 0,
+  /** Walking velocity (m/s): eased toward what the stick or keys ask for, so starts and stops aren't instant. */
+  vx: 0,
+  vz: 0,
   walk: 0,
   guyX: 1.55,
   guyZ: 1.05,
@@ -401,6 +404,8 @@ export const useHarbor = create<HarborStore>((set, get) => ({
     world.reader = "off";
     world.badgeOut = 0;
     world.moving = false;
+    world.vx = 0;
+    world.vz = 0;
     world.time = { onTask: 0, exploring: 0, lastDist: Infinity };
     floorMood.slips = 0;
     world.walk = 0;

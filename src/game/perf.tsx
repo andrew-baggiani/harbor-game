@@ -27,6 +27,9 @@ type Stats = { fps: number; ms: number; calls: number; tris: number; lights: num
 
 type PerfState = {
   level: number;
+  /** Dynamic resolution, 0.7..1 of the level's resolution: nudged in small steps to hold the frame rate, before
+   *  anything as visible as dropping the post effects or shadows. */
+  scale: number;
   idle: boolean;
   stats: Stats | null;
   setIdle: (idle: boolean) => void;
@@ -48,6 +51,7 @@ function startLevel(): number {
 
 export const usePerf = create<PerfState>((set) => ({
   level: startLevel(),
+  scale: 1,
   idle: false,
   stats: null,
   setIdle: (idle) => set((s) => (s.idle === idle ? s : { idle })),
@@ -67,6 +71,8 @@ export function useQuality() {
   return LEVELS[level];
 }
 
+const SCALE_MIN = 0.7;
+
 /** ?quality=high|low pins the level (no auto changes): for screenshots and side-by-side tests. */
 const pinned = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("quality");
 
@@ -79,11 +85,12 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
   const frames = useRef(0);
   const debug = useRef(debugOn());
 
-  // Resolution follows the quality level (never above the screen's own density).
+  // Resolution follows the quality level (never above the screen's own density), times the dynamic scale below.
+  const scale = usePerf((s) => s.scale);
   useEffect(() => {
     const cap = Math.min(LEVELS[level].dpr, maxDpr, window.devicePixelRatio || 1);
-    setDpr(Math.max(0.75, cap));
-  }, [level, maxDpr, setDpr]);
+    setDpr(Math.max(0.6, Math.round(Math.max(0.75, cap) * scale * 100) / 100));
+  }, [level, maxDpr, setDpr, scale]);
 
   // Shadows: off on the lower levels, and refreshed at ~15 Hz instead of every frame.
   useEffect(() => {
@@ -186,7 +193,26 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
       // Give loading and shader compiles time to settle before judging.
       if (pinned()) return;
       if (now - started < 6000 || now - lastChange < 4000) return;
+      // First the resolution, a few percent at a time (hard to see; keeps every effect). Up again slowly.
+      const sc = usePerf.getState().scale;
+      if (fps < target * 0.9 && sc > SCALE_MIN + 1e-3) {
+        usePerf.setState({ scale: Math.max(SCALE_MIN, +(sc - 0.1).toFixed(2)) });
+        lastChange = now - 2000;
+        good = 0;
+        return;
+      }
+      if (fps >= target * 0.97 && sc < 1) {
+        good += 1;
+        if (good >= 3) {
+          usePerf.setState({ scale: Math.min(1, +(sc + 0.05).toFixed(2)) });
+          good = 0;
+        }
+        return;
+      }
       if (fps < target * 0.8 && lv < LEVELS.length - 1) {
+        // Keep the resolution where it is (or lower) across the step: only the effects or shadows change.
+        const now_ = LEVELS[lv].dpr * sc;
+        usePerf.setState({ scale: Math.max(SCALE_MIN, Math.min(1, +(now_ / LEVELS[lv + 1].dpr).toFixed(2))) });
         setLevel(lv + 1);
         lastChange = now;
         good = 0;

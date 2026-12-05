@@ -308,14 +308,15 @@ function RideFade() {
   const arrow = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let id = 0;
+    let shown = -1;
     const tick = () => {
-      if (veil.current) {
-        veil.current.style.opacity = String(world.fade);
-        veil.current.style.visibility = world.fade > 0.01 ? "visible" : "hidden";
+      // Only touch the DOM when the fade changes (a style write every frame costs a style recalc every frame).
+      const fade = Math.round(world.fade * 200) / 200;
+      if (veil.current && fade !== shown) {
+        shown = fade;
+        veil.current.style.opacity = String(fade);
+        veil.current.style.visibility = fade > 0.01 ? "visible" : "hidden";
       }
-      // The floor count now lives on the readout inside the cab; this veil is only for scene fades.
-      if (floor.current) floor.current.textContent = "";
-      if (arrow.current) arrow.current.textContent = "";
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
@@ -340,6 +341,7 @@ function Waypoint({ beat }: { beat: string }) {
   const label = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     let id = 0;
+    const last = { op: "", x: -1, y: -1, m: -1 };
     const tick = () => {
       const el = ref.current;
       if (el) {
@@ -347,10 +349,10 @@ function Waypoint({ beat }: { beat: string }) {
         const dist = spot ? Math.hypot(world.px - spot.x, world.py - spot.y, world.pz - spot.z) : 0;
         // Up close the gold glow on the target (and any title in the world) already says where: the pin steps aside.
         const aside = slotBusy.main || slotBusy.callout || (spot && dist < 7);
-        if (!world.markerOn) {
-          el.style.opacity = "0";
+        if (!world.markerOn || aside) {
+          if (last.op !== "0") el.style.opacity = last.op = "0";
         } else {
-          el.style.opacity = aside ? "0" : "1";
+          if (last.op !== "1") el.style.opacity = last.op = "1";
           let x = world.markerSx;
           let y = world.markerSy;
           if (world.markerBehind) {
@@ -359,10 +361,18 @@ function Waypoint({ beat }: { beat: string }) {
           }
           x = Math.min(0.9, Math.max(0.1, x));
           y = Math.min(0.82, Math.max(0.14, y));
-          el.style.left = `${x * 100}%`;
-          el.style.top = `${y * 100}%`;
-          if (label.current) {
-            label.current.textContent = `${Math.max(0, Math.round(dist))} m`;
+          // Moves with transform (no layout), and only when it moved a visible amount.
+          const qx = Math.round(x * 1000);
+          const qy = Math.round(y * 1000);
+          if (qx !== last.x || qy !== last.y) {
+            last.x = qx;
+            last.y = qy;
+            el.style.transform = `translate3d(${qx / 10}vw, ${qy / 10}dvh, 0)`;
+          }
+          const m = Math.max(0, Math.round(dist));
+          if (label.current && m !== last.m) {
+            last.m = m;
+            label.current.textContent = `${m} m`;
           }
         }
       }
@@ -374,7 +384,7 @@ function Waypoint({ beat }: { beat: string }) {
   return (
     <div
       ref={ref}
-      className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center transition-opacity duration-300"
+      className="pointer-events-none absolute top-0 left-0 z-20 -translate-x-1/2 -translate-y-full text-center transition-opacity duration-300 will-change-transform"
     >
       <div className="mx-auto h-7 w-px bg-[#c4a574]" />
       <div className="mx-auto -mt-px h-1.5 w-1.5 rounded-full bg-[#c4a574]" />
@@ -435,8 +445,10 @@ function Hud({
   useEffect(() => {
     const id = window.setInterval(() => {
       setPick(world.choice);
-      if (caption.t > 0) setSpoken({ who: caption.who, text: caption.text });
-      else setSpoken({ who: "", text: "" });
+      // Same caption: hand React the same object, so the whole HUD doesn't re-render eight times a second.
+      const who = caption.t > 0 ? caption.who : "";
+      const text = caption.t > 0 ? caption.text : "";
+      setSpoken((prev) => (prev.who === who && prev.text === text ? prev : { who, text }));
     }, 120);
     return () => window.clearInterval(id);
   }, []);
@@ -457,8 +469,12 @@ function Hud({
 
   useEffect(() => {
     let frame = 0;
+    let odd = false;
     const draw = () => {
       frame = requestAnimationFrame(draw);
+      // The minimap is a small 2D canvas: 30 redraws a second is plenty and leaves the frame to the 3D.
+      odd = !odd;
+      if (odd) return;
       const canvas = map.current;
       if (!canvas) return;
       const ctx = canvas.getContext("2d");

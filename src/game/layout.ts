@@ -124,20 +124,68 @@ export function blocked(x: number, z: number, y: number, radius: number, extra: 
   return false;
 }
 
-export function slide(
-  x: number,
-  z: number,
-  y: number,
-  dx: number,
-  dz: number,
-  radius: number,
-  extra: Box[] = [],
-): { x: number; z: number } {
-  let nx = x + dx;
-  if (blocked(nx, z, y, radius, extra)) nx = x;
-  let nz = z + dz;
-  if (blocked(nx, nz, y, radius, extra)) nz = z;
-  return { x: nx, z: nz };
+const slid = { x: 0, z: 0 };
+/** Which way the last blocked step went round an obstacle (+1 / -1), so it keeps going that way instead of flickering. */
+let lastSide = 1;
+
+/**
+ * Move by (dx, dz), sliding along whatever is in the way. The returned object is reused: read it straight away.
+ *
+ * Straight through if it's clear. Otherwise along one axis (the one carrying more of the move first, so a shallow
+ * angle into a wall keeps its pace instead of alternating axes frame to frame). Against something round or at an
+ * angle, where neither axis is free, the step turns up to 60 degrees to slip round it, preferring the side it took
+ * last time: walking into a pillar or a desk corner glides past instead of sticking or jittering.
+ */
+export function slide(x: number, z: number, y: number, dx: number, dz: number, radius: number, extra: Box[] = []): { x: number; z: number } {
+  slideY = y;
+  slideR = radius;
+  slideExtra = extra;
+  return slideBy(towerHit, x, z, dx, dz);
+}
+
+let slideY = 0;
+let slideR = 0.32;
+let slideExtra: Box[] = [];
+const towerHit = (x: number, z: number) => blocked(x, z, slideY, slideR, slideExtra);
+
+/** slide() against any free-space test (the week's rooms bring their own). */
+export function slideBy(hit: (x: number, z: number) => boolean, x: number, z: number, dx: number, dz: number): { x: number; z: number } {
+  slid.x = x;
+  slid.z = z;
+  if (dx === 0 && dz === 0) return slid;
+  if (!hit(x + dx, z + dz)) {
+    slid.x = x + dx;
+    slid.z = z + dz;
+    return slid;
+  }
+  const xFirst = Math.abs(dx) >= Math.abs(dz);
+  for (const axis of xFirst ? [0, 1] : [1, 0]) {
+    const ax = axis === 0 ? dx : 0;
+    const az = axis === 1 ? dz : 0;
+    if ((ax !== 0 || az !== 0) && !hit(x + ax, z + az)) {
+      slid.x = x + ax;
+      slid.z = z + az;
+      return slid;
+    }
+  }
+  const len = Math.hypot(dx, dz);
+  for (const turn of [0.5, 1.05]) {
+    for (const side of [lastSide, -lastSide]) {
+      const a = turn * side;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      // Rotated, and shortened by how far it turned (the part of the move that still goes the way you meant).
+      const rx = (dx * c - dz * sn) * c;
+      const rz = (dx * sn + dz * c) * c;
+      if (len * c > 1e-4 && !hit(x + rx, z + rz)) {
+        lastSide = side;
+        slid.x = x + rx;
+        slid.z = z + rz;
+        return slid;
+      }
+    }
+  }
+  return slid;
 }
 
 export const DOOR = { x: 0, z: -0.8 };
