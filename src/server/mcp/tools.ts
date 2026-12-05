@@ -62,6 +62,7 @@ const DAY = 86_400_000;
 /* ------------------------------------------------------------------ cleaning customer data */
 
 // C0/C1 controls, zero-width and bidi overrides, line/paragraph separators, BOM.
+// eslint-disable-next-line no-control-regex -- removing control characters is the point
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
 
 /** A customer-entered value, made safe to show as a plain value: one line, no hidden characters, capped. */
