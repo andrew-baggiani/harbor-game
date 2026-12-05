@@ -75,9 +75,10 @@ export type ClientSummary = {
     window_days: number;
     fixed_due_at: string | null;
     /** The training package (short | full | week) and the minutes it asks of each person a year. */
-    package: { id: PackageId; name: string; minutes_per_person_per_year: { game: number; course: number } };
-    add_ons: { new_hire_shift: boolean; two_minute_drills: boolean };
-    phishing_and_email_fraud: "covered";
+    // Always set by clientSummaries; optional in the type so older fixtures and callers still fit.
+    package?: { id: PackageId; name: string; minutes_per_person_per_year: { game: number; course: number } };
+    add_ons?: { new_hire_shift: boolean; two_minute_drills: boolean };
+    phishing_and_email_fraud?: "covered";
   };
 };
 

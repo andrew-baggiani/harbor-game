@@ -365,7 +365,14 @@ async function getClient(data: McpData, a: Args, now: number): Promise<ToolResul
     summary,
     data: {
       client: { ...row, created_at: s.created_at },
-      program: { pace: s.program.pace, window_days: s.program.window_days, fixed_due_at: s.program.fixed_due_at, shifts: s.program.shifts },
+      program: {
+        pace: s.program.pace,
+        window_days: s.program.window_days,
+        fixed_due_at: s.program.fixed_due_at,
+        shifts: s.program.shifts,
+        package: s.program.package,
+        phishing_and_email_fraud: s.program.phishing_and_email_fraud,
+      },
       shifts: prog.shifts,
       as_of: new Date(now).toISOString(),
     },
