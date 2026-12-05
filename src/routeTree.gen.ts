@@ -34,7 +34,11 @@ import { Route as ShiftRouteImport } from './routes/shift'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdminVoicesRouteImport } from './routes/admin.voices'
 import { Route as AiSecurityIndexRouteImport } from './routes/ai-security/index'
+import { Route as AiSecurityAssessmentRouteImport } from './routes/ai-security/assessment'
+import { Route as AiSecurityHandoutRouteImport } from './routes/ai-security/handout'
+import { Route as AiSecurityIncidentRouteImport } from './routes/ai-security/incident'
 import { Route as AiSecurityPolicyBuilderRouteImport } from './routes/ai-security/policy-builder'
+import { Route as AiSecurityToolsRouteImport } from './routes/ai-security/tools'
 import { Route as ApiActivityRouteImport } from './routes/api/activity'
 import { Route as ApiBillingRouteImport } from './routes/api/billing'
 import { Route as ApiBrandRouteImport } from './routes/api/brand'
@@ -196,9 +200,29 @@ const AiSecurityIndexRoute = AiSecurityIndexRouteImport.update({
   path: '/ai-security/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AiSecurityAssessmentRoute = AiSecurityAssessmentRouteImport.update({
+  id: '/ai-security/assessment',
+  path: '/ai-security/assessment',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiSecurityHandoutRoute = AiSecurityHandoutRouteImport.update({
+  id: '/ai-security/handout',
+  path: '/ai-security/handout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiSecurityIncidentRoute = AiSecurityIncidentRouteImport.update({
+  id: '/ai-security/incident',
+  path: '/ai-security/incident',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AiSecurityPolicyBuilderRoute = AiSecurityPolicyBuilderRouteImport.update({
   id: '/ai-security/policy-builder',
   path: '/ai-security/policy-builder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiSecurityToolsRoute = AiSecurityToolsRouteImport.update({
+  id: '/ai-security/tools',
+  path: '/ai-security/tools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiActivityRoute = ApiActivityRouteImport.update({
@@ -402,7 +426,11 @@ export interface FileRoutesByFullPath {
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
   '/admin/voices': typeof AdminVoicesRoute
+  '/ai-security/assessment': typeof AiSecurityAssessmentRoute
+  '/ai-security/handout': typeof AiSecurityHandoutRoute
+  '/ai-security/incident': typeof AiSecurityIncidentRoute
   '/ai-security/policy-builder': typeof AiSecurityPolicyBuilderRoute
+  '/ai-security/tools': typeof AiSecurityToolsRoute
   '/api/activity': typeof ApiActivityRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
@@ -463,7 +491,11 @@ export interface FileRoutesByTo {
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
   '/admin/voices': typeof AdminVoicesRoute
+  '/ai-security/assessment': typeof AiSecurityAssessmentRoute
+  '/ai-security/handout': typeof AiSecurityHandoutRoute
+  '/ai-security/incident': typeof AiSecurityIncidentRoute
   '/ai-security/policy-builder': typeof AiSecurityPolicyBuilderRoute
+  '/ai-security/tools': typeof AiSecurityToolsRoute
   '/api/activity': typeof ApiActivityRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
@@ -527,7 +559,11 @@ export interface FileRoutesById {
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
   '/admin/voices': typeof AdminVoicesRoute
+  '/ai-security/assessment': typeof AiSecurityAssessmentRoute
+  '/ai-security/handout': typeof AiSecurityHandoutRoute
+  '/ai-security/incident': typeof AiSecurityIncidentRoute
   '/ai-security/policy-builder': typeof AiSecurityPolicyBuilderRoute
+  '/ai-security/tools': typeof AiSecurityToolsRoute
   '/api/activity': typeof ApiActivityRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
@@ -592,7 +628,11 @@ export interface FileRouteTypes {
     | '/shift'
     | '/terms'
     | '/admin/voices'
+    | '/ai-security/assessment'
+    | '/ai-security/handout'
+    | '/ai-security/incident'
     | '/ai-security/policy-builder'
+    | '/ai-security/tools'
     | '/api/activity'
     | '/api/billing'
     | '/api/brand'
@@ -653,7 +693,11 @@ export interface FileRouteTypes {
     | '/shift'
     | '/terms'
     | '/admin/voices'
+    | '/ai-security/assessment'
+    | '/ai-security/handout'
+    | '/ai-security/incident'
     | '/ai-security/policy-builder'
+    | '/ai-security/tools'
     | '/api/activity'
     | '/api/billing'
     | '/api/brand'
@@ -716,7 +760,11 @@ export interface FileRouteTypes {
     | '/shift'
     | '/terms'
     | '/admin/voices'
+    | '/ai-security/assessment'
+    | '/ai-security/handout'
+    | '/ai-security/incident'
     | '/ai-security/policy-builder'
+    | '/ai-security/tools'
     | '/api/activity'
     | '/api/billing'
     | '/api/brand'
@@ -780,7 +828,11 @@ export interface RootRouteChildren {
   ShiftRoute: typeof ShiftRoute
   TermsRoute: typeof TermsRoute
   AdminVoicesRoute: typeof AdminVoicesRoute
+  AiSecurityAssessmentRoute: typeof AiSecurityAssessmentRoute
+  AiSecurityHandoutRoute: typeof AiSecurityHandoutRoute
+  AiSecurityIncidentRoute: typeof AiSecurityIncidentRoute
   AiSecurityPolicyBuilderRoute: typeof AiSecurityPolicyBuilderRoute
+  AiSecurityToolsRoute: typeof AiSecurityToolsRoute
   ApiActivityRoute: typeof ApiActivityRoute
   ApiBillingRoute: typeof ApiBillingRoute
   ApiBrandRoute: typeof ApiBrandRoute
@@ -992,11 +1044,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AiSecurityIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ai-security/assessment': {
+      id: '/ai-security/assessment'
+      path: '/ai-security/assessment'
+      fullPath: '/ai-security/assessment'
+      preLoaderRoute: typeof AiSecurityAssessmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-security/handout': {
+      id: '/ai-security/handout'
+      path: '/ai-security/handout'
+      fullPath: '/ai-security/handout'
+      preLoaderRoute: typeof AiSecurityHandoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-security/incident': {
+      id: '/ai-security/incident'
+      path: '/ai-security/incident'
+      fullPath: '/ai-security/incident'
+      preLoaderRoute: typeof AiSecurityIncidentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ai-security/policy-builder': {
       id: '/ai-security/policy-builder'
       path: '/ai-security/policy-builder'
       fullPath: '/ai-security/policy-builder'
       preLoaderRoute: typeof AiSecurityPolicyBuilderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-security/tools': {
+      id: '/ai-security/tools'
+      path: '/ai-security/tools'
+      fullPath: '/ai-security/tools'
+      preLoaderRoute: typeof AiSecurityToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/activity': {
@@ -1297,7 +1377,11 @@ const rootRouteChildren: RootRouteChildren = {
   ShiftRoute: ShiftRoute,
   TermsRoute: TermsRoute,
   AdminVoicesRoute: AdminVoicesRoute,
+  AiSecurityAssessmentRoute: AiSecurityAssessmentRoute,
+  AiSecurityHandoutRoute: AiSecurityHandoutRoute,
+  AiSecurityIncidentRoute: AiSecurityIncidentRoute,
   AiSecurityPolicyBuilderRoute: AiSecurityPolicyBuilderRoute,
+  AiSecurityToolsRoute: AiSecurityToolsRoute,
   ApiActivityRoute: ApiActivityRoute,
   ApiBillingRoute: ApiBillingRoute,
   ApiBrandRoute: ApiBrandRoute,
