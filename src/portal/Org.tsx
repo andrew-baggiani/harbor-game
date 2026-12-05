@@ -246,7 +246,7 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
                   <b className="font-semibold text-site-paper">
                     {done} of {people.length}
                   </b>{" "}
-                  finished the program ({d.program.shifts.length} shifts, {pace})
+                  finished the program ({d.program.shifts.length} {d.program.shifts.length === 1 ? "shift" : "shifts"}, {pace})
                   {dueAt ? (
                     <>
                       {". "}

@@ -1,4 +1,10 @@
-import { EXPRESS_BEATS, EXPRESS_ID, EXPRESS_NEXT, EXPRESS_SCENARIOS, EXPRESS_VARIANTS } from "@/content/week/packages";
+import {
+  EXPRESS_BEATS,
+  EXPRESS_ID,
+  EXPRESS_NEXT,
+  EXPRESS_SCENARIOS,
+  EXPRESS_VARIANTS,
+} from "@/content/week/packages";
 
 /**
  * Which cut of Monday is playing: the full night, or Monday Express (src/content/week/packages.ts). Express is a

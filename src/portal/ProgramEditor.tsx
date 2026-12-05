@@ -101,7 +101,7 @@ export function ProgramEditor({
                 ))}
               </ul>
               <label className="mt-5 block text-sm font-semibold" htmlFor="window">
-                Each person finishes {draft.package === "full" ? "each shift" : "within"}
+                {draft.package === "full" ? "Each shift is due" : "Each person finishes within"}
               </label>
               <select
                 id="window"

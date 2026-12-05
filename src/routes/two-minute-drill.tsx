@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { weekScenarios } from "@/content/week";
 import { DRILL_ID, drillScenarioFor } from "@/content/week/packages";
 import { checkLearner, logDecision, newShiftRun } from "@/game/telemetry";
@@ -8,7 +8,9 @@ import { checkLearner, logDecision, newShiftRun } from "@/game/telemetry";
 // scoring as in its shift, recorded on the learner's training record under the "drill" shift. Not a completion and
 // never required. Minimal version: a card with the prompt and the choices; the debrief shows after the pick.
 export const Route = createFileRoute("/two-minute-drill")({
-  validateSearch: (s: Record<string, unknown>) => ({ m: typeof s.m === "number" && s.m >= 1 && s.m <= 12 ? s.m : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    m: typeof s.m === "number" && s.m >= 1 && s.m <= 12 ? s.m : undefined,
+  }),
   head: () => ({ meta: [{ title: "Two-minute drill · Dry Run Cyber" }] }),
   component: DrillPage,
 });
@@ -26,12 +28,14 @@ function DrillPage() {
 function Drill({ month }: { month: number }) {
   const id = drillScenarioFor(month);
   const scenario = weekScenarios.find((s) => s.id === id)!;
-  const options = useMemo(() => [...scenario.choices].sort(() => Math.random() - 0.5), [scenario]);
+  // Shuffled after mount, so the server render and the first client render agree.
+  const [options, setOptions] = useState(scenario.choices);
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
+    setOptions([...scenario.choices].sort(() => Math.random() - 0.5));
     newShiftRun();
     void checkLearner();
-  }, []);
+  }, [scenario]);
   const choice = options.find((o) => o.id === picked);
   const best = [...scenario.choices].sort((a, b) => b.score - a.score)[0]!;
   const name = new Date(2026, month - 1, 1).toLocaleString("en-US", { month: "long" });
@@ -45,7 +49,9 @@ function Drill({ month }: { month: number }) {
         <p className="mt-6 font-game text-xs tracking-[0.2em] text-[#a8a59c] uppercase">
           {scenario.prompt.who} · {scenario.prompt.role}
         </p>
-        <h1 className="mt-2 font-display text-3xl leading-snug sm:text-4xl">{scenario.prompt.text}</h1>
+        <h1 className="mt-2 font-display text-3xl leading-snug sm:text-4xl">
+          {scenario.prompt.text}
+        </h1>
         <p className="mt-6 text-sm text-[#a8a59c]">One decision. What do you do?</p>
         <div className="mt-3 grid gap-2">
           {options.map((o) => {
@@ -60,7 +66,11 @@ function Drill({ month }: { month: number }) {
                   logDecision(o.id, DRILL_ID);
                 }}
                 className={`rounded-xl border px-4 py-3 text-left ${
-                  state === "right" ? "border-[#7fd6a8] bg-[#0d1f18]" : state === "wrong" ? "border-[#ff7a66] bg-[#2a0f0f]" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"
+                  state === "right"
+                    ? "border-[#7fd6a8] bg-[#0d1f18]"
+                    : state === "wrong"
+                      ? "border-[#ff7a66] bg-[#2a0f0f]"
+                      : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"
                 }`}
               >
                 {o.label}
@@ -71,7 +81,15 @@ function Drill({ month }: { month: number }) {
         {choice && (
           <div className="mt-5 space-y-3 text-[#d8d2c4]">
             <p>
-              <span className={choice.score >= 100 ? "text-[#8fe0b4]" : choice.ok ? "text-[#f0cf7a]" : "text-[#ff9c8a]"}>
+              <span
+                className={
+                  choice.score >= 100
+                    ? "text-[#8fe0b4]"
+                    : choice.ok
+                      ? "text-[#f0cf7a]"
+                      : "text-[#ff9c8a]"
+                }
+              >
                 {choice.score >= 100 ? "Good call. " : choice.ok ? "Partly right. " : "Not safe. "}
               </span>
               {choice.debrief}
@@ -83,10 +101,15 @@ function Drill({ month }: { month: number }) {
                 <p className="mt-1 text-[15px] text-[#cfe9db]">{best.debrief}</p>
               </div>
             )}
-            <p className="text-sm text-[#a8a59c]">That's this month's drill. It's on your training record.</p>
+            <p className="text-sm text-[#a8a59c]">
+              That's this month's drill. It's on your training record.
+            </p>
           </div>
         )}
-        <Link to="/week" className="mt-10 inline-block text-sm text-[#a8a59c] underline underline-offset-4">
+        <Link
+          to="/week"
+          className="mt-10 inline-block text-sm text-[#a8a59c] underline underline-offset-4"
+        >
           Back to the week
         </Link>
       </div>

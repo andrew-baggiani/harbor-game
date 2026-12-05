@@ -46,9 +46,21 @@ export const NEWHIRE_DAYS = 7;
  * sign-in push). The one whose payoff isn't in the cut (holding the door pays off at the clean desk) is dropped.
  */
 export const EXPRESS_BEATS = ["door", "mail", "signin", "usb", "maya"] as const;
-export const EXPRESS_SCENARIOS = ["MON-01-tailgate", "MON-02-phishing", "MON-07-signin", "MON-04-usb", "MON-05-wire"] as const;
+export const EXPRESS_SCENARIOS = [
+  "MON-01-tailgate",
+  "MON-02-phishing",
+  "MON-07-signin",
+  "MON-04-usb",
+  "MON-05-wire",
+] as const;
 /** Where Monday's story goes next after each beat in the cut (Monday's own `next`, with the skipped beats removed). */
-export const EXPRESS_NEXT: Record<string, string> = { door: "lobby", mail: "signin", signin: "usb", usb: "maya", maya: "down" };
+export const EXPRESS_NEXT: Record<string, string> = {
+  door: "lobby",
+  mail: "signin",
+  signin: "usb",
+  usb: "maya",
+  maya: "down",
+};
 /**
  * Variants pinned in the cut. The inbox shows one phish a run; in Monday Express it's always the lookalike CFO
  * asking for payment (gift cards), so every Short Shift learner gets a lookalike-sender email that is also a
@@ -56,13 +68,24 @@ export const EXPRESS_NEXT: Record<string, string> = { door: "lobby", mail: "sign
  */
 export const EXPRESS_VARIANTS: Record<string, number> = { "MON-02-phishing": 0 };
 /** The click-through keeps its own short check: one question per beat in the cut, drawn from Monday's pool. */
-export const EXPRESS_CHECK_SKILLS = ["physical-social-engineering", "phishing", "login-monitoring", "removable-media", "payment-fraud"] as const;
+export const EXPRESS_CHECK_SKILLS = [
+  "physical-social-engineering",
+  "phishing",
+  "login-monitoring",
+  "removable-media",
+  "payment-fraud",
+] as const;
 
 /**
  * The new-hire shift: four existing week beats a new starter needs in their first week, played in the week's
  * own engine. ~10 minutes. Same scenarios, answers and scoring as Tuesday, Wednesday and Friday.
  */
-export const NEWHIRE_SCENARIOS = ["TUE-03-shadow", "WED-03-ai", "FRI-02-report", "TUE-04-badge"] as const;
+export const NEWHIRE_SCENARIOS = [
+  "TUE-03-shadow",
+  "WED-03-ai",
+  "FRI-02-report",
+  "TUE-04-badge",
+] as const;
 
 /** One existing decision a month for the two-minute drill (month 1 = January). Email and payment fraud lead. */
 export const DRILL_SCENARIOS = [
@@ -106,19 +129,39 @@ const MON_INBOX_EXPRESS: PhishItem = {
   scenario: "MON-02-phishing",
   shift: EXPRESS_ID,
   kinds: ["email-lure", "payment-email"],
-  label: "Lookalike-sender email from the \"CFO\" asking for payment in gift cards (BEC)",
+  label: 'Lookalike-sender email from the "CFO" asking for payment in gift cards (BEC)',
 };
-const MON_WIRE_EXPRESS: PhishItem = { scenario: "MON-05-wire", shift: EXPRESS_ID, kinds: ["payment-request"], label: "CFO wire request that \"has to go out now\"" };
+const MON_WIRE_EXPRESS: PhishItem = {
+  scenario: "MON-05-wire",
+  shift: EXPRESS_ID,
+  kinds: ["payment-request"],
+  label: 'CFO wire request that "has to go out now"',
+};
 const MON_INBOX: PhishItem = {
   scenario: "MON-02-phishing",
   shift: "monday",
   kinds: ["email-lure", "payment-email"],
-  label: "Inbox phish: a lookalike \"CFO\" asking for payment, or a credential phish",
+  label: 'Inbox phish: a lookalike "CFO" asking for payment, or a credential phish',
 };
 const MON_WIRE: PhishItem = { ...MON_WIRE_EXPRESS, shift: "monday" };
-const MON_MISDIRECT: PhishItem = { scenario: "MON-08-misdirect", shift: "monday", kinds: ["email-lure"], label: "Autocomplete sends customer data to a lookalike address" };
-const TUE_INVOICE: PhishItem = { scenario: "TUE-01-invoice", shift: "tuesday", kinds: ["payment-email"], label: "Supplier bank-change email from a lookalike address" };
-const THU_VOICE: PhishItem = { scenario: "THU-03-voice", shift: "thursday", kinds: ["payment-request"], label: "Deepfake voice asking for a payment" };
+const MON_MISDIRECT: PhishItem = {
+  scenario: "MON-08-misdirect",
+  shift: "monday",
+  kinds: ["email-lure"],
+  label: "Autocomplete sends customer data to a lookalike address",
+};
+const TUE_INVOICE: PhishItem = {
+  scenario: "TUE-01-invoice",
+  shift: "tuesday",
+  kinds: ["payment-email"],
+  label: "Supplier bank-change email from a lookalike address",
+};
+const THU_VOICE: PhishItem = {
+  scenario: "THU-03-voice",
+  shift: "thursday",
+  kinds: ["payment-request"],
+  label: "Deepfake voice asking for a payment",
+};
 
 /* ------------------------------------------------------------------ the packages */
 
@@ -211,7 +254,7 @@ export const EXTRAS = [
     id: "drills" as const,
     label: "Two-minute drills",
     minutes: 2,
-    note: "One decision a month, like \"Try one decision\" on our home page. Recorded on each person's training record. Not required for completion.",
+    note: 'One decision a month, like "Try one decision" on our home page. Recorded on each person\'s training record. Not required for completion.',
   },
 ];
 export type ExtraId = (typeof EXTRAS)[number]["id"];

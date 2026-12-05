@@ -38,7 +38,8 @@ export function PackagePicker({
               {p.name} {on ? <Check size={16} /> : null}
             </span>
             <span className="mt-1 text-2xl font-bold tabular-nums">
-              ~{p.id === "week" ? `${Math.max(45, mins)}+` : mins} <span className="text-sm font-normal text-site-dim">min per person a year</span>
+              ~{p.id === "week" ? `${Math.max(45, mins)}+` : mins}{" "}
+              <span className="text-sm font-normal text-site-dim">min per person a year</span>
             </span>
             <span className="mt-1 text-sm text-site-dim">{p.audience}</span>
             {compact ? null : (

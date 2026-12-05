@@ -123,7 +123,7 @@ function WeekHub() {
         </p>
         {plan && (
           <p className="mt-4 max-w-xl rounded-xl border border-[#c4a574]/30 bg-[#c4a574]/[0.06] px-4 py-3 text-sm text-[#d8d2c4]">
-            Your training: {plan.program.shifts.length} shifts, about {Math.round(programMinutes(plan.program, mode) / 5) * 5} minutes in all,{" "}
+            Your training: {plan.program.shifts.length} {plan.program.shifts.length === 1 ? "shift" : "shifts"}, about {Math.round(programMinutes(plan.program, mode) / 5) * 5} minutes in all,{" "}
             {plan.program.package && plan.program.package !== "week"
               ? packageDef(plan.program.package).name
               : PACES.find((p) => p.id === plan.program.pace)!.label.toLowerCase()}
