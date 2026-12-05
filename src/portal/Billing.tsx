@@ -71,7 +71,7 @@ export function BillingCard({ orgId, partnerId }: { orgId?: string; partnerId?: 
   const msp = !!partnerId;
 
   return (
-    <Panel className="mt-7">
+    <Panel>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PanelHead
           title="Billing"

@@ -153,7 +153,8 @@ export async function approvePartner(db: D1Database, env: Env, origin: string, l
   const company = lead.company ?? lead.email.split("@")[1];
   const partnerId = newId("p_");
   const nfrOrg = newId("o_");
-  const t = now();
+  // Rows in partners, orgs and memberships are in milliseconds everywhere else (program schedules read them).
+  const t = Date.now();
   await db.batch([
     db.prepare("INSERT INTO partners (id, name, created_at) VALUES (?, ?, ?)").bind(partnerId, company, t),
     db
@@ -188,7 +189,8 @@ export async function startLeadTrial(db: D1Database, env: Env, origin: string, l
   if (!lead) return { error: "No such sign-up." };
   const user = await findOrCreateUser(db, lead.email);
   const orgId = newId("o_");
-  const t = now();
+  // Rows in partners, orgs and memberships are in milliseconds everywhere else (program schedules read them).
+  const t = Date.now();
   await db.batch([
     db
       .prepare("INSERT INTO orgs (id, name, domain, created_at) VALUES (?, ?, ?, ?)")

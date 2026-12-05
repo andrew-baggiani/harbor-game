@@ -180,6 +180,24 @@ export function Pill({ tone = "dim", children, dot = false }: { tone?: Tone; chi
   );
 }
 
+/** A status chip that pops once when its label changes (someone finishes, a date passes). Still with reduced motion. */
+export function StatusPill({ tone, children }: { tone: Tone; children: ReactNode }) {
+  const label = typeof children === "string" ? children : "";
+  const prev = useRef(label);
+  const [pop, setPop] = useState(0);
+  useEffect(() => {
+    if (prev.current !== label) setPop((n) => n + 1);
+    prev.current = label;
+  }, [label]);
+  return (
+    <span key={pop} className={pop ? "pill-pop inline-flex" : "inline-flex"}>
+      <Pill tone={tone} dot>
+        {children}
+      </Pill>
+    </span>
+  );
+}
+
 export function LiveDot({ label = "Live" }: { label?: string }) {
   return (
     <span className="inline-flex items-center gap-2 text-[13px] text-site-mist">
@@ -195,15 +213,166 @@ export function Panel({ children, className = "", as: As = "section" }: { childr
   return <As className={`panel ${className}`}>{children}</As>;
 }
 
-export function PanelHead({ title, hint, action }: { title: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+export function PanelHead({ title, hint, action, eyebrow }: { title: ReactNode; hint?: ReactNode; action?: ReactNode; eyebrow?: string }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-[17px] font-bold tracking-[-0.005em]">{title}</h2>
+        {eyebrow ? <Hud className="mb-1 block">{eyebrow}</Hud> : null}
+        <h2 className="text-[17px] font-bold">{title}</h2>
         {hint ? <p className="mt-0.5 text-sm text-site-dim">{hint}</p> : null}
       </div>
       {action}
     </div>
+  );
+}
+
+/** Small uppercase label in the game's HUD voice. */
+export function Hud({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <span className={`hud text-site-mist ${className}`}>{children}</span>;
+}
+
+/** True after the first paint: lets bars and rings fill from empty instead of appearing full. */
+export function useMounted() {
+  const [m, setM] = useState(false);
+  useEffect(() => {
+    const t = requestAnimationFrame(() => setM(true));
+    return () => cancelAnimationFrame(t);
+  }, []);
+  return m;
+}
+
+/** A number that counts up to its value the first time it shows. Reduced motion: shows the value. */
+export function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const first = useRef(true);
+  useEffect(() => {
+    const from = first.current ? 0 : shown;
+    first.current = false;
+    if (from === value || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setShown(value);
+    let raf = 0;
+    const start = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / 700);
+      setShown(Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return <>{shown}</>;
+}
+
+/** One figure in a hero's row of stats. */
+export function Stat({ label, value, sub, live, hint }: { label: string; value: number | string | null; sub?: string; live?: boolean; hint?: string }) {
+  return (
+    <div className="rounded-2xl border border-white/[0.07] bg-black/25 px-4 py-3 backdrop-blur-sm" title={hint}>
+      <dt className="flex items-center gap-2">
+        <Hud>{label}</Hud>
+        {live ? <span className="live-dot !h-1.5 !w-1.5" aria-hidden="true" /> : null}
+      </dt>
+      <dd className="num mt-1.5 text-[26px] font-extrabold leading-none sm:text-[28px]">
+        {value === null ? <span className="text-site-dim">–</span> : typeof value === "number" ? <CountUp value={value} /> : value}
+        {sub ? <span className="ml-1.5 text-sm font-semibold text-site-dim">{sub}</span> : null}
+      </dd>
+    </div>
+  );
+}
+
+/** Finished / under way / not started, as one bar. Fills from empty on first paint. */
+export function Meter({ parts, total, className = "h-2", label }: { parts: { n: number; className: string }[]; total: number; className?: string; label?: string }) {
+  const on = useMounted();
+  return (
+    <div className={`meter flex overflow-hidden rounded-full bg-white/[0.06] ${className}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {parts.map((p, i) => (
+        <span key={i} className={p.className} style={{ width: on && total ? `${(p.n / total) * 100}%` : 0 }} />
+      ))}
+    </div>
+  );
+}
+
+/** What's missing here, and the one thing to do about it. */
+export function EmptyState({ icon, title, children, action, compact }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode; compact?: boolean }) {
+  return (
+    <div className={`flex flex-col items-center text-center ${compact ? "rounded-2xl border border-dashed border-white/10 px-5 py-8" : "panel px-6 py-12 sm:py-14"}`}>
+      {icon ? <span className="grid h-14 w-14 place-items-center rounded-2xl bg-site-violet/15 text-site-violet-hi">{icon}</span> : null}
+      <h3 className={`${icon ? "mt-4" : ""} ${compact ? "text-base" : "text-xl"} font-bold`}>{title}</h3>
+      {children ? <div className="mt-2 max-w-sm text-[15px] leading-relaxed text-site-mist">{children}</div> : null}
+      {action ? <div className="mt-6">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Something didn't load: say so plainly and offer another go. */
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="panel max-w-xl" role="alert">
+      <div className="flex items-start gap-4">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-site-alarm/15 font-bold text-site-alarm">!</span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold">This didn't load</h2>
+          <p className="mt-1 text-site-mist">{message}</p>
+          {onRetry ? (
+            <button type="button" className={`${btn.ghost} mt-4`} onClick={onRetry}>
+              Try again
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`skel ${className}`} aria-hidden="true" />;
+}
+
+/**
+ * A button that asks once before doing something that emails people. First click arms it; the second sends.
+ * Escape or a few seconds of nothing puts it back.
+ */
+export function ConfirmButton({ children, confirm, onConfirm, className }: { children: ReactNode; confirm: string; onConfirm: () => Promise<void> | void; className: string }) {
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(false), 6000);
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setArmed(false);
+    window.addEventListener("keydown", k);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("keydown", k);
+    };
+  }, [armed]);
+  if (!armed)
+    return (
+      <button type="button" className={className} onClick={() => setArmed(true)}>
+        {children}
+      </button>
+    );
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        autoFocus
+        disabled={busy}
+        className={className}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await onConfirm();
+          } finally {
+            setBusy(false);
+            setArmed(false);
+          }
+        }}
+      >
+        <Check size={16} /> {busy ? "Sending…" : confirm}
+      </button>
+      <button type="button" className={btn.quiet} onClick={() => setArmed(false)}>
+        Cancel
+      </button>
+    </span>
   );
 }
 
@@ -295,25 +464,35 @@ export const useToast = () => useContext(ToastCtx);
 
 export function ToastHost({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
-  const push = useCallback((text: string, tone: "ok" | "err" = "ok") => {
-    const id = Date.now() + Math.random();
-    setItems((xs) => [...xs, { id, text, tone }]);
-    window.setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 4200);
-  }, []);
+  const drop = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
+  const push = useCallback(
+    (text: string, tone: "ok" | "err" = "ok") => {
+      const id = Date.now() + Math.random();
+      setItems((xs) => [...xs.slice(-2), { id, text, tone }]);
+      // Errors stay long enough to read twice.
+      window.setTimeout(() => drop(id), tone === "err" ? 8000 : 4200);
+    },
+    [drop],
+  );
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-6" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-6" aria-live="polite">
         {items.map((t) => (
           <div
             key={t.id}
             role={t.tone === "err" ? "alert" : "status"}
-            className="toast pointer-events-auto flex items-center gap-3 rounded-2xl border border-white/10 bg-[#1b2030]/95 px-4 py-3 text-[15px] shadow-2xl backdrop-blur"
+            className={`toast pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border bg-[#1b2030]/95 py-3 pl-4 pr-2 text-[15px] leading-snug shadow-2xl backdrop-blur ${t.tone === "err" ? "border-site-alarm/30" : "border-white/10"}`}
           >
-            <span className={`grid h-6 w-6 place-items-center rounded-full ${t.tone === "err" ? "bg-site-alarm/20 text-site-alarm" : "bg-site-mint/15 text-site-mint"}`}>
-              {t.tone === "err" ? "!" : <Check />}
+            <span className={`mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full ${t.tone === "err" ? "bg-site-alarm/20 text-site-alarm" : "bg-site-mint/15 text-site-mint"}`}>
+              {t.tone === "err" ? "!" : <Check size={15} />}
             </span>
-            {t.text}
+            <span className="min-w-0 flex-1 pt-0.5">{t.text}</span>
+            <button type="button" aria-label="Dismiss" onClick={() => drop(t.id)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-site-dim transition hover:bg-white/10 hover:text-site-paper">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
           </div>
         ))}
       </div>
@@ -349,3 +528,7 @@ export const Menu = (p: IconProps) => <I {...p} d="M4 7h16M4 12h16M4 17h16" />;
 export const Out = (p: IconProps) => <I {...p} d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />;
 export const Lock = (p: IconProps) => <I {...p} d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />;
 export const Copy = (p: IconProps) => <I {...p} d="M9 9h10v10H9zM5 15V5h10" />;
+export const Alert = (p: IconProps) => <I {...p} d="M12 4l9 16H3zM12 10v4M12 17.5v.01" />;
+export const Clock = (p: IconProps) => <I {...p} d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />;
+export const Palette = (p: IconProps) => <I {...p} d="M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.6 0-1.3-1-1.4-1-2.6 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2zM7.5 12h.01M9.5 8h.01M14.5 8h.01" />;
+export const File = (p: IconProps) => <I {...p} d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7zM14 3v4h4M9 13h6M9 17h4" />;

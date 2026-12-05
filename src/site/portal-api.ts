@@ -47,7 +47,7 @@ export type PartnerOrg = {
   lastActive: number | null;
   dueAt: number | null;
 };
-export type Activity = { id: string; kind: string; scenarioId: string | null; good: boolean | null; ts: number; orgId: string; orgName: string; who: string };
+export type Activity = { id: string; kind: string; shift?: string; scenarioId: string | null; good: boolean | null; ts: number; orgId: string; orgName: string; who: string };
 export type LeaderRow = { rank?: number; name: string; score: number; complete: boolean; you: boolean };
 export type Board = { enabled: boolean; isAdmin: boolean; rows: LeaderRow[] };
 

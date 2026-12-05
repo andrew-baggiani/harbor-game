@@ -228,9 +228,34 @@ html:has(.site) { scroll-behavior: smooth; }
   color: var(--color-site-paper);
   -webkit-font-smoothing: antialiased;
 }
-.portal .num { font-variant-numeric: tabular-nums; font-stretch: 112%; letter-spacing: -0.02em; }
+.portal .num { font-family: var(--font-site); font-variant-numeric: tabular-nums; font-stretch: 112%; letter-spacing: -0.02em; }
 .portal .display { font-family: var(--font-site); letter-spacing: -0.015em; }
-.portal :focus-visible { outline: 2px solid var(--color-site-violet-hi); outline-offset: 2px; border-radius: 10px; }
+.portal :focus-visible { outline: 2px solid var(--color-site-mint); outline-offset: 2px; border-radius: 10px; }
+/* The portal speaks the site's three voices: Figtree to read, Archivo (wide) for headings and numbers, and the game's
+   HUD face (Barlow Condensed) for buttons and small labels. */
+.portal { font-family: var(--font-text); }
+.portal :is(h1, h2, h3) { font-family: var(--font-site); font-stretch: 108%; letter-spacing: -0.01em; text-wrap: balance; }
+.portal :is(p, li, dd) { text-wrap: pretty; }
+.portal .btn { font-family: var(--font-game); font-weight: 600; text-transform: uppercase; letter-spacing: 0.075em; font-size: 15px; line-height: 1.2; }
+.portal .btn.text-sm { font-size: 14px; }
+.portal .hud { font-family: var(--font-game); font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; font-size: 12.5px; line-height: 1.25; }
+.portal input, .portal textarea, .portal select { font-family: var(--font-text); }
+@media (max-width: 639px) { .portal .btn { min-height: 44px; } }
+
+/* Progress bars fill from empty on first paint, and glide when a number changes. */
+.meter > span { transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+/* A status chip that changes (someone finishes, a date passes) pops once so the eye catches it. */
+.pill-pop { animation: pill-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes pill-pop { 0% { transform: scale(0.85); opacity: 0.4; } 60% { transform: scale(1.06); } }
+/* Loading placeholders: a slow sheen instead of a blink. */
+.skel { position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.04); border-radius: 14px; }
+.skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent); animation: skel 1.6s ease-in-out infinite; }
+@keyframes skel { to { transform: translateX(100%); } }
+.fade-up { animation: rise 0.45s var(--ease-smooth) both; }
+@media (prefers-reduced-motion: reduce) {
+  .meter > span { transition: none; }
+  .pill-pop, .skel::after, .fade-up { animation: none; }
+}
 
 .panel {
   position: relative;
