@@ -26,7 +26,7 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
-          "First-person security awareness training for MSPs. A week of night shifts, role tracks and monthly reminders, every decision mapped to compliance controls.",
+          "First-person security awareness training your team actually plays. A week of night shifts, role tracks and monthly reminders, every decision mapped to compliance controls.",
       },
       { property: "og:image", content: "https://dryruncyber.com/og.jpg" },
       { property: "og:url", content: "https://dryruncyber.com/" },
@@ -85,19 +85,18 @@ function Hero({ phone }: { phone: boolean | null }) {
         <div>
           <p className="hud-chip mb-7 text-[13px] sm:mb-9 sm:text-[15px]">
             <kbd>New</kbd>
-            First-person security training for MSPs
+            First-person security training
           </p>
           <FitHeadline />
           <p className="mt-5 max-w-[32rem] text-[17px] leading-relaxed text-site-mist sm:mt-7 sm:text-lg">
             <span className="sm:hidden">
-              A game your clients' employees actually play, with every decision recorded against the
-              controls they're audited on.
+              A game your team actually plays, with every decision recorded against the controls
+              you're audited on.
             </span>
             <span className="hidden sm:inline">
-              A game your clients' employees actually play, not a video they mute in another tab. A
-              week of night shifts built on real attacks, playable in 3D or as a quick
-              click-through, and every decision recorded against the controls your clients are
-              audited on.
+              A game your team actually plays, not a video they mute in another tab. A week of night
+              shifts built on real attacks, playable in 3D or as a quick click-through, with every
+              decision recorded against the controls you're audited on.
             </span>
           </p>
           <div className="-mx-6 mt-8 sm:hidden">
@@ -105,10 +104,10 @@ function Hero({ phone }: { phone: boolean | null }) {
           </div>
           <div className="mt-7 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
             <a
-              href="/partners"
+              href="/pricing#trial"
               className={`${btn.primary} w-full justify-center !px-6 !py-3 text-base sm:w-auto sm:!py-3.5`}
             >
-              Apply for partner access <Arrow size={17} />
+              Start free trial <Arrow size={17} />
             </a>
             <a
               href="#night"
@@ -117,13 +116,22 @@ function Hero({ phone }: { phone: boolean | null }) {
               See what's in a shift
             </a>
           </div>
+          <p className="mt-4 text-[15px] text-site-mist">
+            Run IT for other businesses?{" "}
+            <a
+              href="/partners"
+              className="text-site-paper underline decoration-white/25 underline-offset-4 transition hover:decoration-white/70"
+            >
+              See the partner program
+            </a>
+          </p>
           <a
             href="#evidence-title"
             className="group mt-8 block max-w-[34rem]"
             aria-label="Mapped frameworks: see a sample record"
           >
             <span className="text-[13px] text-site-dim transition group-hover:text-site-paper">
-              Every decision maps to the controls your clients are audited on
+              Every decision maps to the controls you're audited on
             </span>
             <span className="mt-2.5 flex flex-wrap gap-2">
               {["NIST 800-53", "NIST 800-171", "CMMC L2", "HIPAA", "CIS v8.1", "NIST CSF 2.0"].map(
@@ -881,8 +889,8 @@ function Evidence() {
             </a>
           </div>
           <p className="mt-6 max-w-[30rem] text-[15px] leading-relaxed text-site-dim">
-            Records hold work email, choices and scores, nothing else, and only the client's admins
-            and their MSP can see them.{" "}
+            Records hold work email, choices and scores, nothing else, and only your admins, and
+            your MSP if you have one, can see them.{" "}
             <a
               href="/privacy"
               className="text-site-paper underline decoration-white/25 underline-offset-4"
@@ -962,7 +970,7 @@ function HowItWorks() {
                 The decisions under the gold light. Each one is a real situation with a right call.
               </li>
               <li>
-                Every choice, its outcome, the time, and the controls it maps to, in the client's
+                Every choice, its outcome, the time, and the controls it maps to, in each person's
                 training record.
               </li>
               <li>

@@ -141,7 +141,7 @@ function CoveragePage() {
         <section className="aurora mt-24 p-8 sm:p-10">
           <h2 className="text-2xl font-bold" style={{ fontStretch: "112%" }}>Need this mapped to a framework that isn't here?</h2>
           <p className="mt-3 max-w-[40rem] leading-relaxed text-site-mist">
-            Tell us what your clients are audited against. Mappings are added as each night of the week ships.
+            Tell us what you're audited against. Mappings are added as each night of the week ships.
           </p>
           <a
             href={CONTACT}
