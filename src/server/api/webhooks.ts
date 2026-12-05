@@ -71,13 +71,8 @@ export function devLocalWebhooks(env: Env): boolean {
   return env.DRC_DEV_LOCAL_WEBHOOKS === "1";
 }
 function isDevLocalUrl(env: Env, url: string): boolean {
-  if (!devLocalWebhooks(env)) return false;
-  try {
-    const u = new URL(url);
-    return (u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "127.0.0.1" || u.hostname === "localhost");
-  } catch {
-    return false;
-  }
+  // Only the literal spelling, so other encodings of loopback (2130706433, 0x7f000001, [::1]) never ride on the flag.
+  return devLocalWebhooks(env) && /^http:\/\/127\.0\.0\.1:\d{2,5}\/[A-Za-z0-9/_-]*$/.test(url.trim());
 }
 
 /**
