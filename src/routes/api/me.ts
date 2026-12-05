@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { context } from "@/server/auth";
+import { context, sessionCookies } from "@/server/auth";
 import { finishedShifts, homeOrg, skipsOrder } from "@/server/db";
 import { canPlay, isOwner } from "@/server/billing";
-import { json } from "@/server/http";
+import { cookieHeaders, json } from "@/server/http";
 import { brandForOrg } from "@/server/brand";
 import { learnerProgram } from "@/server/program";
 
@@ -19,7 +19,8 @@ export const Route = createFileRoute("/api/me")({
         const asked = new URL(request.url).searchParams.get("org");
         const learnerOrg = asked && learnerOrgs.includes(asked) ? asked : learnerOrgs.length ? homeOrg(ctx.access) : null;
         const owner = isOwner(ctx.env, ctx.access);
-        return json({
+        // Signed in under the old cookie name: move the same session to the __Host- cookie and clear the old one.
+        const body = {
           user: { id: user.id, email: user.email },
           canPlay: await canPlay(ctx.db, ctx.env, ctx.access),
           owner,
@@ -40,7 +41,12 @@ export const Route = createFileRoute("/api/me")({
             partnerName: m.partner_name,
             displayName: m.display_name,
           })),
-        });
+        };
+        if (ctx.legacy && ctx.token)
+          return new Response(JSON.stringify(body), {
+            headers: cookieHeaders({ "content-type": "application/json", "cache-control": "no-store" }, sessionCookies(request, ctx.token, ctx.legacy.maxAge)),
+          });
+        return json(body);
       },
     },
   },

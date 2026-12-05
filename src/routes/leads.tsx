@@ -36,7 +36,7 @@ function Leads() {
   const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const out = await api<{ leads: Lead[] }>("/api/leads");
+    const out = await api<{ leads: Lead[] }>("/api/owner/leads");
     setLeads(out.leads);
   }, []);
 
@@ -53,7 +53,7 @@ function Leads() {
     setBusy(lead.id);
     setNote(null);
     try {
-      const out = await api<{ emailed?: boolean; error?: string }>("/api/leads", { action, leadId: lead.id, status, on: action === "founder" ? !lead.founder : undefined });
+      const out = await api<{ emailed?: boolean; error?: string }>("/api/owner/leads", { action, leadId: lead.id, status, on: action === "founder" ? !lead.founder : undefined });
       if (action === "founder") setNote(`${lead.email}: founding price ${lead.founder ? "removed" : "on"}.`);
       else if (action === "declinePartner") setNote(`${lead.email} is declined. Their own seats stay; client pilots stay locked.`);
       else if (action === "confirmPartner")

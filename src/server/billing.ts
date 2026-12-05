@@ -28,8 +28,9 @@ export { TEAM_TIERS, teamTier } from "@/content/pricing";
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
 
+/** The owner's addresses, from the OWNER_EMAILS setting only. Unset means nobody is the owner. */
 export function ownerEmails(env: Env): string[] {
-  return (env.OWNER_EMAILS ?? "dryruncyber@gmail.com")
+  return (env.OWNER_EMAILS ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);

@@ -56,7 +56,9 @@ ${paras(lead)}
 <p style="color:#555">The link works once and expires in ${escapeHtml(within)}. After that, sign in any time at dryruncyber.com/login with this email. If you didn't ask for this, ignore this email.</p>${opts.after ? `\n${paras(opts.after)}` : ""}</div>`;
 
   if (!env.RESEND_API_KEY) {
-    console.log(`[email] link for ${to} (${subject}): ${link}`);
+    // A sign-in link in a log is a sign-in for anyone who can read the log: only ever print it on a local dev server.
+    if (isLocalLink(link)) console.log(`[email] link for ${to} (${subject}): ${link}`);
+    else console.warn(`[email] not sent (no RESEND_API_KEY): ${subject}. The link is not logged.`);
     return { sent: false, provider: "log" };
   }
   const res = await fetch("https://api.resend.com/emails", {
@@ -74,7 +76,7 @@ ${paras(lead)}
 /** A plain notification or confirmation email. Logged instead of sent when Resend isn't set up. */
 export async function sendMail(env: Env, to: string, subject: string, text: string, replyTo?: string, html?: string): Promise<SendResult> {
   if (!env.RESEND_API_KEY) {
-    console.log(`[email] (not sent, no RESEND_API_KEY) to ${to}: ${subject}`);
+    console.log(`[email] (not sent, no RESEND_API_KEY): ${subject}`);
     return { sent: false, provider: "log" };
   }
   const res = await fetch("https://api.resend.com/emails", {
@@ -87,6 +89,16 @@ export async function sendMail(env: Env, to: string, subject: string, text: stri
     return { sent: false, provider: "resend" };
   }
   return { sent: true, provider: "resend" };
+}
+
+/** True when the link points at this machine (wrangler dev), never in production. */
+function isLocalLink(link: string): boolean {
+  try {
+    const h = new URL(link).hostname;
+    return h === "localhost" || h === "127.0.0.1" || h === "[::1]";
+  } catch {
+    return false;
+  }
 }
 
 function escapeHtml(s: string) {

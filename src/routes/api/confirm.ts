@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { cookieHeaders } from "@/server/http";
 import { getDb, getEnv } from "@/server/env";
 import { consumeConfirmation, peekConfirmation } from "@/server/confirm";
 import { confirmPartnerApplication, confirmSelfTrial, confirmWaitlist } from "@/server/leads";
 import { formFields, page } from "@/server/page";
-import { sessionCookie } from "@/server/auth";
+import { sessionCookies } from "@/server/auth";
 
 // GET ?token= shows a "Confirm" page (scanners and link previews only ever GET, so they can't use the link up);
 // POST token= does it: a partner application goes through, or a self-serve trial is created and its admin signed in.
@@ -52,7 +53,7 @@ export const Route = createFileRoute("/api/confirm")({
         // The mailbox owner just proved it's theirs: sign them straight in to their workspace.
         return new Response(null, {
           status: 303,
-          headers: { location: out.next, "set-cookie": sessionCookie(request, out.session.token, out.session.maxAge), "cache-control": "no-store" },
+          headers: cookieHeaders({ location: out.next, "cache-control": "no-store" }, sessionCookies(request, out.session.token, out.session.maxAge)),
         });
       },
     },

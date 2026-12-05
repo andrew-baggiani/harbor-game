@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { context, sessionCookie } from "@/server/auth";
+import { cookieHeaders } from "@/server/http";
+import { context, sessionCookies } from "@/server/auth";
 import { activateMembership, consumeMagicLink, createSession, peekMagicLink } from "@/server/db";
 import { safeNext } from "@/server/http";
 import { audit } from "@/server/audit";
@@ -45,11 +46,7 @@ export const Route = createFileRoute("/api/auth/verify")({
         });
         return new Response(null, {
           status: 303,
-          headers: {
-            location: safeNext(found.next),
-            "set-cookie": sessionCookie(request, session.token, session.maxAge),
-            "cache-control": "no-store",
-          },
+          headers: cookieHeaders({ location: safeNext(found.next), "cache-control": "no-store" }, sessionCookies(request, session.token, session.maxAge)),
         });
       },
     },

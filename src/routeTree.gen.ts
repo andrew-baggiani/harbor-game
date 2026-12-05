@@ -62,7 +62,6 @@ import { Route as ApiOrgRouteImport } from './routes/api/org'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiPartnerRouteImport } from './routes/api/partner'
 import { Route as ApiSpotsRouteImport } from './routes/api/spots'
-import { Route as ApiVoicesRouteImport } from './routes/api/voices'
 import { Route as ApiWorldRouteImport } from './routes/api/world'
 import { Route as CourseShiftIdRouteImport } from './routes/course.$shiftId'
 import { Route as DrillsIndexRouteImport } from './routes/drills.index'
@@ -86,6 +85,8 @@ import { Route as ApiAuthRequestRouteImport } from './routes/api/auth.request'
 import { Route as ApiAuthSignoutRouteImport } from './routes/api/auth.signout'
 import { Route as ApiAuthVerifyRouteImport } from './routes/api/auth.verify'
 import { Route as ApiOauthConsentRouteImport } from './routes/api/oauth.consent'
+import { Route as ApiOwnerLeadsRouteImport } from './routes/api/owner_.leads'
+import { Route as ApiOwnerVoicesRouteImport } from './routes/api/owner_.voices'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe.webhook'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiAuthOauthCallbackRouteImport } from './routes/api/auth.oauth.callback'
@@ -358,11 +359,6 @@ const ApiSpotsRoute = ApiSpotsRouteImport.update({
   path: '/api/spots',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiVoicesRoute = ApiVoicesRouteImport.update({
-  id: '/api/voices',
-  path: '/api/voices',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiWorldRoute = ApiWorldRouteImport.update({
   id: '/api/world',
   path: '/api/world',
@@ -479,6 +475,16 @@ const ApiOauthConsentRoute = ApiOauthConsentRouteImport.update({
   path: '/api/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOwnerLeadsRoute = ApiOwnerLeadsRouteImport.update({
+  id: '/api/owner_/leads',
+  path: '/api/owner/leads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOwnerVoicesRoute = ApiOwnerVoicesRouteImport.update({
+  id: '/api/owner_/voices',
+  path: '/api/owner/voices',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   id: '/api/stripe/webhook',
   path: '/api/stripe/webhook',
@@ -553,7 +559,6 @@ export interface FileRoutesByFullPath {
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/spots': typeof ApiSpotsRoute
-  '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
@@ -578,6 +583,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/oauth/consent': typeof ApiOauthConsentRoute
+  '/api/owner/leads': typeof ApiOwnerLeadsRoute
+  '/api/owner/voices': typeof ApiOwnerVoicesRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -634,7 +641,6 @@ export interface FileRoutesByTo {
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/spots': typeof ApiSpotsRoute
-  '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
@@ -659,6 +665,8 @@ export interface FileRoutesByTo {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/oauth/consent': typeof ApiOauthConsentRoute
+  '/api/owner/leads': typeof ApiOwnerLeadsRoute
+  '/api/owner/voices': typeof ApiOwnerVoicesRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -718,7 +726,6 @@ export interface FileRoutesById {
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/spots': typeof ApiSpotsRoute
-  '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
@@ -743,6 +750,8 @@ export interface FileRoutesById {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/oauth/consent': typeof ApiOauthConsentRoute
+  '/api/owner_/leads': typeof ApiOwnerLeadsRoute
+  '/api/owner_/voices': typeof ApiOwnerVoicesRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -803,7 +812,6 @@ export interface FileRouteTypes {
     | '/api/owner'
     | '/api/partner'
     | '/api/spots'
-    | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
     | '/drills/$drillId'
@@ -828,6 +836,8 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/oauth/consent'
+    | '/api/owner/leads'
+    | '/api/owner/voices'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -884,7 +894,6 @@ export interface FileRouteTypes {
     | '/api/owner'
     | '/api/partner'
     | '/api/spots'
-    | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
     | '/drills/$drillId'
@@ -909,6 +918,8 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/oauth/consent'
+    | '/api/owner/leads'
+    | '/api/owner/voices'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -967,7 +978,6 @@ export interface FileRouteTypes {
     | '/api/owner'
     | '/api/partner'
     | '/api/spots'
-    | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
     | '/drills/$drillId'
@@ -992,6 +1002,8 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/oauth/consent'
+    | '/api/owner_/leads'
+    | '/api/owner_/voices'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -1051,7 +1063,6 @@ export interface RootRouteChildren {
   ApiOwnerRoute: typeof ApiOwnerRoute
   ApiPartnerRoute: typeof ApiPartnerRoute
   ApiSpotsRoute: typeof ApiSpotsRoute
-  ApiVoicesRoute: typeof ApiVoicesRoute
   ApiWorldRoute: typeof ApiWorldRoute
   CourseShiftIdRoute: typeof CourseShiftIdRoute
   LabCastRoute: typeof LabCastRoute
@@ -1071,6 +1082,8 @@ export interface RootRouteChildren {
   ApiAuthSignoutRoute: typeof ApiAuthSignoutRoute
   ApiAuthVerifyRoute: typeof ApiAuthVerifyRoute
   ApiOauthConsentRoute: typeof ApiOauthConsentRoute
+  ApiOwnerLeadsRoute: typeof ApiOwnerLeadsRoute
+  ApiOwnerVoicesRoute: typeof ApiOwnerVoicesRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiAuthOauthCallbackRoute: typeof ApiAuthOauthCallbackRoute
@@ -1450,13 +1463,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSpotsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/voices': {
-      id: '/api/voices'
-      path: '/api/voices'
-      fullPath: '/api/voices'
-      preLoaderRoute: typeof ApiVoicesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/world': {
       id: '/api/world'
       path: '/api/world'
@@ -1618,6 +1624,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/owner_/leads': {
+      id: '/api/owner_/leads'
+      path: '/api/owner/leads'
+      fullPath: '/api/owner/leads'
+      preLoaderRoute: typeof ApiOwnerLeadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/owner_/voices': {
+      id: '/api/owner_/voices'
+      path: '/api/owner/voices'
+      fullPath: '/api/owner/voices'
+      preLoaderRoute: typeof ApiOwnerVoicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/stripe/webhook': {
       id: '/api/stripe/webhook'
       path: '/api/stripe/webhook'
@@ -1744,7 +1764,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOwnerRoute: ApiOwnerRoute,
   ApiPartnerRoute: ApiPartnerRoute,
   ApiSpotsRoute: ApiSpotsRoute,
-  ApiVoicesRoute: ApiVoicesRoute,
   ApiWorldRoute: ApiWorldRoute,
   CourseShiftIdRoute: CourseShiftIdRoute,
   LabCastRoute: LabCastRoute,
@@ -1764,6 +1783,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSignoutRoute: ApiAuthSignoutRoute,
   ApiAuthVerifyRoute: ApiAuthVerifyRoute,
   ApiOauthConsentRoute: ApiOauthConsentRoute,
+  ApiOwnerLeadsRoute: ApiOwnerLeadsRoute,
+  ApiOwnerVoicesRoute: ApiOwnerVoicesRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiAuthOauthCallbackRoute: ApiAuthOauthCallbackRoute,

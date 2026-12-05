@@ -10,7 +10,7 @@ const LINES = new Map((sheet as Line[]).map((l) => [l.id, l]));
 // POST (owner) { id }: records one line from docs/voice-all.json with ElevenLabs and returns the mp3.
 // The key stays in the Worker (secret ELEVENLABS_API_KEY); only lines already in the sheet can be recorded,
 // with their own text and voice, so this can't be used to synthesize anything else.
-export const Route = createFileRoute("/api/voices")({
+export const Route = createFileRoute("/api/owner_/voices")({
   server: {
     handlers: {
       POST: async ({ request }) =>

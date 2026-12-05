@@ -16,7 +16,7 @@ export type D1Database = {
 export type Env = {
   DB?: D1Database;
   RESEND_API_KEY?: string;
-  /** Comma-separated emails that can see leads and approve partners. Defaults to the company inbox. */
+  /** Comma-separated emails that can see leads and approve partners. Required: unset, nobody has owner access. */
   OWNER_EMAILS?: string;
   /** Stripe restricted key (rk_…) and webhook signing secret (whsec_…). Set as Worker secrets. */
   STRIPE_SECRET_KEY?: string;

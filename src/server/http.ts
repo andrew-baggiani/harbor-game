@@ -22,3 +22,10 @@ export function isLocal(request: Request): boolean {
 
 /** Only same-site relative paths are allowed as post-login destinations (see src/lib/safe-next.ts). */
 export { safeNext } from "@/lib/safe-next";
+
+/** Response headers with several Set-Cookie values. */
+export function cookieHeaders(base: Record<string, string>, cookies: string[]): Headers {
+  const h = new Headers(base);
+  for (const c of cookies) h.append("set-cookie", c);
+  return h;
+}
