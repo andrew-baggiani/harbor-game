@@ -229,7 +229,7 @@ export const useHarbor = create<HarborStore>((set, get) => ({
       who: string,
       text: string,
       seconds: number,
-      cue: { title: string; sub: string; at: { x: number; y: number; z: number } },
+      cue: { title: string; sub: string; at: { x: number; y: number; z: number }; fx?: string },
     ) =>
       after(seconds, () => {
         nightLog.push({ minute: get().minute, kind: "fallout", who, text });
@@ -237,6 +237,8 @@ export const useHarbor = create<HarborStore>((set, get) => ({
         get().setBark({ who, text });
         sayLineNext(voice, text, kind, who);
         if (world.ending || get().report) return; // flushed at the end: the report tells it
+        // Something the room does as it happens (the printer throwing out pages): mondayPlay.ts listens.
+        if (cue.fx && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("drc-fallout-fx", { detail: cue.fx }));
         // The first time a call comes back, wind the night back to it for a moment before the consequence lands.
         if (!flashed && call.text && !get().talk && !focusActive()) {
           flashed = true;
@@ -262,6 +264,7 @@ export const useHarbor = create<HarborStore>((set, get) => ({
         title: "BECAUSE OF THE STICK",
         sub: "THE PRINTER BY THE HOT DESKS",
         at: { x: PRINTER.x, y: OFFICE_Y + 2.15, z: PRINTER.z },
+        fx: "printer-pages",
       });
       later("v2-fallout-it", "woman", "IT Service Desk · ext 4100", "We're seeing strange traffic from fourteen. Did anyone plug anything into a laptop up there tonight?", 85, {
         title: "IT SEES THE TRAFFIC",

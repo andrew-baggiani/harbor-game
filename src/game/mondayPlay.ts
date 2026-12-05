@@ -46,6 +46,15 @@ function burst(b: Omit<Burst, "key">) {
   window.setTimeout(() => useMondayPlay.setState((st) => ({ bursts: st.bursts.filter((x) => x.key !== key) })), b.kind === "papers" ? 30_000 : 4_000);
 }
 
+// The USB fallout: the narrator says the printer starts spitting out pages, so it does (they land and lie still).
+if (typeof window !== "undefined") {
+  window.addEventListener("drc-fallout-fx", (e) => {
+    if ((e as CustomEvent<string>).detail !== "printer-pages") return;
+    const printer = MONDAY_TOYS.find((t) => t.id === "f14-printer");
+    if (printer) burst({ kind: "papers", x: printer.x, y: printer.y + 0.3, z: printer.z + 0.35, floor: 50.6 });
+  });
+}
+
 /** Times each toy has been poked this run; the gold dot over a toy goes once it's been poked. */
 export const presses: Record<string, number> = {};
 
