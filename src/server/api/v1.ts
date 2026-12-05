@@ -5,7 +5,10 @@
 import { getDb, getEnv, type D1Database, type Env } from "@/server/env";
 import { newId } from "@/server/crypto";
 import { Forbidden, exportEvents } from "@/server/db";
-import { evidencePack } from "@/server/evidence";
+import { decisionLogCsv, evidencePack } from "@/server/evidence";
+import { packageDef } from "@/content/week/packages";
+import { programMinutes } from "@/content/week/program";
+import { orgProgram } from "@/server/program";
 import { authenticateKey, hiderFor, rateLimit, type AuthedKey } from "@/server/api/store";
 import { hideRows } from "@/server/api/pseudonym";
 import { bearerToken, decodeCursor, encodeCursor, hasScope, keyInQuery, maskKey, page, parseLimit, type Scope } from "@/server/api/core";
@@ -101,7 +104,37 @@ async function people(ctx: Ctx, id: string) {
 async function progress(ctx: Ctx, id: string) {
   const org = await client(ctx, id);
   const { people, program } = await peopleOf(ctx.db, keyAccess(ctx.key.owner, ctx.key.id), id);
-  return { client_id: org.id, ...progressOf(people, program), pace: program.pace, as_of: new Date().toISOString() };
+  return {
+    client_id: org.id,
+    ...progressOf(people, program),
+    pace: program.pace,
+    package: { id: program.package, name: packageDef(program.package).name, minutes_per_person_per_year: { game: programMinutes(program), course: programMinutes(program, "course") } },
+    phishing_and_email_fraud: "covered" as const,
+    as_of: new Date().toISOString(),
+  };
+}
+
+type Pack = Awaited<ReturnType<typeof evidencePack>>;
+
+/** The client's training package (src/content/week/packages.ts): how long it asks of each person a year. */
+function packageJson(pack: Pack) {
+  return {
+    id: pack.program.package,
+    name: pack.program.name,
+    minutes_per_person_per_year: pack.program.minutesPerPerson,
+    required_shifts: pack.program.shifts,
+    add_ons: { new_hire_shift: pack.program.extras.newHire, two_minute_drills: pack.program.extras.drills },
+  };
+}
+
+/** "Phishing and email fraud: covered", with the decisions behind it and the controls they map to. */
+function phishingJson(pack: Pack) {
+  return {
+    status: "covered" as const,
+    statement: pack.phishing.line,
+    decisions: pack.phishing.items,
+    controls: pack.phishing.controls,
+  };
 }
 
 async function evidence(ctx: Ctx, id: string) {
@@ -119,7 +152,11 @@ async function evidence(ctx: Ctx, id: string) {
       decisions: pack.totals.decisions,
       correct: pack.totals.correct,
       shifts_completed: pack.totals.shiftsCompleted,
+      minutes_completed: pack.totals.minutesCompleted,
+      drills: pack.totals.drills,
     },
+    package: packageJson(pack),
+    phishing_and_email_fraud: phishingJson(pack),
     frameworks: [...new Set(pack.controls.map((c) => c.framework))],
     evidence_pack: { format: "json", url: `${base}/pack`, portal_url: `${ctx.url.origin}/evidence?org=${org.id}`, note: "The portal page needs a signed-in admin; print it to PDF from there." },
     decision_log: { format: "csv", url: `${base}/decisions.csv`, rows: pack.totals.decisions + pack.totals.shiftsCompleted },
@@ -136,26 +173,18 @@ async function evidenceJson(ctx: Ctx, id: string) {
     generated_at: iso(pack.generatedAt),
     period: { from: iso(pack.period.from), to: iso(pack.period.to) },
     totals: pack.totals,
+    package: packageJson(pack),
+    phishing_and_email_fraud: phishingJson(pack),
     people: (await hideRows(hiderFor(ctx.key), pack.people)).map((p) => ({ ...p, last_activity_at: iso(p.lastActive), lastActive: undefined })),
     scenarios: pack.scenarios,
     controls: pack.controls,
   };
 }
 
-const cell = (v: unknown) => {
-  const s = v === null || v === undefined ? "" : String(v);
-  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
-  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
-
 async function decisionsCsv(ctx: Ctx, id: string): Promise<{ csv: string; filename: string }> {
   await client(ctx, id);
   const rows = await hideRows(hiderFor(ctx.key), await exportEvents(ctx.db, keyAccess(ctx.key.owner, ctx.key.id), id));
-  const head = ["timestamp", "email", "shift", "kind", "scenario", "choice", "good", "points", "controls", "run"];
-  const lines = rows.map((r) =>
-    [new Date(r.ts).toISOString(), r.email, r.shift, r.kind, r.scenario_id, r.choice_id, r.good === null ? "" : r.good ? "yes" : "no", r.points, r.controls, r.run_id].map(cell).join(","),
-  );
-  return { csv: [head.join(","), ...lines].join("\n") + "\n", filename: `dryrun-decisions-${id}.csv` };
+  return { csv: decisionLogCsv(rows, (await orgProgram(ctx.db, id)).package), filename: `dryrun-decisions-${id}.csv` };
 }
 
 async function usage(ctx: Ctx) {

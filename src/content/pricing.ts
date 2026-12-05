@@ -20,3 +20,26 @@ export function teamTier(learners: number) {
   const n = Math.max(MINIMUM_LEARNERS, Math.floor(learners));
   return TEAM_TIERS.find((t) => n <= t.to) ?? TEAM_TIERS[TEAM_TIERS.length - 1]!;
 }
+
+/**
+ * Prices per training package (src/content/week/packages.ts). Full Shift and Night Week are the Teams plan above,
+ * at the same tiers: nothing new in Stripe.
+ *
+ * SHORT_SHIFT_PRICE_PENDING: placeholder until the owner sets the Short Shift price. While both values are null the
+ * pricing page shows "Price coming soon" and nothing is sold at a Short Shift price. Setting a price here does NOT
+ * create it in Stripe: that needs a new price (and lookup key) there first.
+ */
+export const SHORT_SHIFT_PRICE_PENDING: { founding: number | null; list: number | null } = { founding: null, list: null };
+
+export const NO_SEAT_MINIMUM_LINE = `No 25-seat minimum. Teams from ${MINIMUM_LEARNERS} people.`;
+
+export type PackagePrice = { founding: number; list: number } | null;
+
+/** What a package costs per learner per month at the entry tier, or null while it isn't priced yet. */
+export function packagePrice(pkg: "short" | "full" | "week"): PackagePrice {
+  if (pkg === "short") {
+    const p = SHORT_SHIFT_PRICE_PENDING;
+    return p.founding !== null && p.list !== null ? { founding: p.founding, list: p.list } : null;
+  }
+  return { founding: TEAM_TIERS[0].founding, list: TEAM_TIERS[0].list };
+}

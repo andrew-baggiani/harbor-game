@@ -4,7 +4,9 @@ import { addLearners, assertOrgAdmin, createMagicLink, createOrg, normEmail, org
 import { sendMagicLink } from "@/server/email";
 import { bad, isLocal, json, readJson } from "@/server/http";
 import { brandForOrg } from "@/server/brand";
-import { cleanProgram, type Program } from "@/content/week/program";
+import { cleanProgram, programFor, type Program } from "@/content/week/program";
+import { isPackage } from "@/content/week/packages";
+import { orgProgram } from "@/server/program";
 import { sendOrgReport } from "@/server/report";
 import { readImport } from "@/server/directory";
 
@@ -23,9 +25,23 @@ type Body = {
   shifts?: string[];
   pace?: string;
   windowDays?: number;
+  /** Package (short | full | week) and add-ons (newHire, drills). src/content/week/packages.ts */
+  package?: string;
+  extras?: { newHire?: boolean; drills?: boolean };
   leaderboardEnabled?: boolean;
   displayName?: string | null;
 };
+
+/** Where an invite or reminder link may send someone. */
+const NEXT_OK = /^\/(reminder|two-minute-drill|play\?cut=express|week\/[a-z-]+)$/;
+
+/** Where an invite lands by default: the first shift this org's package asks of someone joining today. */
+async function landing(db: Parameters<typeof orgProgram>[0], orgId: string): Promise<string> {
+  const first = programFor(await orgProgram(db, orgId), Date.now()).shifts[0] ?? "monday";
+  if (first === "monday") return "/play";
+  if (first === "monday-express") return "/play?cut=express";
+  return `/week/${first}`;
+}
 
 // GET ?org= → learners, status and score (admins). POST actions below.
 export const Route = createFileRoute("/api/org")({
@@ -53,7 +69,7 @@ export const Route = createFileRoute("/api/org")({
           if (body.action === "create") {
             const name = body.name?.trim().slice(0, 120);
             if (!name) return bad("Name your organization.");
-            return json(await createOrg(db, access, { name, domain: body.domain?.trim() || null }));
+            return json(await createOrg(db, access, { name, domain: body.domain?.trim() || null, package: isPackage(body.package) ? body.package : null }));
           }
           if (!body.orgId) return bad("orgId required");
 
@@ -69,7 +85,7 @@ export const Route = createFileRoute("/api/org")({
             const devLinks: Record<string, string> = {};
             let provider = "log";
             for (const u of added) {
-              const token = await createMagicLink(db, u.id, body.next && /^\/(reminder|week\/[a-z-]+)$/.test(body.next) ? body.next : "/play");
+              const token = await createMagicLink(db, u.id, body.next && NEXT_OK.test(body.next) ? body.next : await landing(db, body.orgId));
               const link = `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`;
               const sent = await sendMagicLink(ctx.env, u.email, link, "invite", org?.name, brand?.name);
               provider = sent.provider;
@@ -103,7 +119,7 @@ export const Route = createFileRoute("/api/org")({
                 skipped.push(u.email);
                 continue;
               }
-              const token = await createMagicLink(db, u.id, body.next && /^\/(reminder|week\/[a-z-]+)$/.test(body.next) ? body.next : "/play");
+              const token = await createMagicLink(db, u.id, body.next && NEXT_OK.test(body.next) ? body.next : await landing(db, body.orgId));
               const link = `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`;
               const sent = await sendMagicLink(ctx.env, u.email, link, "invite", org.name, (await brandForOrg(db, body.orgId))?.name);
               if (sent.provider === "log" && isLocal(request)) devLinks[u.email] = link;
@@ -123,6 +139,8 @@ export const Route = createFileRoute("/api/org")({
               pace: body.pace as Program["pace"],
               windowDays: body.windowDays,
               dueAt,
+              package: isPackage(body.package) ? body.package : undefined,
+              extras: { newHire: !!body.extras?.newHire, drills: !!body.extras?.drills },
             });
             return json(await setCampaign(db, access, body.orgId, program));
           }

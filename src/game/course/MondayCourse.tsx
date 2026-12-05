@@ -17,7 +17,9 @@ import { MailClient } from "@/game/mail/MailClient";
 import type { InboxContent } from "@/game/mail/mailLogic";
 import type { CallContent } from "@/game/phone/callLogic";
 import { PhoneCall } from "@/game/phone/PhoneCall";
-import { choiceOf, drawKnowledgeCheck, fillText, mondayScenarios, PASS_MARK, pickVariants, type Scenario } from "@/game/scenarios";
+import { choiceOf, drawKnowledgeCheck, fillText, knowledgePool, mondayScenarios, PASS_MARK, pickVariants, type CheckItem, type Scenario } from "@/game/scenarios";
+import { cutSaveKey, cutShiftId, inCut, isExpress, setCut, type Cut } from "@/game/cut";
+import { EXPRESS_CHECK_SKILLS, EXPRESS_SCENARIOS } from "@/content/week/packages";
 import { SigninPush, type SigninContent } from "@/game/signin/SigninPush";
 import type { TalkContent } from "@/game/talk/dialogue";
 import { TalkPanel } from "@/game/talk/TalkPanel";
@@ -31,7 +33,7 @@ import type { MondaySave } from "@/game/mondaySave";
 // the walk between them. Each app hands back the same choice ids, so the record is the same.
 
 type App = "door" | "mail" | "call" | "usb" | "wire" | "updates" | "signin" | "misdirect" | "cleandesk";
-const ORDER: { app: App; scenario: string; place: string }[] = [
+const ALL: { app: App; scenario: string; place: string }[] = [
   { app: "door", scenario: "MON-01-tailgate", place: "The lobby doors" },
   { app: "mail", scenario: "MON-02-phishing", place: "Floor 14 · Your desk" },
   { app: "call", scenario: "MON-03-vishing-mfa", place: "Floor 14 · Your desk phone" },
@@ -51,11 +53,17 @@ const TALKS: Partial<Record<App, TalkContent>> = {
 };
 
 type MondayCourseSave = { runId: string; index: number; picked: string[] };
-const SAVE_ID = "monday-course";
+const saveId = () => (isExpress() ? "monday-express-course" : "monday-course");
+
+/** Monday Express's own short check: one question on each of its five beats, from Monday's pool. */
+function expressCheck(): CheckItem[] {
+  const bag = [...knowledgePool].sort(() => Math.random() - 0.5);
+  return EXPRESS_CHECK_SKILLS.map((skill) => bag.find((q) => q.skill === skill)).filter(Boolean) as CheckItem[];
+}
 
 /** Decisions already made in Monday's game (its save keeps one flag per decision), so switching carries on. */
-function fromGame(): MondayCourseSave | null {
-  const g = readSave<MondaySave>("monday");
+function fromGame(ORDER: typeof ALL): MondayCourseSave | null {
+  const g = readSave<MondaySave>(cutSaveKey());
   const flags = g?.store?.flags;
   if (!g || !flags) return null;
   const picked: string[] = [];
@@ -72,14 +80,25 @@ function fromGame(): MondayCourseSave | null {
   return index > 0 ? { runId: g.runId, index, picked } : null;
 }
 
-export function MondayCourse({ onExit, onGame }: { onExit: () => void; onGame: () => void }) {
-  const saved = useMemo(() => readSave<MondayCourseSave>(SAVE_ID) ?? fromGame(), []);
+export function MondayCourse({ onExit, onGame, cut = "full" }: { onExit: () => void; onGame: () => void; cut?: Cut }) {
+  setCut(cut);
+  // Monday Express plays five of the nine apps, in the same order (src/content/week/packages.ts).
+  const ORDER = useMemo(
+    () =>
+      cut === "express"
+        ? ALL.filter((o) => inCut(o.scenario)).sort((a, b) => EXPRESS_SCENARIOS.indexOf(a.scenario as never) - EXPRESS_SCENARIOS.indexOf(b.scenario as never))
+        : ALL,
+    [cut],
+  );
+  const express = cut === "express";
+  const SAVE_ID = saveId();
+  const saved = useMemo(() => readSave<MondayCourseSave>(SAVE_ID) ?? fromGame(ORDER), [SAVE_ID, ORDER]);
   const [phase, setPhase] = useState<"intro" | "app" | "after" | "check" | "result">("intro");
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const [last, setLast] = useState<string[]>([]);
   const [result, setResult] = useState<{ score: number; ratio: number; passed: boolean } | null>(null);
-  const check = useMemo(() => drawKnowledgeCheck(8), []);
+  const check = useMemo(() => (express ? expressCheck() : drawKnowledgeCheck(8)), [express]);
   const started = useRef(Date.now());
   useEffect(() => {
     void checkLearner();
@@ -105,7 +124,7 @@ export function MondayCourse({ onExit, onGame }: { onExit: () => void; onGame: (
   const finished = (ids: string[], extra?: () => void) => {
     extra?.();
     for (const id of ids) {
-      logDecision(id);
+      logDecision(id, express ? cutShiftId() : undefined);
       const f = FALLOUT_FROM_CHOICE[id];
       if (f) addFallout(f);
     }
@@ -133,10 +152,10 @@ export function MondayCourse({ onExit, onGame }: { onExit: () => void; onGame: (
     });
     const score = Math.round(per.reduce((a, b) => a + b, 0) / ORDER.length);
     const passed = ratio >= PASS_MARK;
-    saveWeek("monday", score, passed);
+    saveWeek(cutShiftId(), score, passed);
     if (passed) {
       clearSave(SAVE_ID);
-      logShiftComplete("monday", { onTask: Math.round((Date.now() - started.current) / 1000), exploring: 0, finds: 0, findsTotal: 0, mode: "course" });
+      logShiftComplete(cutShiftId(), { onTask: Math.round((Date.now() - started.current) / 1000), exploring: 0, finds: 0, findsTotal: 0, mode: "course" });
     }
     setResult({ score, ratio, passed });
     setPhase("result");
@@ -145,16 +164,30 @@ export function MondayCourse({ onExit, onGame }: { onExit: () => void; onGame: (
   const step = ORDER[index]!;
   const progress = phase === "intro" ? 0 : phase === "check" ? 0.92 : phase === "result" ? 1 : (index + (phase === "after" ? 1 : 0)) / (ORDER.length + 1);
   return (
-    <Frame label="Monday: First night" progress={progress} onGame={phase === "result" ? undefined : onGame} onExit={onExit}>
+    <Frame label={express ? "Monday Express" : "Monday: First night"} progress={progress} onGame={phase === "result" ? undefined : onGame} onExit={onExit}>
       {phase === "intro" && (
         <div className="mx-auto max-w-2xl rounded-2xl border border-white/10 bg-[#10141b] p-6">
-          <p className="font-game text-xs tracking-[0.2em] text-[#c4a574]">MONDAY</p>
+          <p className="font-game text-xs tracking-[0.2em] text-[#c4a574]">{express ? "MONDAY EXPRESS" : "MONDAY"}</p>
           <h1 className="mt-1 font-display text-4xl">First night</h1>
-          <p className="mt-3 text-[#d8d2c4]">Your first night on floor 14. Nine moments where someone wants something from you: at the door, in your inbox, on the phone, at your desk.</p>
-          <p className="mt-3 text-sm text-[#a8a59c]">
-            Each one opens the same screen or conversation as the game: read it, ask questions, then decide. Then eight quick questions. About 20 minutes. It counts the same as
-            playing the game.
-          </p>
+          {express ? (
+            <>
+              <p className="mt-3 text-[#d8d2c4]">
+                Monday night, the short version. Five moments where someone wants something from you: a courier at the door, an email from the &ldquo;CFO&rdquo;, a sign-in you
+                didn&rsquo;t start, a USB stick, and a wire that &ldquo;has to go out now&rdquo;.
+              </p>
+              <p className="mt-3 text-sm text-[#a8a59c]">
+                Each one opens the same screen or conversation as the game. Then five quick questions. About 10 minutes. It counts the same as playing Monday Express in the game.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-[#d8d2c4]">Your first night on floor 14. Nine moments where someone wants something from you: at the door, in your inbox, on the phone, at your desk.</p>
+              <p className="mt-3 text-sm text-[#a8a59c]">
+                Each one opens the same screen or conversation as the game: read it, ask questions, then decide. Then eight quick questions. About 20 minutes. It counts the same as
+                playing the game.
+              </p>
+            </>
+          )}
           <div className="mt-6 flex flex-wrap gap-3">
             {saved && saved.index > 0 && saved.index < ORDER.length ? (
               <>

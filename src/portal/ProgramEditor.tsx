@@ -7,6 +7,7 @@ import {
   PACES,
   cleanProgram,
   programDue,
+  programFor,
   programMinutes,
   schedule,
   withAddons,
@@ -15,6 +16,8 @@ import {
   type Program,
 } from "@/content/week/program";
 import { Check, Lock, Panel, Pill, Switch, btn, field, shortDate } from "@/portal/ui";
+import { EXTRAS, packageDef, type PackageId } from "@/content/week/packages";
+import { PackagePicker } from "@/portal/PackagePicker";
 
 const WINDOWS = [14, 21, 28, 42];
 const toIso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString().slice(0, 10) : "");
@@ -52,8 +55,18 @@ export function ProgramEditor({
     t.setHours(9, 0, 0, 0);
     return t.getTime();
   }, []);
-  const slots = schedule(draft, today);
-  const finish = programDue(draft, today);
+  const week = draft.package === "week";
+  const setPackage = (pkg: PackageId) => setDraft((d) => cleanProgram({ ...d, package: pkg, shifts: pkg === "week" && d.package !== "week" ? undefined : d.shifts }));
+  const setExtra = (id: "newHire" | "drills", v: boolean) => setDraft((d) => ({ ...d, extras: { ...d.extras, [id]: v } }));
+  // The preview is someone invited today, so the new-hire shift shows when it's on.
+  const preview = programFor({ ...draft, extras: { ...draft.extras, newHireSince: 0 } }, today);
+  const slots = schedule(preview, today);
+  const finish = programDue(preview, today);
+  const pkgMinutes = {
+    short: programMinutes(cleanProgram({ ...draft, package: "short" })),
+    full: programMinutes(cleanProgram({ ...draft, package: "full" })),
+    week: programMinutes(cleanProgram({ ...draft, package: "week", shifts: draft.package === "week" ? draft.shifts : undefined })),
+  };
   const dirty = JSON.stringify(cleanProgram(draft)) !== JSON.stringify(cleanProgram(value));
 
   async function save() {
@@ -69,8 +82,55 @@ export function ProgramEditor({
     <div className="space-y-5">
       {intro ? <p className="max-w-3xl text-site-mist">{intro}</p> : null}
 
+      <Panel>
+        <h3 className="text-lg font-bold">Package</h3>
+        <p className="mt-1 text-sm text-site-dim">How much time a year each person gives the training. Same price per learner for Full Shift and Night Week.</p>
+        <div className="mt-4">
+          <PackagePicker value={draft.package} onChange={setPackage} minutes={pkgMinutes} />
+        </div>
+      </Panel>
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <div className="space-y-5">
+          {!week ? (
+            <Panel>
+              <h3 className="text-lg font-bold">{packageDef(draft.package).name}</h3>
+              <ul className="mt-3 space-y-1.5 text-sm text-site-mist">
+                {packageDef(draft.package).includes.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <label className="mt-5 block text-sm font-semibold" htmlFor="window">
+                {draft.package === "full" ? "Each shift is due" : "Each person finishes within"}
+              </label>
+              <select
+                id="window"
+                value={draft.windowDays}
+                onChange={(e) => setDraft((d) => cleanProgram({ ...d, windowDays: Number(e.target.value) }))}
+                className={`${field} mt-2 max-w-xs [color-scheme:dark]`}
+              >
+                {WINDOWS.map((w) => (
+                  <option key={w} value={w}>
+                    {draft.package === "full" ? `within ${w / 7} weeks of it opening` : `${w / 7} weeks of being invited`}
+                  </option>
+                ))}
+              </select>
+              {draft.package === "full" ? (
+                <p className="mt-3 text-sm text-site-dim">Monday opens the day someone's invited. The follow-up shift opens about six months later.</p>
+              ) : null}
+            </Panel>
+          ) : null}
+          <Panel>
+            <h3 className="text-lg font-bold">Add-ons</h3>
+            <div className="mt-4 space-y-4">
+              {EXTRAS.map((x) => (
+                <div key={x.id} className="rounded-xl border border-white/10 p-4" data-extra={x.id}>
+                  <Switch checked={!!draft.extras[x.id]} onChange={(v) => setExtra(x.id, v)} label={`${x.label} · about ${x.minutes} min`} hint={x.note} />
+                </div>
+              ))}
+            </div>
+          </Panel>
+          {week ? (
           <Panel>
             <h3 className="text-lg font-bold">What's required</h3>
             <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-4">
@@ -99,7 +159,9 @@ export function ProgramEditor({
             </div>
             <p className="mt-4 text-sm text-site-dim">Role tracks for admins, finance and the help desk are assigned per person, on the People tab.</p>
           </Panel>
+          ) : null}
 
+          {week ? (
           <Panel>
             <h3 className="text-lg font-bold">Pace</h3>
             <div role="radiogroup" aria-label="Pace" className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -162,6 +224,7 @@ export function ProgramEditor({
               </p>
             )}
           </Panel>
+          ) : null}
         </div>
 
         <Panel className="h-fit lg:!sticky lg:top-6">
@@ -169,15 +232,15 @@ export function ProgramEditor({
           <dl className="mt-4 grid grid-cols-3 gap-3">
             <div>
               <dt className="text-[13px] text-site-dim">Shifts</dt>
-              <dd className="num text-2xl font-bold">{draft.shifts.length}</dd>
+              <dd className="num text-2xl font-bold">{preview.shifts.length}</dd>
             </div>
             <div>
               <dt className="text-[13px] text-site-dim">In the game</dt>
-              <dd className="num text-2xl font-bold">{programMinutes(draft)} min</dd>
+              <dd className="num text-2xl font-bold">{programMinutes(preview)} min</dd>
             </div>
             <div>
               <dt className="text-[13px] text-site-dim">Click-through</dt>
-              <dd className="num text-2xl font-bold">{programMinutes(draft, "course")} min</dd>
+              <dd className="num text-2xl font-bold">{programMinutes(preview, "course")} min</dd>
             </div>
           </dl>
           <ol className="mt-5 space-y-1.5 text-sm">
@@ -187,7 +250,7 @@ export function ProgramEditor({
                   <span className="text-site-dim">{i + 1}.</span> {shiftName(s.id)} <span className="text-site-dim">· {minutesFor(s.id)} min</span>
                 </span>
                 <span className="text-site-mist">
-                  {draft.pace === "sprint" ? `due ${shortDate(s.dueAt)}` : `${shortDate(s.opensAt)} → ${shortDate(s.dueAt)}`}
+                  {s.opensAt <= today ? `due ${shortDate(s.dueAt)}` : `${shortDate(s.opensAt)} → ${shortDate(s.dueAt)}`}
                 </span>
               </li>
             ))}
@@ -196,6 +259,16 @@ export function ProgramEditor({
             All done by <strong className="text-site-paper">{shortDate(finish)}</strong>. Shifts go in order; anything not required stays open as an optional
             extra once Monday's done.
           </p>
+          <p className="mt-3 rounded-lg bg-site-mint/10 px-3 py-2 text-sm font-semibold text-site-mint ring-1 ring-site-mint/25" data-phishing="covered">
+            Phishing and email fraud: covered
+            <span className="mt-0.5 block font-normal text-site-mist">
+              {packageDef(draft.package)
+                .phishing.map((p) => p.label)
+                .join("; ")}
+              .
+            </span>
+          </p>
+          {draft.extras.drills ? <p className="mt-3 text-sm text-site-dim">Plus a two-minute drill each month: one decision, recorded, not required.</p> : null}
           <button type="button" disabled={busy || !dirty} onClick={() => void save()} className={`${btn.primary} mt-5 w-full`}>
             {busy ? "Saving…" : dirty ? saveLabel : "Saved"}
           </button>

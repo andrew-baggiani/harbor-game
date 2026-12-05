@@ -9,6 +9,7 @@ const dateOf = (ms: number) => new Date(ms).toLocaleDateString(undefined, { week
 export function shiftHref(id: string, course: boolean): string {
   if (id === "sunday") return "/week/sunday";
   if (course) return `/course/${id}`;
+  if (id === "monday-express") return "/play?cut=express";
   return id === "monday" ? "/play" : `/week/${id}`;
 }
 

@@ -850,7 +850,7 @@ function DefaultProgram({ partnerId }: { partnerId: string }) {
     <div className="space-y-6">
       <PageHead
         title="Default program"
-        lede="What every new client starts on, and how fast. Each client's admin (or you, from their page) can still change theirs. Clients who already chose a program keep it."
+        lede="The package every new client starts on, and how fast. Pick a different package per client on that client's Training program tab. Clients who already chose a program keep it."
       />
       {value ? (
         <ProgramEditor
@@ -859,7 +859,15 @@ function DefaultProgram({ partnerId }: { partnerId: string }) {
           saveLabel="Save default"
           onSave={async (p) => {
             try {
-              const r = await api<{ defaultProgram: Program }>("/api/partner", { action: "defaultProgram", partnerId, shifts: p.shifts, pace: p.pace, windowDays: p.windowDays });
+              const r = await api<{ defaultProgram: Program }>("/api/partner", {
+                action: "defaultProgram",
+                partnerId,
+                shifts: p.shifts,
+                pace: p.pace,
+                windowDays: p.windowDays,
+                package: p.package,
+                extras: { newHire: p.extras.newHire, drills: p.extras.drills },
+              });
               setValue(r.defaultProgram);
               toast("Default saved. New clients start on it.");
             } catch (err) {

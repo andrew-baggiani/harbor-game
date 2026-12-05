@@ -1,3 +1,4 @@
+import { shiftName } from "@/content/week/order";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { api } from "@/site/portal-api";
@@ -69,10 +70,26 @@ function EvidencePage() {
         </div>
       </header>
 
-      <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-neutral-300 bg-neutral-300 sm:grid-cols-4 print:grid-cols-4">
+      <section className="mt-6 rounded-lg border border-neutral-300 px-4 py-3 text-[13px] text-neutral-700" aria-label="Training package">
+        <p className="text-[11px] uppercase tracking-[0.12em] text-neutral-500">Training package</p>
+        <p className="mt-1 text-[17px] font-extrabold text-neutral-950">
+          {pack.program.name}{" "}
+          <span className="font-semibold text-neutral-600">
+            · about {pack.program.minutesPerPerson.game} minutes per person per year ({pack.program.minutesPerPerson.course} as a click-through)
+          </span>
+        </p>
+        <p className="mt-1">
+          Required: {pack.program.shifts.map(shiftName).join(", ")}
+          {pack.program.extras.newHire ? " · new-hire shift for new starters" : ""}
+          {pack.program.extras.drills ? " · monthly two-minute drills" : ""}
+        </p>
+      </section>
+
+      <section className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-neutral-300 bg-neutral-300 sm:grid-cols-5 print:grid-cols-5">
         {[
           ["People enrolled", String(pack.totals.people)],
           ["Trained", `${pack.totals.trained} (${pct(pack.totals.trained, pack.totals.people)})`],
+          ["Minutes completed", String(pack.totals.minutesCompleted)],
           ["Decisions recorded", String(pack.totals.decisions)],
           ["Right calls", pct(pack.totals.correct, pack.totals.decisions)],
         ].map(([k, v]) => (
@@ -89,6 +106,7 @@ function EvidencePage() {
             <tr className="border-b border-neutral-300">
               <th className="py-2 pr-3 font-semibold">Person</th>
               <th className="py-2 pr-3 font-semibold">Shifts completed</th>
+              <th className="py-2 pr-3 text-right font-semibold">Minutes</th>
               <th className="py-2 pr-3 text-right font-semibold">Decisions</th>
               <th className="py-2 pr-3 text-right font-semibold">Right calls</th>
               <th className="py-2 text-right font-semibold">Last active</th>
@@ -102,6 +120,7 @@ function EvidencePage() {
                   {p.name ? <span className="block text-neutral-500">{p.email}</span> : null}
                 </td>
                 <td className="py-2 pr-3 text-neutral-700">{p.shifts.length ? p.shifts.join(", ") : <span className="text-[#b4231a]">Not started</span>}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{p.minutes}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{p.decisions}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{pct(p.correct, p.decisions)}</td>
                 <td className="py-2 text-right text-neutral-600">{p.lastActive ? new Date(p.lastActive).toLocaleDateString("en-US") : "–"}</td>
@@ -109,6 +128,26 @@ function EvidencePage() {
             ))}
           </tbody>
         </table>
+      </Section>
+
+      <Section title={pack.phishing.line}>
+        <p className="text-[13px] leading-relaxed text-neutral-700">
+          Every person on the {pack.program.name} package makes these phishing and email-fraud decisions. Results are from the decision log.
+        </p>
+        <table className="mt-2 w-full text-left text-[13px]">
+          <tbody>
+            {pack.phishing.items.map((i) => (
+              <tr key={i.scenario} className="border-b border-neutral-200 align-top">
+                <td className="py-1.5 pr-3 text-neutral-800">{i.label}</td>
+                <td className="py-1.5 pr-3 text-right tabular-nums text-neutral-600">{i.decisions} decisions</td>
+                <td className="py-1.5 text-right tabular-nums">{pct(i.correct, i.decisions)} right</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-2 text-[12px] text-neutral-600">
+          Mapped controls: {pack.phishing.controls.map((c) => `${FRAMEWORK[c.framework] ?? c.framework} ${c.control}`).join(" · ")}
+        </p>
       </Section>
 
       <Section title="Controls this training supports">

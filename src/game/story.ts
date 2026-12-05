@@ -1,3 +1,4 @@
+import { cutNext, isExpress } from "@/game/cut";
 import { choiceOf, fillText, reportFromScenarios, skillScores, talkFromScenario } from "@/game/scenarios";
 
 export type DoorFlag = "held" | "shut";
@@ -115,7 +116,9 @@ export function barkFor(id: string): { who: string; text: string } {
 }
 
 export function nextBeat(id: string): Beat {
-  return choiceOf(id)?.scenario.next ?? "tower";
+  const scenario = choiceOf(id)?.scenario;
+  // Monday Express routes past the beats it leaves out (src/game/cut.ts).
+  return scenario ? cutNext(scenario.beat, scenario.next) : "tower";
 }
 
 export function applyFlag(flags: Flags, id: string): Flags {
@@ -132,8 +135,9 @@ export function scoreOf(flags: Flags): { score: number; clean: boolean; title: s
   const skills = skillScores(flags);
   const values = Object.values(skills);
   const score = values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;
-  const clean =
-    flags.door === "shut" &&
+  const clean = isExpress()
+    ? flags.door === "shut" && flags.mail === "report" && flags.signin === "report" && flags.usb === "it" && (flags.wire === "call" || flags.wire === "refuse")
+    : flags.door === "shut" &&
     flags.mail === "report" &&
     flags.phone === "hangup" &&
     flags.usb === "it" &&

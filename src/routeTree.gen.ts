@@ -35,6 +35,7 @@ import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SampleRecordRouteImport } from './routes/sample-record'
 import { Route as ShiftRouteImport } from './routes/shift'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TwoMinuteDrillRouteImport } from './routes/two-minute-drill'
 import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known/oauth-authorization-server'
 import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known/oauth-protected-resource'
 import { Route as AdminVoicesRouteImport } from './routes/admin.voices'
@@ -216,6 +217,11 @@ const ShiftRoute = ShiftRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TwoMinuteDrillRoute = TwoMinuteDrillRouteImport.update({
+  id: '/two-minute-drill',
+  path: '/two-minute-drill',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownOauthAuthorizationServerRoute =
@@ -509,6 +515,7 @@ export interface FileRoutesByFullPath {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/admin/voices': typeof AdminVoicesRoute
@@ -587,6 +594,7 @@ export interface FileRoutesByTo {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/admin/voices': typeof AdminVoicesRoute
@@ -668,6 +676,7 @@ export interface FileRoutesById {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/admin/voices': typeof AdminVoicesRoute
@@ -750,6 +759,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
+    | '/two-minute-drill'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/admin/voices'
@@ -828,6 +838,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
+    | '/two-minute-drill'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/admin/voices'
@@ -908,6 +919,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
+    | '/two-minute-drill'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/admin/voices'
@@ -989,6 +1001,7 @@ export interface RootRouteChildren {
   SampleRecordRoute: typeof SampleRecordRoute
   ShiftRoute: typeof ShiftRoute
   TermsRoute: typeof TermsRoute
+  TwoMinuteDrillRoute: typeof TwoMinuteDrillRoute
   DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   AdminVoicesRoute: typeof AdminVoicesRoute
@@ -1220,6 +1233,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/two-minute-drill': {
+      id: '/two-minute-drill'
+      path: '/two-minute-drill'
+      fullPath: '/two-minute-drill'
+      preLoaderRoute: typeof TwoMinuteDrillRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-authorization-server': {
@@ -1656,6 +1676,7 @@ const rootRouteChildren: RootRouteChildren = {
   SampleRecordRoute: SampleRecordRoute,
   ShiftRoute: ShiftRoute,
   TermsRoute: TermsRoute,
+  TwoMinuteDrillRoute: TwoMinuteDrillRoute,
   DotwellKnownOauthAuthorizationServerRoute:
     DotwellKnownOauthAuthorizationServerRoute,
   DotwellKnownOauthProtectedResourceRoute:

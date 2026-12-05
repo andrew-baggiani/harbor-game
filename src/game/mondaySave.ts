@@ -1,3 +1,4 @@
+import { cutSaveKey } from "@/game/cut";
 import { nightLog, type NightEntry } from "@/game/fallout";
 import { useHarbor, world } from "@/game/state";
 import { learnerRecord, restoreRecord, type LearnerRecord } from "@/game/records";
@@ -70,11 +71,11 @@ export function saveMonday() {
     found: useMondayPlay.getState().found,
     night: [...nightLog],
   };
-  writeSave("monday", data);
+  writeSave(cutSaveKey(), data);
 }
 
 export function readMondaySave() {
-  return readSave<MondaySave>("monday");
+  return readSave<MondaySave>(cutSaveKey());
 }
 
 /** Call after the store's reset(): puts the saved run back. */

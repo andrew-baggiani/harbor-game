@@ -1,5 +1,6 @@
 import type { D1Database } from "@/server/env";
-import { cleanProgram, DEFAULT_PROGRAM, type Program } from "@/content/week/program";
+import { cleanProgram, DEFAULT_PROGRAM, programFor, type Program } from "@/content/week/program";
+import { isPackage } from "@/content/week/packages";
 
 // Training programs (src/content/week/program.ts) in the database: each client's main campaign carries its program,
 // and a partner can keep a default for new clients. Columns and the table are added on first use, like the pilot
@@ -13,12 +14,34 @@ export async function ensureProgram(db: D1Database) {
   await db
     .prepare("CREATE TABLE IF NOT EXISTS partner_programs (partner_id TEXT PRIMARY KEY, shifts TEXT NOT NULL, pace TEXT NOT NULL, window_days INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
     .run();
+  // Packages (src/content/week/packages.ts). NULL reads as Night Week, so programs saved before packages don't change.
+  await db.prepare("ALTER TABLE campaigns ADD COLUMN package TEXT").run().catch(() => {});
+  await db.prepare("ALTER TABLE campaigns ADD COLUMN extras TEXT").run().catch(() => {});
+  await db.prepare("ALTER TABLE partner_programs ADD COLUMN package TEXT").run().catch(() => {});
+  await db.prepare("ALTER TABLE partner_programs ADD COLUMN extras TEXT").run().catch(() => {});
   ready = true;
 }
 
 const NOT_TRACK = "shifts NOT LIKE '%track-%'";
 
-export type CampaignRow = { id: string; shifts: string; due_at: number | null; pace: string | null; window_days: number | null };
+export type CampaignRow = {
+  id: string;
+  shifts: string;
+  due_at: number | null;
+  pace: string | null;
+  window_days: number | null;
+  package?: string | null;
+  extras?: string | null;
+};
+
+function parseExtras(raw: string | null | undefined): Program["extras"] | undefined {
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as Program["extras"];
+  } catch {
+    return undefined;
+  }
+}
 
 /** A campaign row as a program. Campaigns from before programs (Monday only, maybe a due date) read as the default. */
 export function fromRow(r: CampaignRow | null, fallback: Program): Program {
@@ -29,29 +52,47 @@ export function fromRow(r: CampaignRow | null, fallback: Program): Program {
   } catch {
     /* default below */
   }
-  return cleanProgram({ shifts, pace: r.pace as Program["pace"], windowDays: r.window_days ?? undefined, dueAt: r.due_at });
+  return cleanProgram({
+    shifts,
+    pace: r.pace as Program["pace"],
+    windowDays: r.window_days ?? undefined,
+    dueAt: r.due_at,
+    package: isPackage(r.package) ? r.package : undefined,
+    extras: parseExtras(r.extras),
+  });
 }
 
 export async function partnerDefault(db: D1Database, partnerId: string | null): Promise<Program> {
   await ensureProgram(db);
   if (!partnerId) return DEFAULT_PROGRAM;
   const r = await db
-    .prepare("SELECT shifts, pace, window_days FROM partner_programs WHERE partner_id = ?")
+    .prepare("SELECT shifts, pace, window_days, package, extras FROM partner_programs WHERE partner_id = ?")
     .bind(partnerId)
-    .first<{ shifts: string; pace: string; window_days: number }>();
+    .first<{ shifts: string; pace: string; window_days: number; package: string | null; extras: string | null }>();
   if (!r) return DEFAULT_PROGRAM;
-  return cleanProgram({ shifts: JSON.parse(r.shifts) as string[], pace: r.pace as Program["pace"], windowDays: r.window_days });
+  return cleanProgram({
+    shifts: JSON.parse(r.shifts) as string[],
+    pace: r.pace as Program["pace"],
+    windowDays: r.window_days,
+    package: isPackage(r.package) ? r.package : undefined,
+    extras: parseExtras(r.extras),
+  });
 }
 
 export async function savePartnerDefault(db: D1Database, partnerId: string, p: Program) {
   await ensureProgram(db);
-  const c = cleanProgram(p);
+  const prev = await partnerDefault(db, partnerId);
+  // The new-hire shift applies to people enrolled after it's switched on, so clients inheriting this default
+  // don't suddenly owe it for staff who joined before.
+  const since = p.extras?.newHire ? (prev.extras.newHire && prev.extras.newHireSince ? prev.extras.newHireSince : Date.now()) : null;
+  const c = cleanProgram({ ...p, extras: { ...p.extras, newHireSince: since } });
   await db
     .prepare(
-      `INSERT INTO partner_programs (partner_id, shifts, pace, window_days, updated_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(partner_id) DO UPDATE SET shifts = excluded.shifts, pace = excluded.pace, window_days = excluded.window_days, updated_at = excluded.updated_at`,
+      `INSERT INTO partner_programs (partner_id, shifts, pace, window_days, package, extras, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(partner_id) DO UPDATE SET shifts = excluded.shifts, pace = excluded.pace, window_days = excluded.window_days,
+         package = excluded.package, extras = excluded.extras, updated_at = excluded.updated_at`,
     )
-    .bind(partnerId, JSON.stringify(c.shifts), c.pace, c.windowDays, Date.now())
+    .bind(partnerId, JSON.stringify(c.shifts), c.pace, c.windowDays, c.package, JSON.stringify(c.extras), Date.now())
     .run();
   return c;
 }
@@ -59,7 +100,7 @@ export async function savePartnerDefault(db: D1Database, partnerId: string, p: P
 export async function mainCampaign(db: D1Database, orgId: string): Promise<CampaignRow | null> {
   await ensureProgram(db);
   return db
-    .prepare(`SELECT id, shifts, due_at, pace, window_days FROM campaigns WHERE org_id = ? AND ${NOT_TRACK} ORDER BY created_at DESC LIMIT 1`)
+    .prepare(`SELECT id, shifts, due_at, pace, window_days, package, extras FROM campaigns WHERE org_id = ? AND ${NOT_TRACK} ORDER BY created_at DESC LIMIT 1`)
     .bind(orgId)
     .first<CampaignRow>();
 }
@@ -84,5 +125,7 @@ export async function learnerProgram(db: D1Database, userId: string, orgId: stri
   const assigned = c
     ? await db.prepare("SELECT created_at FROM assignments WHERE campaign_id = ? AND user_id = ?").bind(c.id, userId).first<{ created_at: number }>()
     : null;
-  return { program, start: assigned?.created_at ?? member.created_at };
+  const start = assigned?.created_at ?? member.created_at;
+  // This person's own view: with the new-hire shift first if they joined since it was switched on.
+  return { program: programFor(program, start), start };
 }

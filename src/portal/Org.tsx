@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { BillingCard } from "@/portal/Billing";
 import { IntegrationsPanel } from "@/portal/Integrations";
 import { ProgramEditor } from "@/portal/ProgramEditor";
-import { PACES, programDone } from "@/content/week/program";
+import { PACES, programDone, programFor } from "@/content/week/program";
+import { packageDef } from "@/content/week/packages";
 import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { api, type Board, type Learner, type OrgDetail } from "@/site/portal-api";
 import { ActivityFeed, ReportButton, Segmented, clientStatus } from "@/portal/Partner";
@@ -192,11 +193,13 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
       .filter(([, v]) => v === "Complete")
       .map(([k]) => k),
   ];
-  const done = people.filter((l) => programDone(d.program, finishedSet(l))).length;
+  // Each person's own program: with the new-hire shift if they joined since it was switched on.
+  const mineOf = (l: Learner) => programFor(d.program, l.start ?? 0);
+  const done = people.filter((l) => programDone(mineOf(l), finishedSet(l))).length;
   // Started but not finished the program: any shift underway or done.
   const playing = people.filter(
     (l) =>
-      !programDone(d.program, finishedSet(l)) &&
+      !programDone(mineOf(l), finishedSet(l)) &&
       (l.monday !== "Not started" || Object.keys(l.week ?? {}).length > 0),
   ).length;
   const scored = people.filter((l) => l.monday !== "Not started");
@@ -211,7 +214,8 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
     inProgress: playing,
     dueAt,
   });
-  const pace = PACES.find((p) => p.id === d.program.pace)!.label.toLowerCase();
+  const pace =
+    d.program.package === "week" ? PACES.find((p) => p.id === d.program.pace)!.label.toLowerCase() : packageDef(d.program.package).name;
   const left = daysUntil(dueAt);
 
   return (
@@ -242,7 +246,7 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
                   <b className="font-semibold text-site-paper">
                     {done} of {people.length}
                   </b>{" "}
-                  finished the program ({d.program.shifts.length} shifts, {pace})
+                  finished the program ({d.program.shifts.length} {d.program.shifts.length === 1 ? "shift" : "shifts"}, {pace})
                   {dueAt ? (
                     <>
                       {". "}
@@ -328,7 +332,7 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
             intro={
               d.programSet
                 ? "This client's training program. Changes apply to everyone, with dates counted from the day each person was invited."
-                : "Nothing's been chosen yet, so the recommended program applies: the work week, the weekend and AI at work, one shift a month. Change anything and save."
+                : `Nothing's been chosen yet, so the default applies: ${packageDef(d.program.package).name}${d.program.package === "week" ? " (the work week, the weekend and AI at work, one shift a month)" : ""}. Change anything and save.`
             }
             onSave={async (p) => {
               try {
@@ -339,6 +343,8 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
                   pace: p.pace,
                   windowDays: p.windowDays,
                   dueAt: p.dueAt ? new Date(p.dueAt).toISOString() : null,
+                  package: p.package,
+                  extras: { newHire: p.extras.newHire, drills: p.extras.drills },
                 });
                 toast("Program saved. Everyone's schedule is updated.");
                 refresh();
@@ -443,7 +449,7 @@ function People({
         .filter(([, v]) => v === "Complete")
         .map(([k]) => k),
     ];
-    if (programDone(d.program, fin)) return "Complete";
+    if (programDone(programFor(d.program, p.start ?? 0), fin)) return "Complete";
     return p.monday !== "Not started" || Object.keys(p.week ?? {}).length
       ? "In progress"
       : "Not started";
@@ -1092,7 +1098,7 @@ function Invite({
   );
 }
 
-const SHORT: Record<string, string> = { monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri", saturday: "Sat", sunday: "Sun", ai: "AI", agents: "Agents" };
+const SHORT: Record<string, string> = { "monday-express": "Express", newhire: "New hire", monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri", saturday: "Sat", sunday: "Sun", ai: "AI", agents: "Agents" };
 
 /**
  * One chip per shift the program requires, plus assigned role tracks, plus any optional extra they've opened.
@@ -1100,7 +1106,7 @@ const SHORT: Record<string, string> = { monday: "Mon", tuesday: "Tue", wednesday
  */
 function ShiftDots({ p, program }: { p: Learner; program: OrgDetail["program"] }) {
   const state = (id: string) => (id === "monday" ? (p.monday === "Complete" ? "Complete" : p.monday === "In progress" ? "In progress" : undefined) : p.week?.[id]);
-  const required = program.shifts;
+  const required = programFor(program, p.start ?? 0).shifts;
   const extras = [...WEEK.map((w) => w.href.split("/").pop() ?? ""), AI_ENTRY.id, AGENTS_ENTRY.id].filter((id) => id && !required.includes(id) && state(id));
   const items = [
     ...required.map((id) => ({ id, label: SHORT[id] ?? id, optional: false })),

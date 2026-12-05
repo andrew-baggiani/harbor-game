@@ -10,6 +10,8 @@ import { PACES, programDue, programLock, programMinutes, schedule, type Program,
 type Lock = ProgramLock;
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 import type { Me } from "@/site/portal-api";
+import { shiftHref } from "@/site/AccessGate";
+import { packageDef } from "@/content/week/packages";
 
 function LockIcon() {
   return (
@@ -95,7 +97,12 @@ function WeekHub() {
     return <span className={`font-game text-xs tracking-[0.14em] ${late ? "text-[#ff8a7a]" : "text-[#d8d2c4]"}`}>{late ? "OVERDUE" : `DUE ${shortDate(slot.dueAt).toUpperCase()}`}</span>;
   };
   const upNext = plan ? (plan.program.shifts.find((s) => !finished.includes(s)) ?? null) : nextShift(finished);
-  const upNextHref = upNext ? hrefFor(upNext === "monday" ? "/play" : `/week/${upNext}`, mode) : null;
+  const upNextHref = upNext ? shiftHref(upNext, mode === "course") : null;
+  // Package shifts that aren't on the week grid: Monday Express (Short Shift) and the new-hire shift.
+  const extraCards = [
+    { id: "monday-express", title: "Monday Express", topics: "The door · the CFO's email · a sign-in you didn't start · the USB stick · the wire" },
+    { id: "newhire", title: "Your first week", topics: "Shadow IT · AI tools · reporting · a found badge" },
+  ].filter((c) => plan?.program.shifts.includes(c.id) || finished.includes(c.id));
 
   return (
     <div className="min-h-dvh bg-[#07090e] px-5 py-10 text-[#f4f0e6] sm:px-10">
@@ -116,8 +123,11 @@ function WeekHub() {
         </p>
         {plan && (
           <p className="mt-4 max-w-xl rounded-xl border border-[#c4a574]/30 bg-[#c4a574]/[0.06] px-4 py-3 text-sm text-[#d8d2c4]">
-            Your training: {plan.program.shifts.length} shifts, about {Math.round(programMinutes(plan.program, mode) / 5) * 5} minutes in all,{" "}
-            {PACES.find((p) => p.id === plan.program.pace)!.label.toLowerCase()}. Finish by {shortDate(programDue(plan.program, plan.start))}. Anything marked
+            Your training: {plan.program.shifts.length} {plan.program.shifts.length === 1 ? "shift" : "shifts"}, about {Math.round(programMinutes(plan.program, mode) / 5) * 5} minutes in all,{" "}
+            {plan.program.package && plan.program.package !== "week"
+              ? packageDef(plan.program.package).name
+              : PACES.find((p) => p.id === plan.program.pace)!.label.toLowerCase()}
+            . Finish by {shortDate(programDue(plan.program, plan.start))}. Anything marked
             optional is extra.
           </p>
         )}
@@ -154,6 +164,42 @@ function WeekHub() {
             ))}
           </div>
         </div>
+
+        {extraCards.length || plan?.program.extras?.drills ? (
+          <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Your package">
+            {extraCards.map((c) => (
+              <li key={c.id}>
+                <Card
+                  href={shiftHref(c.id, mode === "course")}
+                  lock={lock(c.id)}
+                  className="block h-full rounded-2xl border border-[#c4a574]/50 bg-[#c4a574]/[0.06] p-5 transition hover:border-[#c4a574]"
+                >
+                  <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
+                    {shiftName(c.id).toUpperCase()} <span className="ml-1 text-[#a8a59c]">· {minutesFor(c.id, mode)} MIN</span>
+                  </span>
+                  <p className="mt-2 font-display text-2xl">{c.title}</p>
+                  <p className="mt-2 text-sm text-[#a8a59c]">{c.topics.replaceAll(" · ", ", ")}.</p>
+                  {finished.includes(c.id) ? (
+                    <p className="mt-3 font-game text-xs tracking-[0.14em] text-[#8fe0b4]">DONE</p>
+                  ) : lock(c.id).open ? (
+                    <p className="mt-3">{tag(c.id)}</p>
+                  ) : null}
+                </Card>
+              </li>
+            ))}
+            {plan?.program.extras?.drills ? (
+              <li>
+                <a href="/two-minute-drill" className="block h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#c4a574]/60">
+                  <span className="font-game text-sm tracking-[0.18em] text-[#c4a574]">
+                    TWO-MINUTE DRILL <span className="ml-1 text-[#a8a59c]">· 2 MIN</span>
+                  </span>
+                  <p className="mt-2 font-display text-2xl">This month's decision</p>
+                  <p className="mt-2 text-sm text-[#a8a59c]">One call, recorded on your training record. A new one each month.</p>
+                </a>
+              </li>
+            ) : null}
+          </ol>
+        ) : null}
 
         <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {WEEK.map((s) => {

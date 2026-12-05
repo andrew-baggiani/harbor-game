@@ -4,7 +4,8 @@ import { FitType } from "@/site/FitType";
 import { LeadForm } from "@/site/LeadForm";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTween, usd } from "@/site/motion";
-import { QUOTE_FROM, TEAM_TIERS, teamTier } from "@/content/pricing";
+import { NO_SEAT_MINIMUM_LINE, QUOTE_FROM, TEAM_TIERS, packagePrice, teamTier } from "@/content/pricing";
+import { PACKAGES, PHISHING_LINE, type PackageId } from "@/content/week/packages";
 import { Arrow, btn } from "@/portal/ui";
 
 export const Route = createFileRoute("/pricing")({
@@ -75,6 +76,10 @@ const PLANS = [
 
 const FAQ = [
   [
+    "How much of my team's time does it take?",
+    "You choose: about 15 minutes a person a year (Short Shift), about 30 (Full Shift, our default), or 45 and up with a new shift every month (Night Week). Phishing and email fraud are covered in all three, and you can switch from your portal any time.",
+  ],
+  [
     "Why yearly?",
     "Security awareness is a year-round program, and insurers and auditors ask for a full year of training. Shifts release monthly, so there's always something new, and the record covers the whole year.",
   ],
@@ -96,6 +101,83 @@ const FAQ = [
     "Not yet. Dry Run Cyber is built for teams, with records for an employer. Email hello@dryruncyber.com and we'll tell you if that changes.",
   ],
 ] as const;
+
+/**
+ * "How much time can you spare?": the three training packages (src/content/week/packages.ts) behind one switch.
+ * Phishing and email fraud are covered in every one. Short Shift has no price yet (SHORT_SHIFT_PRICE_PENDING).
+ */
+function ShiftLengths() {
+  const id = useId();
+  const [pick, setPick] = useState<PackageId>("full");
+  const p = PACKAGES.find((x) => x.id === pick)!;
+  const price = packagePrice(pick);
+  return (
+    <section aria-labelledby={`${id}-title`} id="shift-lengths" className="mx-auto mt-10 max-w-[1320px] scroll-mt-24 px-6 sm:mt-16 md:px-10">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14">
+        <div>
+          <h2 id={`${id}-title`} className="display section-head text-[28px] sm:text-[40px] lg:text-[46px]">
+            How much time can you spare?
+          </h2>
+          <p className="mt-3 max-w-[30rem] text-[16px] leading-relaxed text-site-mist sm:text-lg">
+            Pick the minutes a year each person gives the training. Same game, same records. Phishing and email fraud are in every package.
+          </p>
+          <div role="radiogroup" aria-label="Minutes per person per year" className="mt-6 inline-flex rounded-full border border-white/15 p-1">
+            {PACKAGES.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                role="radio"
+                aria-checked={pick === x.id}
+                data-package={x.id}
+                onClick={() => setPick(x.id)}
+                className={`rounded-full px-4 py-2 text-[15px] tabular-nums sm:px-6 ${pick === x.id ? "bg-site-violet font-semibold text-white" : "text-site-mist hover:bg-white/10"}`}
+              >
+                {x.minutesLabel} min
+              </button>
+            ))}
+          </div>
+          <p className="mt-5 text-[15px] font-semibold text-site-mint">{NO_SEAT_MINIMUM_LINE}</p>
+        </div>
+        <div className="rounded-[22px] border border-white/[0.08] bg-[#121620] p-5 sm:p-8" aria-live="polite">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <p className="text-2xl font-bold" style={{ fontStretch: "112%" }}>
+              {p.name}
+            </p>
+            <p className="hud text-[12.5px] tracking-[0.14em] text-site-dim">About {p.minutesLabel} minutes per person a year</p>
+          </div>
+          <p className="mt-1 text-site-dim">{p.audience}</p>
+          <div className="mt-5">
+            {price ? (
+              <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="display text-[40px] !leading-none tabular-nums sm:text-[48px]">{usd(price.founding, true)}</span>
+                <span className="text-[20px] font-semibold tabular-nums text-site-dim line-through decoration-site-dim decoration-2">
+                  <span className="sr-only">was </span>
+                  {usd(price.list, true)}
+                </span>
+                <span className="w-full text-[14px] text-site-mist">per learner, per month, billed yearly. Founding price. Less from 50 people.</span>
+              </p>
+            ) : (
+              <p>
+                <span className="display text-[34px] !leading-none sm:text-[40px]">Price coming soon</span>
+                <span className="mt-2 block text-[14px] text-site-mist">Start a free trial today and switch packages any time from your portal.</span>
+              </p>
+            )}
+          </div>
+          <ul className="mt-6 divide-y divide-site-rule border-t border-site-rule text-[15.5px] leading-relaxed text-site-mist">
+            {p.includes.map((t) => (
+              <li key={t} className="py-2.5">
+                {t}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 inline-flex rounded-full bg-site-mint/10 px-3 py-1 text-[14px] font-semibold text-site-mint ring-1 ring-site-mint/25" data-phishing="covered">
+            {PHISHING_LINE}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /** What a team pays: the whole team moves to a lower rate at 50, 100 and 250 learners, and 500+ gets a quote. */
 function TeamCalc() {
@@ -299,6 +381,8 @@ function Pricing() {
         </section>
 
         <Plans />
+
+        <ShiftLengths />
 
         <TeamCalc />
 
