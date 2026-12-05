@@ -67,6 +67,12 @@ export const world = {
   wheelSteer: 0,
   carRoll: 0,
   doorOpen: 0,
+  /** The lobby doors as drawn: eased toward doorOpen (0 shut, 1 open), so they swing instead of snapping. */
+  doorT: 0,
+  /** Which way the lobby doors swing: 1 into the lobby (coming in from the street), -1 out (leaving). */
+  doorDir: 1,
+  /** Seconds the open lobby doors have had nobody near them (they close behind you). */
+  doorIdle: 0,
   reader: "off" as "off" | "red" | "green",
   badgeOut: 0,
   moving: false,
@@ -105,6 +111,8 @@ export const world = {
   laneOpen: [0, 0, 0, 0] as number[],
   laneT: [0, 0, 0, 0] as number[],
   laneHold: [0, 0, 0, 0] as number[],
+  /** Which way each lane's flaps swing: 1 toward the elevators (badged in from the lobby), -1 toward the lobby (free exit). */
+  laneDir: [1, 1, 1, 1] as number[],
   gatePoints: [] as { lane: number; x: number; z: number }[],
   /** The player's right hand reaching for something: weight 0..1 and the world point. */
   reach: { w: 0, x: 0, y: 0, z: 0, t: 0, dur: 0 },
@@ -414,6 +422,9 @@ export const useHarbor = create<HarborStore>((set, get) => ({
     world.wheelSteer = 0;
     world.carRoll = 0;
     world.doorOpen = 0;
+    world.doorT = 0;
+    world.doorDir = 1;
+    world.doorIdle = 0;
     world.reader = "off";
     world.badgeOut = 0;
     world.moving = false;
@@ -448,6 +459,7 @@ export const useHarbor = create<HarborStore>((set, get) => ({
     world.laneOpen = [0, 0, 0, 0];
     world.laneT = [0, 0, 0, 0];
     world.laneHold = [0, 0, 0, 0];
+    world.laneDir = [1, 1, 1, 1];
     world.gatePoints = [];
     world.reach.w = 0;
     world.reach.dur = 0;

@@ -705,51 +705,85 @@ function glowTexture(): THREE.Texture {
 }
 
 const SHEETS = 12;
-/** Sheets of paper thrown out of something and fluttering to the floor. */
+const PAPER_G = 2.2;
+const PAPER_DRAG = 0.35;
+
+/** Height of a sheet above where it started, t seconds after it left: thrown up, then a slow flutter down with drag. */
+function sheetRise(up: number, t: number) {
+  return up * t - PAPER_G * t * t * 0.5 - Math.max(0, t - 0.6) * PAPER_DRAG;
+}
+
+/** Sheets of paper thrown out of something and fluttering to the floor, where they settle and lie still. */
 /** dir: the way they fly, radians in the floor plane (cos → x, sin → z). Defaults to +Z, out into the room. */
 export function Papers({ x, y, z, floor, dir = Math.PI / 2 }: { x: number; y: number; z: number; floor: number; dir?: number }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const born = useRef<number | null>(null);
+  const settled = useRef(false);
   const seeds = useMemo(
     () =>
-      Array.from({ length: SHEETS }, (_, i) => ({
-        a: dir + (i / (SHEETS - 1) - 0.5) * 2.0 + Math.sin(i * 7.3) * 0.15,
-        v: 0.6 + ((i * 53) % 10) / 12,
-        up: 1.4 + ((i * 31) % 10) / 8,
-        spin: 2 + (i % 5),
-        delay: i * 0.07,
-      })),
-    [dir],
+      Array.from({ length: SHEETS }, (_, i) => {
+        const up = 1.4 + ((i * 31) % 10) / 8;
+        const spin = 2 + (i % 5);
+        const a = dir + (i / (SHEETS - 1) - 0.5) * 2.0 + Math.sin(i * 7.3) * 0.15;
+        // When it reaches the floor (found once by stepping the same curve the flight uses).
+        const drop = y - floor;
+        let land = 0;
+        while (land < 12 && drop + sheetRise(up, land) > 0) land += 1 / 240;
+        return {
+          a,
+          v: 0.6 + ((i * 53) % 10) / 12,
+          up,
+          spin,
+          delay: i * 0.07,
+          land,
+          // Each sheet lies a hair above the last, so overlapping sheets (and the floor) never z-fight.
+          rest: floor + 0.004 + i * 0.0011,
+        };
+      }),
+    [dir, y, floor],
   );
-  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const dummy = useMemo(() => {
+    const o = new THREE.Object3D();
+    // Yaw about the world vertical, then tip: a sheet lying on the floor stays flat whatever its heading. (The default
+    // XYZ order turned a landed sheet's yaw into a tumble, so pages on the floor kept rolling over forever.)
+    o.rotation.order = "YXZ";
+    return o;
+  }, []);
   useFrame(({ invalidate }) => {
     const m = mesh.current;
-    if (!m) return;
+    if (!m || settled.current) return;
     // The canvas only draws on demand, so its clock sits idle and then jumps. Wall-clock time, and
     // ask for frames until the last sheet has landed.
     const now = performance.now() / 1000;
     born.current ??= now;
     const t0 = now - born.current;
-    if (t0 < 6) invalidate();
+    invalidate();
+    let flying = 0;
     for (let i = 0; i < SHEETS; i += 1) {
       const s = seeds.at(i)!;
-      const t = Math.max(0, t0 - s.delay);
-      // Thrown up and out, then a slow flutter down with drag; rests on the floor.
+      const t = Math.min(s.land, Math.max(0, t0 - s.delay));
+      if (t0 - s.delay < s.land) flying += 1;
       const out = s.v * (1 - Math.exp(-t * 1.6));
-      const h = y + s.up * t - 2.2 * t * t * 0.5;
-      const py = Math.max(floor + 0.004, h - Math.max(0, t - 0.6) * 0.35);
+      const h = y + sheetRise(s.up, t);
+      // Lay it down over the last quarter second before it touches, instead of snapping flat on contact.
+      const k = Math.min(1, Math.max(0, (t - (s.land - 0.25)) / 0.25));
+      const flat = k * k * (3 - 2 * k);
+      const py = t >= s.land ? s.rest : Math.max(s.rest, h);
       dummy.position.set(x + Math.cos(s.a) * out, t0 < s.delay ? -999 : py, z + Math.sin(s.a) * out);
-      const landed = py <= floor + 0.005;
-      dummy.rotation.set(landed ? -Math.PI / 2 : Math.sin(t * s.spin) * 1.2, s.a + t * s.spin * 0.6, landed ? 0 : Math.cos(t * s.spin) * 0.8);
+      const tipX = Math.sin(t * s.spin) * 1.2;
+      const tipZ = Math.cos(t * s.spin) * 0.8;
+      dummy.rotation.set(tipX + (-Math.PI / 2 - tipX) * flat, s.a + t * s.spin * 0.6, tipZ * (1 - flat));
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
     }
     m.instanceMatrix.needsUpdate = true;
+    // Every sheet is down: they lie still from here on, and nothing more is computed for them.
+    if (flying === 0) settled.current = true;
   });
   return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, SHEETS]}>
+    <instancedMesh ref={mesh} name="Papers" args={[undefined, undefined, SHEETS]} frustumCulled={false}>
       <planeGeometry args={[0.21, 0.297]} />
-      <meshStandardMaterial color="#f2efe8" roughness={0.9} side={THREE.DoubleSide} />
+      <meshStandardMaterial color="#f2efe8" roughness={0.9} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
     </instancedMesh>
   );
 }

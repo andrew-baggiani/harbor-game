@@ -88,6 +88,7 @@ export function step(dt: number) {
     if (world.fade === 0) world.fadingIn = false;
   }
   stepLanes(dt);
+  stepDoor(dt, store);
   stepRide(dt);
   if (world.ride === "hold" || world.ride === "shut" || world.ride === "ride") {
     standStill();
@@ -458,7 +459,7 @@ const blockList: Box[] = [];
 function movingBlocks(): Box[] {
   blockList.length = 0;
   if (world.py > 4) return blockList;
-  if (world.doorOpen <= 0.55) blockList.push(DOOR_BOX);
+  if (world.doorT <= 0.55) blockList.push(DOOR_BOX);
   GATE_LANES.forEach((_, index) => {
     if (world.laneT[index] <= 0.75) blockList.push(GATE_BOXES[index]);
   });
@@ -500,26 +501,61 @@ function boardCab(up: boolean) {
   world.cabGlide = true;
 }
 
+/** The gate lane the player is lined up with (by x), or -1. */
+function laneAt(x: number) {
+  return GATE_LANES.findIndex(([minX, maxX]) => x > minX - 0.12 && x < maxX + 0.12);
+}
+
+const GATE_Z = -12;
+
 function stepLanes(dt: number) {
-  // Free exit, like real turnstiles: walking up to a lane from the elevator side opens it. Badging is
-  // only needed on the way in.
-  if (world.py < 3 && world.pz < -12.3 && world.pz > -14.6) {
-    GATE_LANES.forEach(([minX, maxX], index) => {
-      if (world.px > minX - 0.15 && world.px < maxX + 0.15 && world.laneOpen[index] === 0) {
-        world.laneOpen[index] = 1;
-        world.laneHold[index] = 2.5;
-      }
-    });
+  const here = world.py < 3 ? laneAt(world.px) : -1;
+  // Free exit, like real turnstiles: walking up to a lane from the elevator side opens it, the flaps swinging away
+  // from you (toward the lobby). Badging is only needed on the way in.
+  if (here >= 0 && world.pz < -12.3 && world.pz > -14.6 && world.laneOpen[here] === 0) {
+    if (world.laneT[here] < 0.02) world.laneDir[here] = -1;
+    world.laneOpen[here] = 1;
+    world.laneHold[here] = 2.5;
   }
   for (let index = 0; index < 4; index += 1) {
     const target = world.laneOpen[index];
     const step = dt / 0.4;
     world.laneT[index] = world.laneT[index] < target ? Math.min(target, world.laneT[index] + step) : Math.max(target, world.laneT[index] - step);
     if (world.laneOpen[index] === 1 && world.laneT[index] > 0.95) {
+      // Stays open while you're in the lane, then closes behind you a moment after you're through.
+      const inLane = index === here && Math.abs(world.pz - GATE_Z) < 1.05;
+      if (inLane) world.laneHold[index] = Math.max(world.laneHold[index], 0.9);
       world.laneHold[index] -= dt;
       if (world.laneHold[index] <= 0) world.laneOpen[index] = 0;
     }
   }
+}
+
+/** The lobby doors: ease toward open or shut, open for you from inside, and close behind you once nobody is near. */
+function stepDoor(dt: number, store: ReturnType<typeof useHarbor.getState>) {
+  const inside = world.pz < DOOR.z;
+  const near = world.py < 2 && Math.abs(world.px - DOOR.x) < 2.2 && world.pz > DOOR.z - 2.4 && world.pz < DOOR.z + 2.4;
+  // Free egress: walking up to the doors from inside opens them, swinging out, away from you.
+  if (world.py < 2 && inside && world.doorOpen === 0 && world.doorT < 0.02 && Math.abs(world.px - DOOR.x) < 1.3 && world.pz > DOOR.z - 1.9) {
+    world.doorOpen = 1;
+    world.doorDir = -1;
+  }
+  // A swing starting from shut goes away from whoever opened it.
+  if (world.doorOpen === 1 && world.doorT < 0.01) world.doorDir = inside && world.py < 2 ? -1 : 1;
+  const step = dt / 0.9;
+  world.doorT = world.doorT < world.doorOpen ? Math.min(world.doorOpen, world.doorT + step) : Math.max(world.doorOpen, world.doorT - step);
+  if (world.doorOpen !== 1 || world.doorT < 0.95) {
+    world.doorIdle = 0;
+    return;
+  }
+  // Never on the courier while he's walking through, and never mid-decision at the door.
+  const guyNear = world.guyVisible && Math.abs(world.guyX - DOOR.x) < 2.2 && Math.abs(world.guyZ - DOOR.z) < 2.6;
+  if (near || guyNear || store.beat === "door" || store.talk) {
+    world.doorIdle = 0;
+    return;
+  }
+  world.doorIdle += dt;
+  if (world.doorIdle > 1.2) world.doorOpen = 0;
 }
 
 function beginRide(up: boolean) {
@@ -682,8 +718,10 @@ function updateGuy(dt: number, door: "held" | "shut" | null) {
   let tx = 1.55;
   let tz = 1.05;
   if (door === "held") {
-    tx = world.doorOpen > 0.45 ? 0.2 : 1.35;
-    tz = world.doorOpen > 0.45 ? -3.4 : 0.35;
+    // Once he's through, he stays in (the doors close behind him).
+    const through = world.doorOpen > 0.45 || world.guyZ < DOOR.z - 0.6;
+    tx = through ? 0.2 : 1.35;
+    tz = through ? -3.4 : 0.35;
   } else if (door === "shut") {
     // Off down the street, back toward his van, until he's out of sight.
     tx = 19;
@@ -854,6 +892,7 @@ function tryInteract() {
   if (action.startsWith("gate-")) {
     const lane = Number(action.slice(5)) - 1;
     if (lane >= 0 && lane < 4) {
+      if (world.laneT[lane] < 0.02) world.laneDir[lane] = 1;
       world.laneOpen[lane] = 1;
       world.laneHold[lane] = 2.5;
       blip(720);
@@ -1029,12 +1068,23 @@ function computePrompt(): string | null {
     world.use = "badge";
     return "E  ·  Badge in";
   }
-  if (world.py < 3) {
-    for (const point of world.gatePoints) {
-      if (dist(x, z, point) < 1.15 && world.laneT[point.lane - 1] < 0.2) {
-        world.use = `gate-${point.lane}`;
-        return "E  ·  Badge the gate";
-      }
+  if (world.py < 3 && z > GATE_Z && z < GATE_Z + 1.6) {
+    // The lane you're lined up with, not whichever reader is nearest: each reader sits on the cabinet between two
+    // lanes, so standing in lane 2 used to badge (and open) lane 1, the left one.
+    let lane = laneAt(x);
+    if (lane < 0 && world.gatePoints.some((p) => dist(x, z, p) < 1.15)) {
+      let best = Infinity;
+      GATE_LANES.forEach(([minX, maxX], index) => {
+        const d = Math.abs(x - (minX + maxX) / 2);
+        if (d < best) {
+          best = d;
+          lane = index;
+        }
+      });
+    }
+    if (lane >= 0 && world.laneT[lane] < 0.2) {
+      world.use = `gate-${lane + 1}`;
+      return "E  ·  Badge the gate";
     }
   }
   if (world.ride === "idle" && store.beat === "lobby" && world.py < 2 && dist(x, z, { x: world.callX, z: world.callZ }) < 1.8 && insideTower(x, z)) {
@@ -1252,6 +1302,12 @@ function publishProbe() {
       world.camPitch = pitch;
     },
     ride: (up: boolean) => beginRide(up),
+    // Door, gate and toy hooks for automated runs: read the moving parts' state, set a field, poke a toy.
+    doors: () => ({ doorOpen: world.doorOpen, doorT: world.doorT, doorDir: world.doorDir, laneOpen: [...world.laneOpen], laneT: [...world.laneT], laneDir: [...world.laneDir], use: world.use }),
+    setWorld: (k: string, v: unknown) => {
+      (world as unknown as Record<string, unknown>)[k] = v;
+    },
+    use: (action: string) => mondayUse(action),
     skip: () => skipWalk(),
     skipTarget: () => skipTarget(),
     state: () => ({
