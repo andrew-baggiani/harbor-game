@@ -30,10 +30,15 @@ export type Env = {
   ELEVENLABS_API_KEY?: string;
   /** "off" turns off instant approval of partner applications from business emails (everyone waits for a hand review). */
   PILOT_AUTO_APPROVE?: string;
-  /** Optional: 32 random bytes, base64. Encrypts webhook signing secrets at rest (src/server/api/webhooks.ts). Worker secret. */
+  /** 32 random bytes, base64. Encrypts webhook signing secrets and PSA credentials at rest (src/server/api/webhooks.ts).
+   *  Optional for webhooks, required before any PSA billing sync connection can be saved. Worker secret. */
   WEBHOOK_SECRETS_KEY?: string;
   /** Local development only ("1"): lets webhooks point at a receiver on 127.0.0.1. Never set in production. */
   DRC_DEV_LOCAL_WEBHOOKS?: string;
+  /** Local development only ("1"): lets a PSA connection point at a mock on http://127.0.0.1. Never set in production. */
+  DRC_DEV_LOCAL_PSA?: string;
+  /** Optional: the UTC hour (0-23) the nightly PSA billing sync runs at. Defaults to 7 (2-3 AM US Eastern). */
+  PSA_SYNC_HOUR_UTC?: string;
 };
 
 export async function getEnv(): Promise<Env> {
