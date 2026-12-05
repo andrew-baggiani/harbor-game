@@ -21,16 +21,15 @@ import { DEVICE, useAfterHours } from "@/game/afterhours/store";
 export function AfterHoursWorld() {
   const active = useAfterHours((s) => s.active);
   const bursts = useAfterHours((s) => s.bursts);
-  const no = (typeof window !== "undefined" && (window as unknown as { __ahNo?: Record<string, boolean> }).__ahNo) || {};
   return (
     <>
-      {!no.night && <NightLights active={active} />}
+      <NightLights active={active} />
       <group visible={active} name="AfterHours">
-        {!no.lamps && <Lamps />}
-        {!no.slips && <Slips />}
-        {!no.visitors && <Visitors />}
-        {!no.device && <Device />}
-        {!no.files && <Files />}
+        <Lamps />
+        <Slips />
+        <Visitors />
+        <Device />
+        <Files />
       </group>
       {bursts.map((b) => (
         <Puff key={b.key} x={b.x} y={b.y} z={b.z} />

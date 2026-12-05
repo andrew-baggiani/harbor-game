@@ -258,7 +258,7 @@ function open(panel: Panel) {
 export function closePanel() {
   useAfterHours.setState({ panel: null, said: null });
   world.wantInteract = false;
-  world.interactCd = 0.35;
+  world.interactCd = 0.15;
 }
 
 export function openMenu() {

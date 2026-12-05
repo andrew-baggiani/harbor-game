@@ -76,7 +76,7 @@ export const Route = createFileRoute("/api/org")({
           // After Hours (bonus): the client's switch, and each person's cosmetic "Night shift" tier. Kept out of
           // orgDetail, so the API, reports and evidence never see it.
           const [afterHoursOn, nights] = await Promise.all([afterHoursEnabled(ctx.db, orgId), nightShiftsForOrg(ctx.db, orgId).catch(() => new Map())]);
-          return json({ ...d, org: { ...d.org, afterHoursEnabled: afterHoursOn }, learners: d.learners.map((l) => ({ ...l, nightShift: nights.get(l.userId) ?? null })) });
+          return json({ ...d, org: { ...d.org, afterHoursEnabled: afterHoursOn }, learners: d.learners.map((l) => ({ ...l, nightShift: afterHoursOn ? (nights.get(l.userId) ?? null) : null })) });
         }),
       POST: async ({ request }) =>
         guard(async () => {
