@@ -50,12 +50,14 @@ function Landing() {
       <SiteNav />
       <main id="main">
         <Hero phone={phone} />
+        <Definition />
         <TryOne />
         <Cast />
         <TwoWays />
         <Night />
         <Later />
         <Evidence />
+        <Founder />
         <HowItWorks />
         <ForMsps />
         <Close />
@@ -1153,6 +1155,95 @@ function Point({ title, children }: { title: string; children: React.ReactNode }
       <p className="display text-[24px] !leading-[1.05] md:text-[30px]">{title}</p>
       <p className="max-w-[34rem] text-[17px] leading-relaxed text-site-mist md:pt-1">{children}</p>
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- the name, and who built it */
+
+function Definition() {
+  return (
+    <section aria-labelledby="def-title" className="border-t border-site-rule">
+      <div className="mx-auto grid max-w-[1320px] gap-6 px-6 py-14 sm:py-20 md:px-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14 lg:py-24">
+        <div>
+          <h2 id="def-title" className="display text-[44px] sm:text-[60px] lg:text-[72px]">
+            dry run
+          </h2>
+          <p className="mt-3 text-[17px] text-site-mist">
+            <span>/drī rən/</span>
+            <span className="ml-3 italic" style={{ color: "#c4a574" }}>
+              noun
+            </span>
+          </p>
+        </div>
+        <ol className="space-y-6 text-[18px] leading-relaxed text-site-mist sm:text-[19px] lg:pt-4">
+          <li className="grid grid-cols-[1.75rem_minmax(0,1fr)]">
+            <span className="hud" style={{ color: "#c4a574" }}>1</span>
+            <span>
+              <span className="text-site-paper">
+                A full rehearsal of an operation under real conditions, without live rounds.
+              </span>{" "}
+              Every step is run the way it will be run for real, so the mistakes show up while
+              they're still free.
+            </span>
+          </li>
+          <li className="grid grid-cols-[1.75rem_minmax(0,1fr)]">
+            <span className="hud" style={{ color: "#c4a574" }}>2</span>
+            <span>
+              <span className="text-site-paper">Security training built the same way.</span> Your
+              team works the night the attack comes in, makes the call, and lives with what happens
+              next. The mistakes get made here, so they don't get made out there.
+            </span>
+          </li>
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+const FOUNDER_CREDS = [
+  "U.S. Marine Corps veteran",
+  "Certified Ethical Hacker (CEH)",
+  "MSSP experience",
+  "Healthcare cyber risk analysis",
+  "Years working alongside MSP owners",
+];
+
+function Founder() {
+  return (
+    <section aria-labelledby="founder-title" className="border-t border-site-rule">
+      <div className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28">
+        <h2
+          id="founder-title"
+          className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+        >
+          Built by someone who's been on both sides of the wire.
+        </h2>
+        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16">
+          <div className="max-w-[38rem] space-y-5 text-[18px] leading-relaxed text-site-mist">
+            <p>
+              Dry Run Cyber was founded by a U.S. Marine Corps veteran who served in intelligence
+              and later earned the Certified Ethical Hacker credential.
+            </p>
+            <p>
+              Before building it, he worked inside an MSSP, ran cyber risk analyses for large
+              healthcare organizations, and spent years working with the MSP owners who protect
+              small businesses.
+            </p>
+          </div>
+          <ul className="border-b border-site-rule lg:mt-1">
+            {FOUNDER_CREDS.map((c) => (
+              <li
+                key={c}
+                className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline border-t border-site-rule py-4 text-[17px] text-site-paper"
+              >
+                <span aria-hidden className="block h-[2px] w-4 translate-y-[-4px]" style={{ background: "#c4a574" }} />
+                {c}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
   );
 }
 
