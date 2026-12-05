@@ -380,9 +380,9 @@ export function ConfirmButton({ children, confirm, onConfirm, className }: { chi
 
 export const btn = {
   primary:
-    "btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-site-violet px-4 py-2.5 font-semibold text-site-paper shadow-[0_8px_30px_-8px_rgba(139,44,245,.7)] transition hover:bg-site-violet-hi disabled:cursor-not-allowed disabled:bg-site-violet/40 disabled:text-site-paper/75 disabled:shadow-none",
+    "btn inline-flex items-center justify-center gap-2 rounded-xl bg-site-violet px-4 py-2.5 font-semibold text-site-paper shadow-[0_8px_30px_-8px_rgba(139,44,245,.7)] transition hover:bg-site-violet-hi disabled:cursor-not-allowed disabled:bg-site-violet/40 disabled:text-site-paper/75 disabled:shadow-none",
   ghost:
-    "btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 font-semibold text-site-paper transition hover:border-white/20 hover:bg-white/[0.07] disabled:opacity-50",
+    "btn inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 font-semibold text-site-paper transition hover:border-white/20 hover:bg-white/[0.07] disabled:opacity-50",
   quiet: "btn inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-site-mist transition hover:bg-white/[0.06] hover:text-site-paper",
 };
 export const field =

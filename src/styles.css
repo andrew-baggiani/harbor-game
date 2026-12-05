@@ -241,6 +241,8 @@ html:has(.site) { scroll-behavior: smooth; }
 .portal .hud { font-family: var(--font-game); font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; font-size: 12.5px; line-height: 1.25; }
 .portal input, .portal textarea, .portal select { font-family: var(--font-text); }
 @media (max-width: 639px) { .portal .btn { min-height: 44px; } }
+/* In the portal app itself, button labels stay on one line (their layouts give them the room). */
+.portal-app .btn { white-space: nowrap; }
 
 /* Progress bars fill from empty on first paint, and glide when a number changes. */
 .meter > span { transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1); }

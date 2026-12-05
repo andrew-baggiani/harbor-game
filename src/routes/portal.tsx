@@ -148,7 +148,7 @@ function PortalPage() {
 
   return (
     <ToastHost>
-      <div className="portal min-h-dvh lg:grid lg:grid-cols-[272px_1fr]">
+      <div className="portal portal-app min-h-dvh lg:grid lg:grid-cols-[272px_1fr]">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-site-violet focus:px-3 focus:py-2">
           Skip to content
         </a>
