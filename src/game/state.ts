@@ -81,8 +81,12 @@ export const world = {
   cabY: 0,
   cabZ: -17.36,
   elevDoor: 0,
-  ride: "idle" as "idle" | "open" | "board" | "hold" | "shut" | "ride" | "arrive" | "out",
+  ride: "idle" as "idle" | "open" | "board" | "hold" | "shut" | "ride" | "arrive" | "out" | "close",
   rideT: 0,
+  /** Seconds the open cab has waited with the player out of reach (it gives up and closes after a while). */
+  boardAway: 0,
+  /** Walking the player into the middle of the cab after they pressed the floor button from the doorway. */
+  cabGlide: false,
   rideDir: "up" as "up" | "down",
   rideMoved: false,
   rideBob: 0,
@@ -360,6 +364,8 @@ export const useHarbor = create<HarborStore>((set, get) => ({
     world.elevDoor = 0;
     world.ride = "idle";
     world.rideT = 0;
+    world.boardAway = 0;
+    world.cabGlide = false;
     world.rideDir = "up";
     world.rideMoved = false;
     world.rideBob = 0;

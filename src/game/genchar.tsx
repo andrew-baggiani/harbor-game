@@ -3,6 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { loadGLTF, useGLTFOnce } from "@/game/models";
+import { keepLights } from "@/game/perf";
 
 /**
  * Generated characters: image -> 3D -> auto-rig -> idle and walk clips (Higgsfield / Meshy), merged into one GLB with
@@ -38,6 +39,9 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
     r.position.y = -box.min.y * s;
     return r;
   }, [gltf, height]);
+  // Measured before the mixer below ever poses the body: how far each clip lifts or sinks the feet against the bind
+  // pose the height was fitted on (see clipGround).
+  const ground = useMemo(() => clipGround(root, gltf.animations), [root, gltf]);
   const mixer = useMemo(() => new THREE.AnimationMixer(root), [root]);
   const acts = useRef<{ idle?: THREE.AnimationAction; walk?: THREE.AnimationAction; run?: THREE.AnimationAction }>({});
   useEffect(() => {
@@ -56,6 +60,7 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
     };
   }, [gltf, mixer]);
   const arms = useMemo(() => findArms(root), [root]);
+  const clavicles = useMemo(() => restClavicles(root, gltf.animations), [root, gltf]);
   const blend = useRef({ walk: 0, run: 0 });
   useFrame((_, dt) => {
     const signed = speedOf?.() ?? 0;
@@ -81,9 +86,82 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
       run.setEffectiveTimeScale(Math.max(0.7, Math.min(1.6, v / 3.6 || 1)));
     }
     mixer.update(Math.min(dt, 0.05));
+    // Some walk clips (Marcus, Danny, the contractor) shrug the collarbones up by about 30 degrees: hunched, squashed
+    // shoulders while walking, fine standing. Hold the collarbones at their standing pose; the arms still swing.
+    for (const c of clavicles) c.bone.quaternion.slerp(c.rest, w);
+    // Keep the soles on the floor whichever clip is playing (the walk clips float 1-5 cm, the idles sink 3 cm).
+    root.position.y = ground.base + ground.idle * (1 - w) + ground.walk * w * (1 - r) + ground.run * w * r;
     relaxArms(root, arms);
   });
   return <primitive object={root} />;
+}
+
+/**
+ * The body was stood on the floor in its bind pose. Each clip moves the hips, so the feet end up a few centimetres
+ * into the floor (idle) or above it (walk: the lowest foot of the cycle never quite lands). For each clip, sample the
+ * cycle, find the lowest the feet get, and return the lift that puts that on the floor. Foot bones, not the skinned
+ * mesh, so it's cheap; the sole's distance below the ankle is the same in every pose.
+ */
+function clipGround(root: THREE.Object3D, clips: THREE.AnimationClip[]) {
+  const base = root.position.y;
+  const out = { base, idle: 0, walk: 0, run: 0 };
+  const feet: THREE.Object3D[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.Bone).isBone && /^(mixamorig:?)?(left|right)(foot|toebase)$/i.test(o.name)) feet.push(o);
+  });
+  if (!feet.length || !clips.length) return out;
+  const v = new THREE.Vector3();
+  const lowest = () => {
+    root.updateMatrixWorld(true);
+    let lo = Infinity;
+    for (const f of feet) lo = Math.min(lo, f.getWorldPosition(v).y);
+    return lo;
+  };
+  const rest = lowest();
+  const tmp = new THREE.AnimationMixer(root);
+  for (const key of ["idle", "walk", "run"] as const) {
+    const clip = clips.find((a) => a.name.toLowerCase().includes(key));
+    if (!clip || clip.duration <= 0) continue;
+    tmp.stopAllAction();
+    tmp.clipAction(clip).reset().play();
+    let lo = Infinity;
+    for (let i = 0; i < 16; i++) {
+      tmp.setTime((clip.duration * i) / 16);
+      lo = Math.min(lo, lowest());
+    }
+    // Ignore anything implausible (a clip that kneels or jumps): grounding is for small drifts.
+    const lift = rest - lo;
+    if (Number.isFinite(lift) && Math.abs(lift) < 0.15) out[key] = lift;
+  }
+  tmp.stopAllAction();
+  tmp.uncacheRoot(root);
+  root.updateMatrixWorld(true);
+  return out;
+}
+
+/** Each collarbone's average rotation over the idle clip (it barely moves there), to hold it at while walking. */
+function restClavicles(root: THREE.Object3D, clips: THREE.AnimationClip[]) {
+  const idle = clips.find((a) => a.name.toLowerCase().includes("idle"));
+  const out: { bone: THREE.Bone; rest: THREE.Quaternion }[] = [];
+  if (!idle) return out;
+  root.traverse((o) => {
+    const bone = o as THREE.Bone;
+    if (!bone.isBone || !/^(mixamorig:?)?(left|right)shoulder$/i.test(bone.name)) return;
+    const track = idle.tracks.find((t) => t.name === `${bone.name}.quaternion`);
+    if (!track || track.values.length < 4) return;
+    const v = track.values;
+    const sum = new THREE.Vector4();
+    const first = new THREE.Vector4(v[0], v[1], v[2], v[3]);
+    for (let i = 0; i + 3 < v.length; i += 4) {
+      const q = new THREE.Vector4(v[i], v[i + 1], v[i + 2], v[i + 3]);
+      if (q.dot(first) < 0) q.negate();
+      sum.add(q);
+    }
+    if (sum.lengthSq() < 1e-8) return;
+    sum.normalize();
+    out.push({ bone, rest: new THREE.Quaternion(sum.x, sum.y, sum.z, sum.w) });
+  });
+  return out;
 }
 
 /**
@@ -258,6 +336,8 @@ export function CharacterWarmup({ urls }: { urls: string[] }) {
         group.add(c);
       }
       try {
+        // Same light counts as play uses, or the warm-up compiles shaders nobody draws with.
+        keepLights(scene);
         await gl.compileAsync(group, camera, scene);
       } catch {
         /* a warm-up is a nicety; the real render compiles anyway */

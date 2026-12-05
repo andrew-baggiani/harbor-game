@@ -13,6 +13,7 @@ import { facadeMaterial, sidewalkMaterial } from "@/game/shade";
 import { useHarbor, world, fleet } from "@/game/state";
 import { HarborDetail } from "@/game/detail";
 import { cameraReach } from "@/game/scenery";
+import { makeBoom, stepBoom } from "@/game/camboom";
 import { applyFocus, focus, stepFocus } from "@/game/focus";
 import { Human } from "@/game/human";
 
@@ -1902,6 +1903,7 @@ export function Rain() {
 }
 
 const orbit = { yaw: Number.NaN, pitch: 0, dist: Number.NaN };
+const boom = makeBoom();
 function dampAngle(current: number, target: number, lambda: number, dt: number) {
   let delta = target - current;
   while (delta > Math.PI) delta -= Math.PI * 2;
@@ -1954,20 +1956,19 @@ export function Rig() {
     const tz = focusZ - Math.sin(yaw) * horiz - Math.cos(yaw) * shoulder;
     const ty = Math.max(world.py + 0.55, focusY + 0.4 + lookDown * dist * 0.95 - lookUp * dist * 0.35);
     const lookY = focusY + lookUp * dist * 2.6 - lookDown * 1.4;
-    // Keep the camera on the player's side of walls: cast from the head toward the
-    // wanted spot and stop just short of the first collider.
-    // Keep the camera on the player's side of walls. The distance pulls in fast when something is in
-    // the way and eases back out, so grazing a wall doesn't flicker the camera in and out.
+    // Keep the camera on the player's side of walls. The boom pulls in quickly when something is in the way, holds a
+    // moment, then lets out slowly (see camboom.ts), so a ray grazing a corner doesn't zoom the camera in and out.
     const want = Math.hypot(tx - focusX, ty - focusY, tz - focusZ) || 1;
-    let allowed = want;
+    let soft = want;
+    let hard = want;
     if (!aerial) {
       const reach = cameraReach(focusX, focusY, focusZ, tx, ty, tz);
-      if (reach < want) allowed = Math.max(0.35, reach - 0.28);
+      if (reach < want) {
+        soft = Math.max(0.35, reach - 0.28);
+        hard = Math.max(0.3, reach - 0.1);
+      }
     }
-    if (world.snap || !Number.isFinite(orbit.dist)) orbit.dist = allowed;
-    else if (allowed < orbit.dist) orbit.dist = Math.max(allowed, orbit.dist + (allowed - orbit.dist) * (1 - Math.exp(-30 * dt)));
-    else orbit.dist += (allowed - orbit.dist) * (1 - Math.exp(-4 * dt));
-    if (orbit.dist > allowed) orbit.dist = allowed;
+    orbit.dist = stepBoom(boom, want, soft, hard, dt, world.snap);
     const f = orbit.dist / want;
     world.snap = false;
     world.camX = focusX + (tx - focusX) * f;

@@ -34,6 +34,35 @@ export function TalkPanel({ content, onDone }: { content: TalkContent; onDone: (
   const raw = d.options();
   const fixed = raw.filter((o) => o.kind === "look" || o.kind === "act");
   const opts = [...fixed, ...runOrder(raw.filter((o) => o.kind !== "look" && o.kind !== "act"), (o) => o.id)];
+  // One thing to say isn't a choice: show it as the line that carries the conversation on (Space, Enter or a click).
+  const only = !d.ended && opts.length === 1 && opts[0].kind !== "look" ? opts[0] : null;
+
+  const pick = (o: (typeof opts)[number]) => {
+    d.pick(o.id);
+    if (o.kind === "look" && hasCloseup(content.id, o.id)) {
+      const text = content.choices[o.id]?.look ?? "";
+      setLooking({ id: o.id, label: o.label, text });
+    }
+    rerender();
+    // The beat's own voiced debrief explains what happened, so no summary card here.
+    if (d.ended) window.setTimeout(() => onDone(d.result()), 700);
+  };
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  const onlyId = only?.id ?? null;
+  useEffect(() => {
+    if (!onlyId || looking) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.repeat || (e.code !== "Space" && e.code !== "Enter" && e.code !== "NumpadEnter")) return;
+      const o = pickRef.current;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const opt = d.options().find((x) => x.id === onlyId);
+      if (opt) o(opt);
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [onlyId, looking, d]);
 
   return (
     <div
@@ -58,22 +87,25 @@ export function TalkPanel({ content, onDone }: { content: TalkContent; onDone: (
           </ul>
         )}
 
-        {!d.ended ? (
+        {only ? (
+          <button
+            type="button"
+            onClick={() => pick(only)}
+            className="mt-4 flex min-h-11 w-full items-center gap-3 border-t border-white/10 pt-3 text-left text-sm text-[#d9d4c7] hover:text-[#f4f0e6]"
+          >
+            <span className="hidden rounded border border-white/30 px-2 py-0.5 text-[10px] tracking-[0.16em] text-[#f4f0e6] md:inline">SPACE</span>
+            <span className="italic">“{only.label}”</span>
+            <span className="ml-auto text-[10px] tracking-[0.2em]" style={{ color: GOLD }}>
+              CONTINUE ▸
+            </span>
+          </button>
+        ) : !d.ended ? (
           <div className="mt-4 grid gap-2 md:grid-cols-2">
             {opts.map((o) => (
               <button
                 key={o.id}
                 type="button"
-                onClick={() => {
-                  d.pick(o.id);
-                  if (o.kind === "look" && hasCloseup(content.id, o.id)) {
-                    const text = content.choices[o.id]?.look ?? "";
-                    setLooking({ id: o.id, label: o.label, text });
-                  }
-                  rerender();
-                  // The beat's own voiced debrief explains what happened, so no summary card here.
-                  if (d.ended) window.setTimeout(() => onDone(d.result()), 700);
-                }}
+                onClick={() => pick(o)}
                 className={`min-h-11 px-3 py-2 text-left text-sm ${
                   o.kind === "look"
                     ? "border border-dashed border-white/25 text-[#d9d4c7]"
