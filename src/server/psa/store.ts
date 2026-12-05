@@ -380,7 +380,7 @@ export type TicketRow = {
   org_id: string;
   due_at: string;
   psa_ticket_id: string | null;
-  state: "open" | "closed" | "completed_noted" | "error";
+  state: "open" | "closing" | "closed" | "completed_noted" | "error";
   unfinished: number | null;
   notes: number;
   last_error: string | null;

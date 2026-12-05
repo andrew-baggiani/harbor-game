@@ -282,6 +282,9 @@ export async function psaCompleted(db: D1Database, env: Env, orgId: string, tota
     const conn = await getConnection(db, row.partner_id);
     const client = conn ? await openClient(env, conn) : null;
     if (!conn || !client) continue;
+    // Claim it: the completion hook and the hourly scan can both see the client finish at the same moment.
+    const claim = await db.prepare("UPDATE psa_tickets SET state = 'closing', updated_at = ? WHERE id = ? AND state = 'open'").bind(now, row.id).run();
+    if (!claim.meta?.changes) continue;
     try {
       await client.addNote(row.psa_ticket_id!, completedNote({ total }));
       const closed = conn.close_on_complete ? await client.closeTicket(row.psa_ticket_id!, conn.ticket_board_id) : false;
@@ -291,7 +294,8 @@ export async function psaCompleted(db: D1Database, env: Env, orgId: string, tota
         .run();
       done++;
     } catch (err) {
-      await db.prepare("UPDATE psa_tickets SET last_error = ?, updated_at = ? WHERE id = ?").bind(err instanceof Error ? err.message.slice(0, 300) : "error", now, row.id).run();
+      // Back to open, so the next scan tries again.
+      await db.prepare("UPDATE psa_tickets SET state = 'open', last_error = ?, updated_at = ? WHERE id = ?").bind(err instanceof Error ? err.message.slice(0, 300) : "error", now, row.id).run();
     }
   }
   return done;

@@ -121,6 +121,7 @@ export function normalizeCwSite(input: string): string | null {
   } catch {
     return null;
   }
+  if (u.username || u.password) return null;
   let host = u.hostname.toLowerCase();
   if (/^(na|eu|au|aus|za|staging)\.myconnectwise\.net$/.test(host)) host = `api-${host}`;
   return `${u.protocol}//${host}${u.port ? `:${u.port}` : ""}`;
@@ -133,6 +134,7 @@ export function normalizeHaloTenant(input: string): string | null {
   if (!/^[a-z]+:\/\//i.test(s)) s = `https://${s}`;
   try {
     const u = new URL(s);
+    if (u.username || u.password) return null;
     return `${u.protocol}//${u.hostname.toLowerCase()}${u.port ? `:${u.port}` : ""}`;
   } catch {
     return null;
