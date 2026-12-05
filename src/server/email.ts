@@ -36,12 +36,13 @@ export async function sendLinkEmail(
   env: Env,
   to: string,
   link: string,
-  opts: { subject: string; lead: string; button: string; from?: string; after?: string },
+  opts: { subject: string; lead: string; button: string; from?: string; after?: string; expiresIn?: string },
 ): Promise<SendResult> {
   const { subject, lead, button } = opts;
   const from = opts.from ?? "Dry Run Cyber <hello@dryruncyber.com>";
   const after = opts.after ? `\n\n${opts.after}` : "";
-  const text = `${lead}\n\nOpen this link within 15 minutes:\n${link}\n\nAfter that, sign in any time at dryruncyber.com/login with this email. If you didn't ask for this, you can ignore this email.${after}`;
+  const within = opts.expiresIn ?? "15 minutes";
+  const text = `${lead}\n\nOpen this link within ${within}:\n${link}\n\nAfter that, sign in any time at dryruncyber.com/login with this email. If you didn't ask for this, you can ignore this email.${after}`;
   const paras = (t: string) =>
     t
       .split(/\n\n+/)
@@ -50,7 +51,7 @@ export async function sendLinkEmail(
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#101319">
 ${paras(lead)}
 <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#8b2cf5;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(button)}</a></p>
-<p style="color:#555">The link works once and expires in 15 minutes. After that, sign in any time at dryruncyber.com/login with this email. If you didn't ask for this, ignore this email.</p>${opts.after ? `\n${paras(opts.after)}` : ""}</div>`;
+<p style="color:#555">The link works once and expires in ${escapeHtml(within)}. After that, sign in any time at dryruncyber.com/login with this email. If you didn't ask for this, ignore this email.</p>${opts.after ? `\n${paras(opts.after)}` : ""}</div>`;
 
   if (!env.RESEND_API_KEY) {
     console.log(`[email] link for ${to} (${subject}): ${link}`);
