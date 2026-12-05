@@ -38,10 +38,11 @@ function flush() {
   const v = batch;
   batch = null;
   if (!v) return;
-  // The clock only runs while nothing is in the way: a long follow-up conversation doesn't use up the stamp's time.
+  // The clock only runs while nothing is in the way (a follow-up conversation, a title still up): only a stamp that
+  // could have landed and was held off by another reaction goes stale.
   let t0 = performance.now();
   const clear = () => {
-    if (!v.clear()) {
+    if (!v.clear() || slotBusy.main) {
       t0 = performance.now();
       return false;
     }
@@ -56,9 +57,9 @@ function flush() {
     sub: !v.ok && v.echo ? "THIS ONE MAY COME BACK" : undefined,
     at: v.at,
     hold: v.ok ? 1.5 : 2.1,
-    ready: () => clear() && !slotBusy.main,
+    ready: () => clear(),
     until: () => !v.clear(),
-    // Six clear seconds without a chance to land (a title held the stage): old news, drop it.
+    // Six clear seconds without landing (another reaction held the slot): old news, drop it.
     stale: () => performance.now() - t0 > 6000,
     onShow: () => {
       chime(v.ok ? "good" : "risky");
@@ -71,7 +72,7 @@ function flush() {
 export function foundCard(n: number, total: number, at: CardAnchor, isClear: () => boolean) {
   let t0 = performance.now();
   const clear = () => {
-    if (!isClear()) {
+    if (!isClear() || slotBusy.main) {
       t0 = performance.now();
       return false;
     }
@@ -87,7 +88,7 @@ export function foundCard(n: number, total: number, at: CardAnchor, isClear: () 
     at,
     size: 0.2,
     hold: 1.6,
-    ready: () => clear() && !slotBusy.main,
+    ready: () => clear(),
     until: () => !isClear(),
     stale: () => performance.now() - t0 > 6000,
     onShow: () => chime("find"),

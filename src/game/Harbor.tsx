@@ -914,7 +914,7 @@ function SkipWalk({ beat }: { beat: string }) {
   return (
     <div
       // Top right, under the finds count: clear of the prompt, the keys row, the thumb pad and the USE button.
-      className="absolute right-4 top-24 z-20 md:right-6"
+      className="absolute right-4 top-36 z-20 md:right-6 md:top-24"
     >
       <button
         type="button"

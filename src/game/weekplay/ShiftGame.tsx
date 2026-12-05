@@ -5,7 +5,7 @@ import { WEEK_CAST_URLS } from "@/game/cast";
 import { readPlayer } from "@/game/players";
 import { Briefing, needsBriefing } from "@/game/Briefing";
 import { floorMood } from "@/game/layout";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { CheckItem } from "@/game/scenarios";
@@ -41,6 +41,8 @@ import { screenFor } from "@/content/week/screens";
 import { PokeGlow, type GlowSpot } from "@/game/pokeglow";
 import { ShiftType } from "@/game/weekplay/ShiftType";
 import { foundCard, verdict } from "@/game/reactions";
+import { slotBusy } from "@/game/cards";
+import { compileForPlay, keepLights } from "@/game/perf";
 import {
   Alarm,
   BeaconProbe,
@@ -835,10 +837,15 @@ export function ShiftGame({
           <FindProp key={f.id} find={f} found={!!found[f.id]} />
         ))}
         {poke && <Poke key={poke.key} x={poke.x} y={poke.y} z={poke.z} />}
-        {phase === "play" && (
-          <ToyDots toys={toysHere} poked={presses.current} player={() => player} />
-        )}
-        {phase === "play" && <PokeGlow at={glowAt} />}
+        {/* Mounted for the whole shift and blanked outside play: unmounting them on every panel disposed their
+            materials, and their shaders compiled again each time you walked off from a decision. */}
+        <ToyDots
+          toys={toysHere}
+          poked={presses.current}
+          player={() => (phase === "play" ? player : { x: 1e4, z: 1e4 })}
+        />
+        <PokeGlow at={() => (phase === "play" ? glowAt() : null)} />
+        <RoomWarmup room={roomSet} />
         <ShiftType
           shiftKey={shift.id}
           day={shift.kind === "track" ? `${shift.day} track` : shift.day}
@@ -916,9 +923,10 @@ export function ShiftGame({
       />
 
       {/* Same soft scrim as Monday's HUD: the header stays readable over bright rooms. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#07090e]/70 via-[#07090e]/25 to-transparent" />
-      <header className="pointer-events-none absolute left-4 top-4 right-4 flex items-start justify-between gap-4">
-        <div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-[#07090e]/75 via-[#07090e]/30 to-transparent sm:h-36" />
+      {/* On a phone the buttons wrap under the title instead of squeezing it to a word a line. */}
+      <header className="pointer-events-none absolute left-4 top-4 right-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56">
           <p className="font-game text-xs tracking-[0.22em] text-[#c4a574]">
             {shift.kind === "track" ? `${shift.day.toUpperCase()} TRACK` : shift.day.toUpperCase()}{" "}
             · {set.name.toUpperCase()}
@@ -928,7 +936,7 @@ export function ShiftGame({
             <p className="mt-2 max-w-[22rem] text-sm text-[#d8d2c4]">{beat.objective}</p>
           )}
         </div>
-        <div className="pointer-events-auto flex items-center gap-3">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
           {shiftFinds.length > 0 && (
             <span
               key={shiftFinds.filter((f) => found[f.id]).length}
@@ -1372,6 +1380,25 @@ function Panel({
   );
 }
 
+/**
+ * Compiles the room's shaders shortly after it changes (behind the fade between rooms, or under the intro card), the
+ * way play draws them, so the first look round a new room doesn't stall. Re-running it for a room already compiled is
+ * cheap: three finds every program in its cache.
+ */
+function RoomWarmup({ room }: { room: string }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    const ids = [300, 1500, 4000].map((ms) =>
+      window.setTimeout(() => {
+        keepLights(scene);
+        compileForPlay(gl, scene, camera).catch(() => undefined);
+      }, ms),
+    );
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [room, gl, scene, camera]);
+  return null;
+}
+
 /** m:ss into the shift. */
 function clock(sec: number) {
   const s = Math.max(0, Math.round(sec));
@@ -1741,7 +1768,8 @@ function Waypoint({ label }: { label: string }) {
     const tick = () => {
       const el = ref.current;
       if (el) {
-        if (!beacon.on || beacon.dist < 1.6) el.style.opacity = "0";
+        // Steps aside up close (the gold glow says where) and while a title or a reaction is up in the world.
+        if (!beacon.on || beacon.dist < 1.6 || slotBusy.main || slotBusy.callout) el.style.opacity = "0";
         else {
           el.style.opacity = "1";
           let x = beacon.sx;

@@ -128,7 +128,7 @@ export function Haze() {
     LIGHTS.forEach(([x, z, r], i) => {
       // Fade the cone as the camera walks into it.
       const d = Math.hypot(camera.position.x - x, camera.position.z - z);
-      const inside = THREE.MathUtils.clamp((d - r * 0.9) / 1.2, 0, 1);
+      const inside = THREE.MathUtils.clamp((d - r * 1.1) / 1.5, 0, 1);
       mats[i].opacity = 0.075 * inside;
     });
     const p = motes.current;
