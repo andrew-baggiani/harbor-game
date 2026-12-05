@@ -7,6 +7,18 @@ import { brandForOrg } from "@/server/brand";
 import { cleanProgram, type Program } from "@/content/week/program";
 import { sendOrgReport } from "@/server/report";
 import { readImport } from "@/server/directory";
+import { take, type Limit } from "@/server/ratelimit";
+
+/** Invite emails: per workspace per hour, and per admin per day. */
+const inviteLimits = (orgId: string, userId: string): Limit[] => [
+  { key: `invite:org:${orgId}`, limit: 1000, seconds: 3600 },
+  { key: `invite:user:${userId}`, limit: 2000, seconds: 86400 },
+];
+/** Reminder emails: per workspace and per admin, per day (on top of one per person every 15 minutes). */
+const remindLimits = (orgId: string, userId: string): Limit[] => [
+  { key: `remind:org:${orgId}`, limit: 1000, seconds: 86400 },
+  { key: `remind:user:${userId}`, limit: 2000, seconds: 86400 },
+];
 
 type Body = {
   action?: "create" | "invite" | "remind" | "campaign" | "settings" | "displayName" | "track" | "reportPreview";
@@ -62,6 +74,10 @@ export const Route = createFileRoute("/api/org")({
             const raw = (body.emails ?? "").split(/[\s,;]+/).map((e) => normEmail(e.replace(/^["']|["']$/g, ""))).filter(Boolean) as string[];
             const emails = [...new Set(raw)].slice(0, 500);
             if (!emails.length) return bad("Paste at least one email address.");
+            await assertOrgAdmin(db, access, body.orgId);
+            // Invite emails per workspace and per admin (counted up front, so a refused batch sends nothing).
+            const wait = await take(db, inviteLimits(body.orgId, access.user.id), emails.length);
+            if (wait !== null) return bad(`That's more invites than we send in a short time. Try again in ${Math.ceil(wait / 60)} minutes, or email hello@dryruncyber.com to lift it.`, 429);
             const { added, already } = await addLearners(db, access, body.orgId, emails);
             const origin = new URL(request.url).origin;
             const org = await db.prepare("SELECT name FROM orgs WHERE id = ?").bind(body.orgId).first<{ name: string }>();
@@ -94,7 +110,10 @@ export const Route = createFileRoute("/api/org")({
             const reminded: string[] = [];
             const skipped: string[] = [];
             const devLinks: Record<string, string> = {};
-            for (const u of team.filter((t) => wanted.has(t.email)).slice(0, 200)) {
+            const targets = team.filter((t) => wanted.has(t.email)).slice(0, 200);
+            const wait = await take(db, remindLimits(body.orgId, access.user.id), Math.max(1, targets.length));
+            if (wait !== null) return bad(`That's more reminders than we send in a day. Try again in ${Math.ceil(wait / 3600)} hours.`, 429);
+            for (const u of targets) {
               const recent = await db
                 .prepare("SELECT COUNT(*) AS n FROM magic_links WHERE user_id = ? AND expires_at > ?")
                 .bind(u.id, Date.now())

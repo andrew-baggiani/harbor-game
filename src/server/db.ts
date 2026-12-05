@@ -3,6 +3,7 @@
 import { getEnv, type D1Database } from "@/server/env";
 import { newId, newToken, sha256 } from "@/server/crypto";
 import {
+  orgPlan,
   partnerPaid,
   pilotProblem,
   seatProblem,
@@ -23,6 +24,7 @@ import {
 } from "@/content/week/program";
 import { learnerProgram, mainCampaign, orgProgram } from "@/server/program";
 import { ensurePilot, isBusinessEmail } from "@/server/pilot";
+import { domainOf, outsideAdminDomain } from "@/server/rules/domains";
 
 const now = () => Date.now();
 const MAGIC_TTL = 15 * 60 * 1000;
@@ -240,12 +242,32 @@ export async function createPartner(db: D1Database, a: Access, name: string) {
 }
 
 /** A direct customer (creator becomes its admin), or a client org under a partner the caller administers. */
+/** New workspaces one person may create in a day (self-serve and MSP clients together). */
+export const ORGS_PER_USER_PER_DAY = 5;
+
 export async function createOrg(
   db: D1Database,
   a: Access,
   input: { name: string; domain?: string | null; partnerId?: string | null },
 ) {
   if (input.partnerId) assertPartnerAdmin(a, input.partnerId);
+  // One self-serve trial per person: someone who already runs an unpaid self-serve workspace uses that one.
+  if (!input.partnerId) {
+    const { results: mine } = await db
+      .prepare(
+        "SELECT m.org_id FROM memberships m JOIN orgs o ON o.id = m.org_id WHERE m.user_id = ? AND m.role = 'org_admin' AND o.partner_id IS NULL",
+      )
+      .bind(a.user.id)
+      .all<{ org_id: string }>();
+    for (const m of mine) {
+      const p = await orgPlan(db, m.org_id);
+      if (p.plan === "trial")
+        throw new Forbidden("You already have a free trial workspace. Choose a plan there to add another, or keep using it.");
+    }
+  }
+  const { take } = await import("@/server/ratelimit");
+  if ((await take(db, [{ key: `org:create:${a.user.id}`, limit: ORGS_PER_USER_PER_DAY, seconds: 86400 }])) !== null)
+    throw new Forbidden(`You can create up to ${ORGS_PER_USER_PER_DAY} workspaces a day. Try again tomorrow, or email hello@dryruncyber.com.`);
   // An MSP that isn't paying yet gets a few free client pilots (the Founding Partner Pilot), then starts its plan.
   const pilot = input.partnerId ? await pilotProblem(db, input.partnerId) : null;
   if (pilot) throw new Forbidden(pilot);
@@ -623,10 +645,31 @@ async function unpaidPartnerInviteCheck(db: D1Database, orgId: string, emails: s
     );
 }
 
+/**
+ * A self-serve workspace that hasn't paid (a trial, or one whose trial ended) only invites colleagues: addresses at
+ * the inviting admin's own email domain. The same rule unpaid Founding Partner MSPs already follow. Paid workspaces,
+ * and workspaces made before billing (no plan on file), are untouched.
+ */
+async function unpaidDirectInviteCheck(db: D1Database, a: Access, orgId: string, emails: string[]) {
+  const org = await db.prepare("SELECT partner_id FROM orgs WHERE id = ?").bind(orgId).first<{ partner_id: string | null }>();
+  if (!org || org.partner_id) return;
+  const plan = await orgPlan(db, orgId);
+  if (plan.plan === null || (plan.active && plan.plan !== "trial")) return;
+  const outside = outsideAdminDomain(a.user.email, emails);
+  if (!outside.length) return;
+  const own = domainOf(a.user.email);
+  throw new Forbidden(
+    isBusinessEmail(a.user.email)
+      ? `Until you choose a plan, invites go only to @${own} addresses. Not sent: ${outside.slice(0, 3).join(", ")}${outside.length > 3 ? ` and ${outside.length - 3} more` : ""}.`
+      : "You signed up with a personal email, so until you choose a plan you can only add yourself. Sign up with your work email to invite colleagues.",
+  );
+}
+
 /** Adds learners (creating user records as needed). Returns the users that are new to this org. */
 export async function addLearners(db: D1Database, a: Access, orgId: string, emails: string[]) {
   await assertOrgAdmin(db, a, orgId);
   await unpaidPartnerInviteCheck(db, orgId, emails);
+  await unpaidDirectInviteCheck(db, a, orgId, emails);
   let fresh = 0;
   for (const email of emails) {
     const hit = await db
