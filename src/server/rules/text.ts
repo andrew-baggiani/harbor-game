@@ -7,7 +7,7 @@ const EMAILS = /[^\s@]+@[^\s@]+/g;
 // Seven or more digits, allowing spaces, dots, dashes, parentheses and a leading +.
 const PHONES = /\+?\(?\d[\d\s().-]{5,}\d/g;
 // eslint-disable-next-line no-control-regex
-const CONTROLS = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/g;
+const CONTROLS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g;
 
 /** A name fit to show inside an email: no links, addresses, phone numbers or control characters; at most `max`. */
 export function cleanName(value: unknown, max = 60): string {
