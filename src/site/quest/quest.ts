@@ -11,7 +11,7 @@ export const CLUES: Record<ClueId, { title: string; where: string; note: string 
   lookalike: {
     title: "A lookalike domain",
     where: "Home, the practice email",
-    note: "hollisgrant-co.com is one hyphen away from the real company. Replies would go straight to whoever registered it.",
+    note: "hollisgrant-co.com isn't hollisgrant.com. Anyone can register a lookalike, and replies would go straight to them.",
   },
   badge: {
     title: "A badge left on a desk",

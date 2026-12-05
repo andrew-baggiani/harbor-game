@@ -1536,8 +1536,8 @@ html.reveal-on .site .section-head {
 @media (max-width: 639px) { .site .night-desk-frame { border-radius: 16px; } }
 
 /* Pricing close: a parking sign out on the street, with a QR sticker pasted on it (bonus quest). */
-.site .qr-sticker { position: absolute; right: clamp(16px, 5vw, 72px); bottom: clamp(14px, 3vw, 36px); z-index: 3; border-radius: 8px; }
-.site .qr-sign { display: grid; justify-items: center; width: 64px; padding: 6px 6px 8px; border-radius: 8px; background: #1d3f7a; box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.9); }
+.site .qr-sticker { position: absolute; right: clamp(16px, 5vw, 72px); bottom: 0; z-index: 3; border-radius: 8px; }
+.site .qr-sign { position: relative; margin-bottom: 34px; display: grid; justify-items: center; width: 64px; padding: 6px 6px 8px; border-radius: 8px; background: #1d3f7a; box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.9); }
 .site .qr-p { font: 800 22px/1 var(--font-site); color: #fff; }
 .site .qr-paper { margin-top: 4px; display: grid; justify-items: center; gap: 2px; width: 100%; padding: 3px 3px 4px; background: #f6f2e8; border-radius: 2px; transform: rotate(-4deg); box-shadow: 0 2px 0 rgb(0 0 0 / 0.25); }
 .site .qr-label { font: 700 6.5px/1.1 var(--font-game); letter-spacing: 0.08em; text-transform: uppercase; color: #1d1b17; }
@@ -1600,6 +1600,7 @@ html.reveal-on .site .section-head {
 }
 
 /* Developers: the on-this-page list as a swipeable chip row below lg, with the current section lit. */
+@media (min-width: 1024px) { .site .dev-chips { display: none !important; } }
 .site .dev-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: -24px; padding: 2px 24px; }
 .site .dev-chips::-webkit-scrollbar { display: none; }
 .site .dev-chips a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid rgb(255 255 255 / 0.1); font-size: 14px; color: var(--color-site-mist); }
@@ -1615,7 +1616,7 @@ html.reveal-on .site .section-head {
 .site .sticky-note { position: absolute; z-index: 5; right: clamp(10px, 3vw, 40px); top: -16px; transform: rotate(4deg); }
 .site .sticky-note > span {
   display: block; padding: 8px 10px 10px; width: 92px; border-radius: 2px; background: linear-gradient(170deg, #f7e37a, #eed35a);
-  color: #3a3420; font: 600 12px/1.25 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; text-align: left;
+  color: #3a3420; font: 600 14px/1.1 var(--font-game); letter-spacing: 0.02em; text-align: left;
   box-shadow: 0 10px 18px -8px rgb(0 0 0 / 0.7), inset 0 -10px 14px -10px rgb(0 0 0 / 0.2);
 }
 .site .sticky-note.is-found::after { top: -6px; right: -6px; }
@@ -1629,7 +1630,9 @@ html.reveal-on .site .section-head {
     #101319;
 }
 .auth-night > * { position: relative; z-index: 1; }
-.auth-night > .facade { position: absolute; z-index: 0; width: 150%; height: 150px; opacity: 0.85; }
+.auth-night > .facade { position: absolute; z-index: 0; width: 150%; height: 120px; bottom: -24px; opacity: 0.55; }
+.auth-night > p:last-child { text-shadow: 0 1px 10px #101319, 0 0 2px #101319; }
+.auth-side { background: radial-gradient(60% 50% at 50% 45%, rgba(139, 44, 245, 0.1), transparent 70%); }
 .auth-title {
   font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -0.02em; line-height: 0.9;
   font-size: clamp(2.5rem, 5.4vw, 4.6rem); text-shadow: 0 2px 0 #5b1fb0, 0 4px 0 #4a1a90, 0 18px 40px rgb(139 44 245 / 0.35);
@@ -1663,3 +1666,6 @@ html.reveal-on .site .section-head {
   .site .year-cells li[data-on] .year-bar { height: 28px; }
   .site .year-strip { margin-top: 20px; }
 }
+
+.site .qr-sign::after { content: ""; position: absolute; left: 50%; top: 100%; width: 5px; height: 34px; transform: translateX(-50%); background: linear-gradient(180deg, #59606e, #2a2f3a); }
+@media (max-width: 639px) { .site .qr-sign { margin-bottom: 22px; } .site .qr-sign::after { height: 22px; } }

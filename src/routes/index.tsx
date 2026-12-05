@@ -1106,7 +1106,7 @@ function Point({ title, children }: { title: string; children: React.ReactNode }
 function Definition() {
   return (
     <section aria-labelledby="def-title" className="border-t border-site-rule">
-      <div className="mx-auto grid max-w-[1320px] gap-5 px-6 py-9 sm:gap-10 sm:py-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-16 lg:py-24">
+      <div className="mx-auto grid max-w-[1320px] gap-4 px-6 pb-9 pt-8 sm:gap-10 sm:py-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-16 lg:py-24">
         <div>
         <div className="flex flex-wrap items-baseline gap-x-4 sm:block">
           <h2 id="def-title" className="display text-[40px] sm:text-[60px] lg:text-[72px]">

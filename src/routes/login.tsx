@@ -184,7 +184,7 @@ function LoginPage() {
         <p className="hidden text-sm text-site-dim lg:block">© {new Date().getFullYear()} Dry Run Cyber · hello@dryruncyber.com</p>
       </section>
       <NoWidows />
-      <main id="main" className="flex items-center justify-center px-6 py-12 sm:px-12">
+      <main id="main" className="auth-side flex items-center justify-center px-6 py-12 sm:px-12">
         <div className="panel w-full max-w-md !p-8 sm:!p-10">{card}</div>
       </main>
     </div>
