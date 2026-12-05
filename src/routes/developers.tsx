@@ -464,7 +464,7 @@ function Developers() {
             <Pill tone="dim">Read-only keys</Pill>
           </div>
           <div className="mt-6 max-w-[620px]">
-            <FitType as="h1" id="developers-title" label="Developers: the Dry Run Cyber API" lines={[["Developers", 7.5219], ["API & webhooks", 10.5764]]} />
+            <FitType as="h1" id="developers-title" label="Developers: the Dry Run Cyber API" lines={[["Developers", 8.6031], ["API & webhooks", 11.3191]]} />
           </div>
           <p className="mt-6 text-lg leading-relaxed text-site-mist">
             Read your clients' training status, people, progress, evidence and billable learner counts from your PSA, documentation tool or scripts, and get a signed webhook when someone enrolls, finishes, leaves or a client goes
@@ -487,11 +487,11 @@ function Developers() {
 
           <div className="min-w-0 max-w-[52rem]">
             <Section id="quickstart" title="Quick start" kicker="Five minutes">
-              <ol className="steps space-y-3 pl-10">
-                <li className="relative">
+              <ol className="steps space-y-3">
+                <li className="relative pl-11">
                   In the portal, open <strong className="text-site-paper">API & webhooks</strong> (MSPs: in the sidebar; direct customers: Settings). Create a key named after what will use it, and copy it: it's shown once.
                 </li>
-                <li className="relative">Keep it in your secrets store or the PSA's credential vault, and call the API from a server:</li>
+                <li className="relative pl-11">Keep it in your secrets store or the PSA's credential vault, and call the API from a server:</li>
               </ol>
               <Code>{`export DRC_API_KEY="${KEY}"   # your real key
 
