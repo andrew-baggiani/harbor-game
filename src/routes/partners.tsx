@@ -5,6 +5,7 @@ import { FitType } from "@/site/FitType";
 import { LeadForm } from "@/site/LeadForm";
 import { MarginCalc } from "@/site/MarginCalc";
 import { PortalPreview } from "@/site/PortalPreview";
+import { Clue } from "@/site/quest/QuestHud";
 import { Arrow, btn } from "@/portal/ui";
 
 export const Route = createFileRoute("/partners")({
@@ -166,7 +167,19 @@ function Partners() {
         </section>
 
         <section aria-label="The partner portal" className="mx-auto max-w-[1320px] px-6 md:px-10">
-          <PortalPreview className="mt-2" caption={false} />
+          <PortalPreview
+            className="mt-2"
+            caption={false}
+            note={
+              <Clue id="sticky" label="A sticky note on the screen's edge" className="sticky-note">
+                <span aria-hidden="true">
+                  portal pw
+                  <br />
+                  Copperline!26
+                </span>
+              </Clue>
+            }
+          />
           <p className="mt-4 text-[13px] text-site-dim sm:mt-5 sm:text-sm">
             Your portal, with sample data: every client's readiness, live decisions, one-click
             reminders and evidence on demand.

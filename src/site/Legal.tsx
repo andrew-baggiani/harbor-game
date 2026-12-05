@@ -31,7 +31,7 @@ export function Block({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-export function Grid({ head, rows }: { head: string[]; rows: string[][] }) {
+export function Grid({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
     <div className="legal-grid -mx-6 overflow-x-auto px-6 md:mx-0 md:px-0">
       <table className="w-full border-collapse text-left text-[15.5px] sm:min-w-[560px]">
@@ -45,8 +45,8 @@ export function Grid({ head, rows }: { head: string[]; rows: string[][] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r[0]}>
+          {rows.map((r, ri) => (
+            <tr key={typeof r[0] === "string" ? r[0] : ri}>
               {r.map((c, i) => (
                 <td key={i} data-label={head[i]} className={`border-b border-white/[0.07] py-3 pr-4 align-top ${i === 0 ? "text-site-paper" : ""}`}>
                   {c}

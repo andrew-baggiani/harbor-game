@@ -52,10 +52,13 @@ export function PortalPreview({
   partner = "Copperline Networks",
   caption = true,
   className = "mt-16",
+  note,
 }: {
   partner?: string;
   caption?: boolean;
   className?: string;
+  /** Something stuck to the screen's edge (the partners page's hidden red flag). */
+  note?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: false, margin: "0px" });
@@ -81,7 +84,8 @@ export function PortalPreview({
   const shown = useTween(seen ? pct : 0, 1200, true);
 
   return (
-    <figure className={className}>
+    <figure className={`relative ${className}`}>
+      {note}
       <div ref={ref} className="aurora p-4 sm:p-6 lg:p-8">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="panel !bg-[#121620]/80">
@@ -139,9 +143,11 @@ export function PortalPreview({
         </div>
       </div>
       {caption ? (
-        <figcaption className="mt-6 text-sm text-site-dim">
-          The partner portal, with sample data. Every client's readiness, one-click reminders, and
-          evidence on demand.
+        <figcaption className="mt-4 text-sm text-site-dim sm:mt-6">
+          The partner portal, with sample data.
+          <span className="hidden sm:inline">
+            {" "}Every client's readiness, one-click reminders, and evidence on demand.
+          </span>
         </figcaption>
       ) : null}
     </figure>

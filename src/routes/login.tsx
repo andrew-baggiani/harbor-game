@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Arrow, Check, Mail, btn, field } from "@/portal/ui";
 import { api, type Me } from "@/site/portal-api";
 import { NoWidows } from "@/site/NoWidows";
+import { Facade } from "@/site/ClosingBand";
 import { safeNext } from "@/lib/safe-next";
 
 export const Route = createFileRoute("/login")({
@@ -155,12 +156,13 @@ function LoginPage() {
 
   return (
     <div className="portal grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <section className="aurora !rounded-none flex flex-col justify-between px-6 py-8 sm:px-12 lg:py-12">
+      <section className="aurora auth-night !rounded-none flex flex-col justify-between px-6 py-8 sm:px-12 lg:py-12">
+        <Facade />
         <a href="/" aria-label="Dry Run Cyber home" className="inline-block">
           <img src="/brand/logo-horizontal.svg" alt="Dry Run Cyber" className="h-10 w-auto" />
         </a>
         <div className="my-10 max-w-lg lg:my-0">
-          <h1 className="display text-[clamp(2.6rem,6vw,4.6rem)] font-extrabold leading-[0.98]" style={{ fontStretch: "120%" }}>
+          <h1 className="auth-title display">
             Clock in.
           </h1>
           <p className="mt-5 text-lg leading-relaxed text-site-mist">One place to see who's ready, who needs a nudge, and the evidence your auditors will ask for.</p>
@@ -184,7 +186,7 @@ function LoginPage() {
         <p className="hidden text-sm text-site-dim lg:block">© {new Date().getFullYear()} Dry Run Cyber · hello@dryruncyber.com</p>
       </section>
       <NoWidows />
-      <main id="main" className="flex items-center justify-center px-6 py-12 sm:px-12">
+      <main id="main" className="auth-side flex items-center justify-center px-6 py-12 sm:px-12">
         <div className="panel w-full max-w-md !p-8 sm:!p-10">{card}</div>
       </main>
     </div>

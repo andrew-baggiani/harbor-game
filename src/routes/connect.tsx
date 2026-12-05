@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert, Arrow, Building, Check, Lock, Shield, Switch, btn } from "@/portal/ui";
 import { api } from "@/site/portal-api";
 import { NoWidows } from "@/site/NoWidows";
+import { Facade } from "@/site/ClosingBand";
 
 // The consent screen for an AI assistant connecting to the MCP server with OAuth (src/server/oauth). The assistant
 // sends the browser to /oauth/authorize, which validates the request and lands here with ?request=. The person signs
@@ -238,12 +239,13 @@ function ConnectPage() {
 
   return (
     <div className="portal grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
-      <section className="aurora !rounded-none flex flex-col justify-between px-6 py-8 sm:px-12 lg:py-12">
+      <section className="aurora auth-night !rounded-none flex flex-col justify-between px-6 py-8 sm:px-12 lg:py-12">
+        <Facade />
         <a href="/" aria-label="Dry Run Cyber home" className="inline-block">
           <img src="/brand/logo-horizontal.svg" alt="Dry Run Cyber" className="h-10 w-auto" />
         </a>
         <div className="my-10 max-w-lg lg:my-0">
-          <h1 className="display text-[clamp(2.4rem,5vw,4rem)] font-extrabold leading-[0.98]" style={{ fontStretch: "120%" }}>
+          <h1 className="auth-title display">
             Ask your assistant.
           </h1>
           <p className="mt-5 text-lg leading-relaxed text-site-mist">Who's overdue, which topics clients keep missing, what to bill: answered from your live training data, read-only.</p>
@@ -251,7 +253,7 @@ function ConnectPage() {
         <p className="hidden text-sm text-site-dim lg:block">© {new Date().getFullYear()} Dry Run Cyber · hello@dryruncyber.com</p>
       </section>
       <NoWidows />
-      <main id="main" className="flex items-center justify-center px-6 py-12 sm:px-12">
+      <main id="main" className="auth-side flex items-center justify-center px-6 py-12 sm:px-12">
         <div className="panel w-full max-w-lg !p-7 sm:!p-9">{card}</div>
       </main>
     </div>

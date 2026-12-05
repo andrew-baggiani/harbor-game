@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FitType } from "@/site/FitType";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { FRAMEWORK_LABEL, coverage, type CoverageRow, type Framework } from "@/content/controls";
@@ -104,7 +105,9 @@ function CoveragePage() {
       <main id="main" className="mx-auto max-w-[1320px] px-6 pb-14 pt-7 sm:pb-28 sm:pt-10 md:px-10 lg:pt-16">
         <div className="grid gap-6 sm:gap-10 lg:grid-cols-[1fr_minmax(0,420px)] lg:items-end lg:gap-16">
           <div>
-            <h1 className="display text-[34px] sm:text-[56px] lg:text-[68px]">Control coverage</h1>
+            <div className="max-w-[300px] sm:max-w-[560px]">
+              <FitType as="h1" id="coverage-title" label="Control coverage" lines={[["Control", 6.35], ["coverage", 7.222]]} />
+            </div>
             <p className="mt-4 max-w-[38rem] text-[16px] leading-relaxed text-site-mist sm:mt-6 sm:text-lg">
               Every awareness and training control we track, and what in Dry Run Cyber supports it: a decision in one of the week's shifts, a role
               track, a monthly reminder, a lesson, or a drill. This shows what the training maps to. It does not certify your clients against any

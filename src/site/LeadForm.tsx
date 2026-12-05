@@ -41,6 +41,7 @@ export function LeadForm({ kind, roles }: { kind: Kind; roles?: string[] }) {
   const c = COPY[kind];
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -113,7 +114,11 @@ export function LeadForm({ kind, roles }: { kind: Kind; roles?: string[] }) {
         {c.seatsLabel}
         <input id={id("seats")} name="seats" type="number" min={1} max={100000} inputMode="numeric" className={`${field} block sm:max-w-[12rem]`} />
       </label>
-      <label className="block text-sm font-semibold sm:col-span-2" htmlFor={id("message")}>
+      {/* Phones fold the optional note behind a button, so the form fits a screen; it is always submitted. */}
+      <button type="button" className="lead-note-btn" aria-expanded={note} aria-controls={id("message")} onClick={() => setNote(true)} hidden={note}>
+        + Add a note <span className="font-normal text-site-dim">(optional)</span>
+      </button>
+      <label className="lead-note block text-sm font-semibold sm:col-span-2" data-open={note || undefined} htmlFor={id("message")}>
         {c.messageLabel} <span className="font-normal text-site-dim">(optional)</span>
         <textarea id={id("message")} name="message" rows={3} maxLength={2000} placeholder={c.messageHint} className={field} />
       </label>

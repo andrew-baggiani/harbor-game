@@ -1,6 +1,7 @@
 import { NoWidows } from "@/site/NoWidows";
 import { FloorIndicator } from "@/site/night/FloorIndicator";
 import { useEffect, useState } from "react";
+import { QuestHud } from "@/site/quest/QuestHud";
 
 export const CONTACT = "mailto:hello@dryruncyber.com?subject=Dry%20Run%20Cyber%20access";
 
@@ -140,6 +141,7 @@ const FOOTER: [string, [string, string][]][] = [
       ["Developers and API", "/developers"],
       ["Privacy", "/privacy"],
       ["Terms", "/terms"],
+      ["Credits", "/credits"],
     ],
   ],
 ];
@@ -148,6 +150,7 @@ export function SiteFooter() {
   return (
     <>
       <NoWidows />
+      <QuestHud />
 
       <footer className="border-t border-white/[0.06]">
         <div className="site-foot mx-auto grid max-w-[1320px] grid-cols-2 gap-x-6 gap-y-6 px-6 pb-6 pt-9 sm:grid-cols-3 sm:gap-10 sm:pb-10 sm:pt-14 md:px-10 lg:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,0.6fr))] lg:gap-12 lg:pt-20">
@@ -193,6 +196,9 @@ export function SiteFooter() {
         </div>
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-white/[0.05] px-6 pb-24 pt-5 text-[13px] sm:gap-3 sm:pt-6 text-site-dim sm:pb-8 md:px-10">
           <span>© {new Date().getFullYear()} Dry Run Cyber LLC</span>
+          <span className="hidden md:inline" title="Look closely at the screens, desks and samples.">
+            Five security red flags are hidden on this site.
+          </span>
           <span>Made for MSPs and the people they protect.</span>
         </div>
       </footer>
