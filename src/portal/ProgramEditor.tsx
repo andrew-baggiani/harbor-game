@@ -164,20 +164,20 @@ export function ProgramEditor({
           </Panel>
         </div>
 
-        <Panel className="h-fit lg:sticky lg:top-6">
+        <Panel className="h-fit lg:!sticky lg:top-6">
           <h3 className="text-lg font-bold">Someone invited today</h3>
           <dl className="mt-4 grid grid-cols-3 gap-3">
             <div>
               <dt className="text-[13px] text-site-dim">Shifts</dt>
-              <dd className="text-2xl font-bold">{draft.shifts.length}</dd>
+              <dd className="num text-2xl font-bold">{draft.shifts.length}</dd>
             </div>
             <div>
               <dt className="text-[13px] text-site-dim">In the game</dt>
-              <dd className="text-2xl font-bold">{programMinutes(draft)} min</dd>
+              <dd className="num text-2xl font-bold">{programMinutes(draft)} min</dd>
             </div>
             <div>
               <dt className="text-[13px] text-site-dim">Click-through</dt>
-              <dd className="text-2xl font-bold">{programMinutes(draft, "course")} min</dd>
+              <dd className="num text-2xl font-bold">{programMinutes(draft, "course")} min</dd>
             </div>
           </dl>
           <ol className="mt-5 space-y-1.5 text-sm">

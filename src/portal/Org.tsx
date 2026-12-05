@@ -5,14 +5,22 @@ import { ProgramEditor } from "@/portal/ProgramEditor";
 import { PACES, programDone } from "@/content/week/program";
 import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { api, type Board, type Learner, type OrgDetail } from "@/site/portal-api";
-import { ActivityFeed, ReportButton, clientStatus } from "@/portal/Partner";
+import { ActivityFeed, ReportButton, Segmented, clientStatus } from "@/portal/Partner";
 import {
   Avatar,
   Shield,
   Back,
   Calendar,
   Check,
+  ConfirmButton,
   Copy,
+  EmptyState,
+  ErrorState,
+  Hud,
+  Meter,
+  Skeleton,
+  Stat,
+  StatusPill,
   Download,
   Gauge,
   Gear,
@@ -158,11 +166,22 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
 
   if (err && !d)
     return (
-      <Panel className="max-w-lg">
-        <p className="text-site-alarm">{err}</p>
-      </Panel>
+      <ErrorState
+        message={err}
+        onRetry={() => {
+          setErr(null);
+          load();
+        }}
+      />
     );
-  if (!d) return <div className="aurora h-[300px] animate-pulse" />;
+  if (!d)
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <Skeleton className="h-[300px] !rounded-[28px]" />
+        <Skeleton className="h-14" />
+        <Skeleton className="h-[360px] !rounded-[22px]" />
+      </div>
+    );
 
   const people = d.learners.filter((l) => l.role === "learner");
   // Finished = everything the program requires (Monday's record lives apart from the rest of the week).
@@ -184,12 +203,15 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
     ? Math.round(scored.reduce((a, l) => a + l.score, 0) / scored.length)
     : null;
   const completion = people.length ? Math.round((done / people.length) * 100) : 0;
+  const dueAt = d.campaign?.dueAt ?? null;
   const status = clientStatus({
     learners: people.length,
     completion,
     inProgress: playing,
-    dueAt: d.campaign?.dueAt ?? null,
+    dueAt,
   });
+  const pace = PACES.find((p) => p.id === d.program.pace)!.label.toLowerCase();
+  const left = daysUntil(dueAt);
 
   return (
     <div className="space-y-6">
@@ -199,135 +221,134 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
         </button>
       ) : null}
 
-      <section className="aurora px-6 py-7 sm:px-9 sm:py-8">
-        <div className="flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
+      <section className="aurora px-5 py-6 sm:px-9 sm:py-8" aria-labelledby="org-h">
+        <div className="flex items-start justify-between gap-5 md:items-center">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <Pill tone={status.tone} dot>
-                {status.label}
-              </Pill>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <StatusPill tone={status.tone}>{status.label}</StatusPill>
               {d.org.domain ? <span className="text-sm text-site-mist">{d.org.domain}</span> : null}
             </div>
             <h1
-              className="display mt-3 text-[clamp(2rem,4.4vw,3.1rem)] font-extrabold leading-[1.02]"
+              id="org-h"
+              className="display mt-3 text-[clamp(1.9rem,4.4vw,3.1rem)] font-extrabold leading-[1.02]"
               style={{ fontStretch: "118%" }}
             >
               {d.org.name}
             </h1>
-            <p className="mt-3 text-[17px] text-site-mist">
-              {people.length
-                ? `${done} of ${people.length} finished the program (${d.program.shifts.length} shifts, ${PACES.find((p) => p.id === d.program.pace)!.label.toLowerCase()}).`
-                : "No one's enrolled yet. Invite the team and their training starts the day they're invited."}
+            <p className="mt-3 text-[16px] leading-relaxed text-site-mist sm:text-[17px]">
+              {people.length ? (
+                <>
+                  <b className="font-semibold text-site-paper">
+                    {done} of {people.length}
+                  </b>{" "}
+                  finished the program ({d.program.shifts.length} shifts, {pace})
+                  {dueAt ? (
+                    <>
+                      {". "}
+                      <span className={left !== null && left < 0 ? "text-site-alarm" : left !== null && left <= 3 ? "text-[#ffc56b]" : ""}>
+                        {left !== null && left < 0 ? `Was due ${shortDate(dueAt)}.` : `Due ${shortDate(dueAt)}.`}
+                      </span>
+                    </>
+                  ) : (
+                    "."
+                  )}
+                </>
+              ) : (
+                "No one's enrolled yet. Invite the team and their training starts the day they're invited."
+              )}
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button type="button" className={btn.primary} onClick={() => setInviting(true)}>
-                <Plus /> Invite people
-              </button>
-              <a
-                href={`/evidence?org=${encodeURIComponent(orgId)}`}
-                target="_blank"
-                rel="noopener"
-                className={btn.ghost}
-              >
-                <Shield /> Evidence pack (PDF)
-              </a>
-              <a href={`/api/export?org=${encodeURIComponent(orgId)}`} className={btn.ghost}>
-                <Download /> Decision log (CSV)
-              </a>
-              <ReportButton path="/api/org" body={{ action: "reportPreview", orgId }} />
-            </div>
           </div>
-          <Gauge value={completion} size={176} sub="finished" />
+          <div className="hidden md:block">
+            <Gauge value={completion} size={172} sub="finished" />
+          </div>
+          <div className="md:hidden">
+            <Gauge value={completion} size={96} sub="done" />
+          </div>
         </div>
-        <dl className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <MiniStat label="Enrolled" value={people.length} />
-          <MiniStat label="Finished" value={done} />
-          <MiniStat label="Playing now" value={playing} live={playing > 0} />
-          <MiniStat
-            label="Average score"
-            value={avg ?? "–"}
-            sub={avg !== null ? `of ${MAX}` : undefined}
-          />
+        <div className="mt-6 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
+          <button type="button" className={`${btn.primary} col-span-2`} onClick={() => setInviting(true)}>
+            <Plus /> Invite people
+          </button>
+          <a
+            href={`/evidence?org=${encodeURIComponent(orgId)}`}
+            target="_blank"
+            rel="noopener"
+            className={btn.ghost}
+            title="Printable evidence pack for an auditor or insurer. Opens in a new tab."
+          >
+            <Shield /> Evidence pack
+          </a>
+          <a href={`/api/export?org=${encodeURIComponent(orgId)}`} className={btn.ghost} title="Every decision, as a CSV">
+            <Download /> Decision log
+          </a>
+          <span className="col-span-2 grid sm:contents">
+            <ReportButton path="/api/org" body={{ action: "reportPreview", orgId }} />
+          </span>
+        </div>
+        <dl className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-7 sm:grid-cols-4 sm:gap-3">
+          <Stat label="Enrolled" value={people.length} />
+          <Stat label="Finished" value={done} />
+          <Stat label="Part way" value={playing} live={playing > 0} hint="Started their training but not finished it" />
+          <Stat label="Avg. score" value={avg} sub={avg !== null ? `/ ${MAX}` : undefined} />
         </dl>
       </section>
 
-      <div
-        role="tablist"
-        aria-label="Sections"
-        className="flex gap-1 overflow-x-auto rounded-2xl border border-white/[0.07] bg-white/[0.02] p-1.5"
-      >
-        {(
-          [
-            ["people", "People", <Users key="i" size={17} />, people.length],
-            ["leaderboard", "Leaderboard", <Trophy key="i" size={17} />, null],
-            ["plan", "Training program", <Calendar key="i" size={17} />, null],
-            ["settings", "Settings", <Gear key="i" size={17} />, null],
-          ] as const
-        ).map(([k, label, icon, count]) => (
-          <button
-            key={k}
-            role="tab"
-            type="button"
-            aria-selected={tab === k}
-            onClick={() => setTab(k)}
-            className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-semibold transition ${tab === k ? "bg-site-violet text-site-paper shadow-[0_8px_24px_-10px_rgba(139,44,245,.8)]" : "text-site-mist hover:bg-white/[0.05] hover:text-site-paper"}`}
-          >
-            {icon}
-            {label}
-            {count !== null ? (
-              <span
-                className={`num rounded-full px-1.5 text-[12px] ${tab === k ? "bg-white/20" : "bg-white/[0.06]"}`}
-              >
-                {count}
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        tab={tab}
+        setTab={setTab}
+        items={[
+          ["people", "People", "People", <Users key="i" size={17} />, people.length],
+          ["leaderboard", "Leaderboard", "Board", <Trophy key="i" size={17} />, null],
+          ["plan", "Training program", "Program", <Calendar key="i" size={17} />, null],
+          ["settings", "Settings", "Settings", <Gear key="i" size={17} />, null],
+        ]}
+      />
 
-      {tab === "people" ? (
-        <People
-          orgId={orgId}
-          d={d}
-          people={people}
-          onInvite={() => setInviting(true)}
-          onChanged={load}
-        />
-      ) : null}
-      {tab === "leaderboard" ? (
-        <LeaderboardTab
-          orgId={orgId}
-          enabled={d.org.leaderboardEnabled}
-          onSettings={() => setTab("settings")}
-        />
-      ) : null}
-      {tab === "plan" ? (
-        <ProgramEditor
-          value={d.program}
-          intro={
-            d.programSet
-              ? "This client's training program. Changes apply to everyone, with dates counted from the day each person was invited."
-              : "Nothing's been chosen yet, so the recommended program applies: the work week, the weekend and AI at work, one shift a month. Change anything and save."
-          }
-          onSave={async (p) => {
-            try {
-              await api("/api/org", {
-                action: "campaign",
-                orgId,
-                shifts: p.shifts,
-                pace: p.pace,
-                windowDays: p.windowDays,
-                dueAt: p.dueAt ? new Date(p.dueAt).toISOString() : null,
-              });
-              toast("Program saved. Everyone's schedule is updated.");
-              refresh();
-            } catch (err) {
-              toast((err as Error).message, "err");
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="fade-up" key={tab}>
+        {tab === "people" ? (
+          <People
+            orgId={orgId}
+            d={d}
+            people={people}
+            onInvite={() => setInviting(true)}
+            onChanged={load}
+          />
+        ) : null}
+        {tab === "leaderboard" ? (
+          <LeaderboardTab
+            orgId={orgId}
+            enabled={d.org.leaderboardEnabled}
+            onSettings={() => setTab("settings")}
+          />
+        ) : null}
+        {tab === "plan" ? (
+          <ProgramEditor
+            value={d.program}
+            intro={
+              d.programSet
+                ? "This client's training program. Changes apply to everyone, with dates counted from the day each person was invited."
+                : "Nothing's been chosen yet, so the recommended program applies: the work week, the weekend and AI at work, one shift a month. Change anything and save."
             }
-          }}
-        />
-      ) : null}
-      {tab === "settings" ? <Settings orgId={orgId} d={d} onDone={refresh} /> : null}
+            onSave={async (p) => {
+              try {
+                await api("/api/org", {
+                  action: "campaign",
+                  orgId,
+                  shifts: p.shifts,
+                  pace: p.pace,
+                  windowDays: p.windowDays,
+                  dueAt: p.dueAt ? new Date(p.dueAt).toISOString() : null,
+                });
+                toast("Program saved. Everyone's schedule is updated.");
+                refresh();
+              } catch (err) {
+                toast((err as Error).message, "err");
+              }
+            }}
+          />
+        ) : null}
+        {tab === "settings" ? <Settings orgId={orgId} d={d} onDone={refresh} /> : null}
+      </div>
 
       <Invite
         open={inviting}
@@ -342,27 +363,52 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
   );
 }
 
-function MiniStat({
-  label,
-  value,
-  sub,
-  live,
+/** The client's sections. Arrow keys move between tabs; phones get short labels so all four fit. */
+function Tabs({
+  tab,
+  setTab,
+  items,
 }: {
-  label: string;
-  value: number | string;
-  sub?: string;
-  live?: boolean;
+  tab: OrgTab;
+  setTab: (t: OrgTab) => void;
+  items: readonly (readonly [OrgTab, string, string, React.ReactNode, number | null])[];
 }) {
+  const ref = useRef<HTMLDivElement>(null);
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3 backdrop-blur-sm">
-      <dt className="flex items-center gap-2 text-[13px] text-site-mist">
-        {label}
-        {live ? <span className="live-dot !h-1.5 !w-1.5" aria-label="live" /> : null}
-      </dt>
-      <dd className="num mt-1 text-[26px] font-extrabold leading-none">
-        {value}
-        {sub ? <span className="ml-1.5 text-sm font-semibold text-site-dim">{sub}</span> : null}
-      </dd>
+    <div
+      ref={ref}
+      role="tablist"
+      aria-label="Client sections"
+      className="grid grid-cols-4 gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-1.5 sm:flex"
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const i = items.findIndex(([k]) => k === tab);
+        const n = (i + (e.key === "ArrowRight" ? 1 : items.length - 1)) % items.length;
+        setTab(items[n][0]);
+        ref.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[n]?.focus();
+        e.preventDefault();
+      }}
+    >
+      {items.map(([k, label, short, icon, count]) => (
+        <button
+          key={k}
+          id={`tab-${k}`}
+          role="tab"
+          type="button"
+          aria-selected={tab === k}
+          aria-controls={`panel-${k}`}
+          tabIndex={tab === k ? 0 : -1}
+          onClick={() => setTab(k)}
+          className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[12.5px] font-semibold transition sm:shrink-0 sm:flex-row sm:gap-2 sm:px-4 sm:py-2.5 sm:text-[15px] ${tab === k ? "bg-site-violet text-site-paper shadow-[0_8px_24px_-10px_rgba(139,44,245,.8)]" : "text-site-mist hover:bg-white/[0.05] hover:text-site-paper"}`}
+        >
+          {icon}
+          <span className="truncate sm:hidden">{short}</span>
+          <span className="hidden sm:inline">{label}</span>
+          {count !== null ? (
+            <span className={`num hidden rounded-full px-1.5 text-[12px] sm:inline ${tab === k ? "bg-white/20" : "bg-white/[0.06]"}`}>{count}</span>
+          ) : null}
+        </button>
+      ))}
     </div>
   );
 }
@@ -407,11 +453,15 @@ function People({
     "In progress": people.filter((p) => status(p) === "In progress").length,
     "Not started": people.filter((p) => status(p) === "Not started").length,
   };
-  const shown = people.filter(
-    (p) =>
-      (filter === "all" || status(p) === filter) &&
-      `${p.email} ${p.displayName ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()),
-  );
+  // Not started first, then part way, then finished: the people who need something from you on top.
+  const order = { "Not started": 0, "In progress": 1, Complete: 2 } as const;
+  const shown = people
+    .filter(
+      (p) =>
+        (filter === "all" || status(p) === filter) &&
+        `${p.email} ${p.displayName ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()),
+    )
+    .sort((a, b) => order[status(a)] - order[status(b)]);
   const notStarted = people.filter((p) => status(p) === "Not started");
 
   async function remind(emails: string[]) {
@@ -451,204 +501,180 @@ function People({
 
   if (!people.length) {
     return (
-      <div className="panel flex flex-col items-center px-6 py-14 text-center">
-        <span className="grid h-16 w-16 place-items-center rounded-2xl bg-site-violet/15 text-site-violet-hi">
-          <Mail size={30} />
-        </span>
-        <h2 className="mt-5 text-xl font-bold">Invite {d.org.name}'s team</h2>
-        <p className="mt-2 max-w-sm text-site-mist">
-          Paste emails or drop in a CSV. Everyone gets a personal link to Monday's shift, and you'll
-          see their decisions here as they make them.
-        </p>
-        <button type="button" className={`${btn.primary} mt-6`} onClick={onInvite}>
-          <Plus /> Invite people
-        </button>
-      </div>
+      <EmptyState
+        icon={<Mail size={28} />}
+        title={`Invite ${d.org.name}'s team`}
+        action={
+          <button type="button" className={btn.primary} onClick={onInvite}>
+            <Plus /> Invite people
+          </button>
+        }
+      >
+        Paste emails or load a CSV. Everyone gets a personal link to Monday's shift, and you'll see their decisions here as they make them.
+      </EmptyState>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       <Panel className="!p-0">
-        <div className="flex flex-wrap items-center gap-3 p-5 sm:p-6">
-          <div role="radiogroup" aria-label="Filter" className="flex flex-wrap gap-1.5">
-            {(["all", "Complete", "In progress", "Not started"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={filter === k}
-                onClick={() => setFilter(k)}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-inset transition ${filter === k ? "bg-site-paper text-site-ink ring-site-paper" : "text-site-mist ring-white/10 hover:text-site-paper hover:ring-white/25"}`}
-              >
-                {k === "all" ? "Everyone" : k === "Complete" ? "Finished" : k}{" "}
-                <span className="num opacity-60">{counts[k]}</span>
-              </button>
-            ))}
-          </div>
-          <label className="relative ml-auto min-w-[180px] flex-1 sm:max-w-[240px]">
+        <div className="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center">
+          <Segmented
+            wrap
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={(["all", "Not started", "In progress", "Complete"] as const).map(
+              (k) =>
+                [
+                  k,
+                  <span key={k}>
+                    {k === "all" ? "Everyone" : k === "Complete" ? "Finished" : k === "In progress" ? "Part way" : k}{" "}
+                    <span className="num opacity-60">{counts[k]}</span>
+                  </span>,
+                ] as const,
+            )}
+          />
+          <label className="relative min-w-0 flex-1 lg:ml-auto lg:max-w-[260px]">
             <span className="sr-only">Search people</span>
             <Search
               size={16}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-site-dim"
             />
             <input
+              type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search"
-              className={`${field} !py-2 pl-9 text-sm`}
+              placeholder="Search by name or email"
+              className={`${field} !py-2.5 pl-9 text-sm`}
             />
           </label>
         </div>
 
         {notStarted.length && (filter === "all" || filter === "Not started") ? (
-          <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-site-violet/[0.09] px-4 py-3 ring-1 ring-inset ring-site-violet/25 sm:mx-6">
-            <p className="flex-1 text-[14.5px]">
-              <b>{notStarted.length}</b>{" "}
-              {notStarted.length === 1 ? "person hasn't" : "people haven't"} started yet.
+          <div className="mx-4 mb-4 flex flex-col gap-3 rounded-2xl bg-site-violet/[0.09] px-4 py-3 ring-1 ring-inset ring-site-violet/25 sm:mx-5 sm:flex-row sm:items-center">
+            <p className="flex-1 text-[14.5px] leading-snug">
+              <b className="num">{notStarted.length}</b>{" "}
+              {notStarted.length === 1 ? "person hasn't" : "people haven't"} started yet.{" "}
+              <span className="text-site-mist">A reminder sends each a fresh sign-in link.</span>
             </p>
-            <button
-              type="button"
-              className={`${btn.primary} !py-2 text-sm`}
-              onClick={() => remind(notStarted.map((p) => p.email))}
-            >
-              <Mail size={16} /> Remind {notStarted.length === 1 ? "them" : "all"}
-            </button>
-            <button
-              type="button"
-              className={btn.quiet}
-              onClick={async () => {
-                await navigator.clipboard?.writeText(notStarted.map((p) => p.email).join(", "));
-                toast("Emails copied.");
-              }}
-            >
-              <Copy size={16} /> Copy emails
-            </button>
+            <span className="flex flex-wrap items-center gap-2">
+              <ConfirmButton
+                className={`${btn.primary} !py-2 text-sm`}
+                confirm={`Send ${notStarted.length} reminder${notStarted.length === 1 ? "" : "s"}`}
+                onConfirm={() => remind(notStarted.map((p) => p.email))}
+              >
+                <Mail size={16} /> Remind {notStarted.length === 1 ? "them" : "all"}
+              </ConfirmButton>
+              <button
+                type="button"
+                className={btn.quiet}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(notStarted.map((p) => p.email).join(", "));
+                    toast("Emails copied.");
+                  } catch {
+                    toast("Couldn't copy here. Select the emails from the list instead.", "err");
+                  }
+                }}
+              >
+                <Copy size={16} /> Copy emails
+              </button>
+            </span>
           </div>
         ) : null}
 
+        <div className="hidden grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_128px_112px] gap-4 border-t border-white/[0.06] px-6 py-2.5 md:grid" aria-hidden="true">
+          <Hud className="!text-[11.5px] text-site-dim">Person</Hud>
+          <Hud className="!text-[11.5px] text-site-dim">Shifts</Hud>
+          <Hud className="!text-[11.5px] text-site-dim">Status</Hud>
+          <span />
+        </div>
         <ul className="divide-y divide-white/[0.05] border-t border-white/[0.06]">
-          {shown.map((p) => (
-            <li
-              key={p.userId}
-              className="group flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 transition hover:bg-white/[0.02] sm:px-6"
-            >
-              <Avatar name={personName(p.email, p.displayName)} size={38} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{personName(p.email, p.displayName)}</div>
-                <div className="truncate text-[13.5px] text-site-dim">{p.email}</div>
-                <div className="hidden">
-                  <WeekDots p={p} />
-                </div>
-                {p.time ? (
-                  <div
-                    className="mt-1 text-[12px] text-site-dim"
-                    title="Exploring is optional play. It never counts toward the score or completion."
-                  >
-                    On task {mins(p.time.onTask)} · Exploring {mins(p.time.exploring)}
+          {shown.map((p) => {
+            const st = status(p);
+            const name = personName(p.email, p.displayName);
+            return (
+              <li
+                key={p.userId}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3.5 transition hover:bg-white/[0.02] [grid-template-areas:'who_status''dots_act''time_time'] sm:px-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_128px_112px] md:px-6 md:[grid-template-areas:'who_dots_status_act''time_dots_status_act']"
+              >
+                <div className="flex min-w-0 items-center gap-3 [grid-area:who]">
+                  <Avatar name={name} size={36} />
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{name}</div>
+                    <div className="truncate text-[13px] text-site-dim">{p.email}</div>
                   </div>
-                ) : null}
-              </div>
-              <span className="hidden">
-                <button
-                  type="button"
-                  title="Role tracks"
-                  aria-label={`Role tracks for ${p.email}`}
-                  onClick={() => setTracksFor(p)}
-                  className={`${btn.quiet} !px-2.5 text-[12.5px] opacity-70 group-hover:opacity-100`}
-                >
-                  {p.tracks?.length
-                    ? `${p.tracks.length} track${p.tracks.length > 1 ? "s" : ""}`
-                    : "Tracks"}
-                </button>
-              </span>
-              <div className="hidden w-[150px] 2xl:block">
-                {status(p) === "Not started" ? (
-                  <span className="text-sm text-site-dim">–</span>
-                ) : (
-                  <>
-                    <div className="num text-right text-[15px] font-bold">
-                      {p.score}
-                      <span className="text-xs font-semibold text-site-dim"> / {MAX}</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                      <span
-                        className="block h-full rounded-full bg-gradient-to-r from-site-violet-hi to-site-mint"
-                        style={{ width: `${Math.min(100, (p.score / MAX) * 100)}%` }}
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1 sm:w-[118px]">
-                <Pill
-                  tone={
-                    status(p) === "Complete"
-                      ? "mint"
-                      : status(p) === "In progress"
-                        ? "violet"
-                        : "dim"
-                  }
-                  dot
-                >
-                  {status(p) === "Complete" ? "Finished" : status(p)}
-                </Pill>
-                <span className="text-[12px] text-site-dim">
-                  {p.monday !== "Not started" ? `${p.score}/${MAX} · ` : ""}
-                  {p.lastActive ? ago(p.lastActive) : "Invited"}
-                </span>
-              </div>
-              <div className="flex w-full items-start justify-between gap-3 pl-[54px]">
-                <WeekDots p={p} />
-                <span className="flex shrink-0 items-center">
-                  {p.monday !== "Complete" ? (
+                </div>
+                <div className="[grid-area:dots] md:self-center">
+                  <ShiftDots p={p} program={d.program} />
+                </div>
+                <div className="flex flex-col items-end gap-1 [grid-area:status] md:items-start">
+                  <StatusPill tone={st === "Complete" ? "mint" : st === "In progress" ? "violet" : "dim"}>
+                    {st === "Complete" ? "Finished" : st === "In progress" ? "Part way" : "Not started"}
+                  </StatusPill>
+                  <span className="text-[12px] text-site-dim">
+                    {p.monday !== "Not started" ? (
+                      <>
+                        <span className="num text-site-mist">{p.score}</span>/{MAX} ·{" "}
+                      </>
+                    ) : null}
+                    {p.lastActive ? ago(p.lastActive) : "Invited"}
+                  </span>
+                </div>
+                <div className="min-w-0 text-[12px] text-site-dim [grid-area:time] md:pl-[48px] md:-mt-1">
+                  {p.time ? (
+                    <span title="Exploring is optional play. It never counts toward the score or completion.">
+                      On task {mins(p.time.onTask)} · Exploring {mins(p.time.exploring)}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex items-center justify-end gap-1 [grid-area:act]">
+                  {st !== "Complete" ? (
                     <button
                       type="button"
-                      aria-label={`Remind ${p.email}`}
+                      aria-label={`Send ${name} a reminder`}
+                      title="Send a reminder"
                       onClick={() => remind([p.email])}
-                      className={`${btn.quiet} !px-2`}
+                      className={`${btn.quiet} !px-2.5`}
                     >
                       <Mail size={17} />
                     </button>
                   ) : null}
                   <button
                     type="button"
-                    aria-label={`Role tracks for ${p.email}`}
+                    aria-label={`Role tracks for ${name}`}
                     onClick={() => setTracksFor(p)}
-                    className={`${btn.quiet} shrink-0 !px-2.5 text-[12.5px]`}
+                    className={`${btn.quiet} shrink-0 !px-2.5 !text-[12.5px]`}
                   >
-                    {p.tracks?.length
-                      ? `${p.tracks.length} track${p.tracks.length > 1 ? "s" : ""}`
-                      : "Tracks"}
+                    {p.tracks?.length ? `${p.tracks.length} track${p.tracks.length > 1 ? "s" : ""}` : "Tracks"}
                   </button>
-                </span>
-              </div>
-              <span className="hidden">
-                {p.monday !== "Complete" ? (
-                  <button
-                    type="button"
-                    title="Send a reminder"
-                    aria-label={`Remind ${p.email}`}
-                    onClick={() => remind([p.email])}
-                    className={`${btn.quiet} !px-2 opacity-70 group-hover:opacity-100`}
-                  >
-                    <Mail size={17} />
-                  </button>
-                ) : (
-                  <span
-                    className="grid w-[34px] place-items-center text-site-mint"
-                    aria-hidden="true"
-                  >
-                    <Check size={17} />
-                  </span>
-                )}
-              </span>
-            </li>
-          ))}
+                </div>
+              </li>
+            );
+          })}
           {!shown.length ? (
-            <li className="px-6 py-8 text-center text-site-dim">Nobody matches that.</li>
+            <li className="px-6 py-10 text-center text-site-dim">
+              Nobody matches that.{" "}
+              <button
+                type="button"
+                className="font-semibold text-site-violet-hi hover:underline"
+                onClick={() => {
+                  setQ("");
+                  setFilter("all");
+                }}
+              >
+                Show everyone
+              </button>
+            </li>
           ) : null}
         </ul>
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/[0.06] px-6 py-3 text-[12px] text-site-dim" aria-hidden="true">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-site-mint" /> Finished</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-site-violet-hi" /> Started</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm ring-1 ring-inset ring-white/25" /> Not yet</span>
+          <span>Dashed: optional, not part of the program</span>
+        </p>
       </Panel>
 
       <TrackSheet
@@ -703,14 +729,11 @@ function Slips({ scenarios }: { scenarios: OrgDetail["scenarios"] }) {
                 {r.rate === null ? "–" : `${r.rate}%`}
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-              {r.rate !== null ? (
-                <span
-                  className={`block h-full rounded-full ${r.rate >= 80 ? "bg-site-mint" : r.rate >= 50 ? "bg-[#ffb547]" : "bg-site-alarm"}`}
-                  style={{ width: `${Math.max(4, r.rate)}%` }}
-                />
-              ) : null}
-            </div>
+            <Meter
+              className="mt-1.5 h-1.5"
+              total={100}
+              parts={r.rate !== null ? [{ n: Math.max(4, r.rate), className: `rounded-full ${r.rate >= 80 ? "bg-site-mint" : r.rate >= 50 ? "bg-[#ffb547]" : "bg-site-alarm"}` }] : []}
+            />
           </li>
         ))}
       </ul>
@@ -1055,37 +1078,37 @@ function Invite({
   );
 }
 
-const WEEK_IDS = ["tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const SHORT: Record<string, string> = { monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri", saturday: "Sat", sunday: "Sun", ai: "AI", agents: "Agents" };
 
-/** One dot per shift after Monday, plus assigned tracks. Mint is done, violet is started. */
-function WeekDots({ p }: { p: Learner }) {
+/**
+ * One chip per shift the program requires, plus assigned role tracks, plus any optional extra they've opened.
+ * Mint is finished, violet is started, outlined is not yet; optional ones are dashed.
+ */
+function ShiftDots({ p, program }: { p: Learner; program: OrgDetail["program"] }) {
+  const state = (id: string) => (id === "monday" ? (p.monday === "Complete" ? "Complete" : p.monday === "In progress" ? "In progress" : undefined) : p.week?.[id]);
+  const required = program.shifts;
+  const extras = [...WEEK.map((w) => w.href.split("/").pop() ?? ""), AI_ENTRY.id, AGENTS_ENTRY.id].filter((id) => id && !required.includes(id) && state(id));
   const items = [
-    ...WEEK_IDS.map((id) => ({
-      id,
-      label: WEEK.find((w) => w.href.endsWith(id))?.day.slice(0, 3) ?? id,
-    })),
-    { id: AI_ENTRY.id, label: "AI" },
-    { id: AGENTS_ENTRY.id, label: "Agents" },
-    ...(p.tracks ?? []).map((id) => ({
-      id,
-      label: TRACK_LIST.find((t) => t.id === id)?.day ?? id,
-    })),
+    ...required.map((id) => ({ id, label: SHORT[id] ?? id, optional: false })),
+    ...(p.tracks ?? []).map((id) => ({ id, label: TRACK_LIST.find((t) => t.id === id)?.day ?? id, optional: false })),
+    ...extras.map((id) => ({ id, label: SHORT[id] ?? id, optional: true })),
   ];
+  const finished = required.filter((id) => state(id) === "Complete").length;
   return (
-    <div className="mt-1.5 flex flex-wrap gap-1" aria-label="Week progress">
+    <div className="flex flex-wrap gap-1" role="img" aria-label={`${finished} of ${required.length} required shifts finished`}>
       {items.map((it) => {
-        const st = p.week?.[it.id];
+        const st = state(it.id);
         const tone =
           st === "Complete"
-            ? "bg-site-mint/15 text-site-mint ring-site-mint/30"
+            ? "bg-site-mint/15 text-site-mint ring-site-mint/35"
             : st
-              ? "bg-site-violet/15 text-site-violet-hi ring-site-violet/30"
-              : "text-site-dim ring-white/10";
+              ? "bg-site-violet/15 text-site-violet-hi ring-site-violet/35"
+              : "text-site-dim ring-white/12";
         return (
           <span
             key={it.id}
-            title={`${it.label}: ${st ?? "not started"}`}
-            className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${tone} ${it.id.startsWith("track-") ? "border-l-2 border-site-violet" : ""}`}
+            title={`${it.label}: ${st === "Complete" ? "finished" : st ? "started" : "not started"}${it.optional ? " (optional)" : ""}`}
+            className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${tone} ${it.optional ? "!ring-0 outline-1 outline-dashed -outline-offset-1 outline-current/40" : ""} ${it.id.startsWith("track-") ? "border-l-2 border-site-violet" : ""}`}
           >
             {it.label}
           </span>
@@ -1162,7 +1185,7 @@ function TracksCard({ people, onRemind }: { people: Learner[]; onRemind: () => v
           return (
             <li key={t.id} className="flex items-center justify-between gap-3">
               <span>{t.day}</span>
-              <span className="num text-site-dim">
+              <span className={`num ${assigned.length && done === assigned.length ? "text-site-mint" : "text-site-dim"}`}>
                 {assigned.length ? `${done} of ${assigned.length} done` : "Nobody assigned"}
               </span>
             </li>
@@ -1173,9 +1196,11 @@ function TracksCard({ people, onRemind }: { people: Learner[]; onRemind: () => v
         <p className="text-[14.5px]">
           {month} reminder: <b className="num">{remindedThisMonth}</b> of {people.length} answered
         </p>
-        <button type="button" className={`${btn.quiet} mt-3 !py-2 text-sm`} onClick={onRemind}>
-          <Mail size={16} /> Send this month's reminder
-        </button>
+        <div className="mt-3">
+          <ConfirmButton className={`${btn.ghost} !py-2 text-sm`} confirm={`Send to all ${people.length}`} onConfirm={onRemind}>
+            <Mail size={16} /> Send this month's reminder
+          </ConfirmButton>
+        </div>
       </div>
     </Panel>
   );

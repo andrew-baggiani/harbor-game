@@ -378,7 +378,7 @@ export async function activity(
   } else throw new Forbidden("Scope required");
   const { results } = await db
     .prepare(
-      `SELECT e.id, e.kind, e.scenario_id, e.good, e.ts, o.id AS org_id, o.name AS org_name, u.email, m.display_name
+      `SELECT e.id, e.kind, e.shift, e.scenario_id, e.good, e.ts, o.id AS org_id, o.name AS org_name, u.email, m.display_name
          FROM events e
          JOIN orgs o ON o.id = e.org_id
          JOIN users u ON u.id = e.user_id
@@ -390,6 +390,7 @@ export async function activity(
     .all<{
       id: string;
       kind: string;
+      shift: string | null;
       scenario_id: string | null;
       good: number | null;
       ts: number;
@@ -401,6 +402,7 @@ export async function activity(
   return results.map((r) => ({
     id: r.id,
     kind: r.kind,
+    shift: r.shift ?? "monday",
     scenarioId: r.scenario_id,
     good: r.good === null ? null : !!r.good,
     ts: r.ts,

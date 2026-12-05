@@ -1,19 +1,24 @@
 // Partner (MSP) workspace: overview, client list, evidence.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, type Activity, type Brand, type PartnerOrg } from "@/site/portal-api";
 import type { OrgTab } from "@/portal/Org";
 import { ProgramEditor } from "@/portal/ProgramEditor";
 import { DEFAULT_PROGRAM, type Program } from "@/content/week/program";
 import { BillingCard } from "@/portal/Billing";
+import { TRACK_LIST } from "@/game/week";
 import {
   Arrow,
   Avatar,
   Bolt,
   Building,
+  Clock,
   Download,
+  EmptyState,
   Gauge,
+  Hud,
   LiveDot,
   Mail,
+  Meter,
   MiniRing,
   Panel,
   PanelHead,
@@ -22,7 +27,11 @@ import {
   Search,
   Sheet,
   Shield,
+  Skeleton,
+  Stat,
+  StatusPill,
   ago,
+  personName,
   btn,
   daysUntil,
   field,
@@ -33,7 +42,7 @@ import {
   type Tone,
 } from "@/portal/ui";
 
-export type PartnerSection = "overview" | "clients" | "evidence" | "program";
+export type PartnerSection = "overview" | "clients" | "evidence" | "program" | "settings";
 
 type Props = {
   partnerId: string;
@@ -53,6 +62,7 @@ export function PartnerHome(props: Props) {
       {props.section === "clients" ? <Clients {...props} onAdd={() => setAdding(true)} /> : null}
       {props.section === "evidence" ? <Evidence {...props} /> : null}
       {props.section === "program" ? <DefaultProgram partnerId={props.partnerId} /> : null}
+      {props.section === "settings" ? <PartnerSettings partnerId={props.partnerId} /> : null}
       <AddClient open={adding} onClose={() => setAdding(false)} partnerId={props.partnerId} onCreated={(id) => { props.reload(); props.openOrg(id); }} />
     </>
   );
@@ -91,98 +101,104 @@ function Overview({ partnerId, name, orgs, openOrg, goSection, onAdd }: Props & 
   const t = useMemo(() => totals(orgs ?? []), [orgs]);
   const nudges = useMemo(() => buildNudges(orgs ?? []), [orgs]);
   const loading = !orgs;
+  const ranked = useMemo(() => byAttention(orgs ?? []), [orgs]);
+  const summary = loading
+    ? "Pulling in your clients…"
+    : !orgs.length
+      ? "Add your first client and you'll see their readiness here as people play."
+      : t.learners
+        ? `${t.completed} of ${t.learners} ${t.learners === 1 ? "person" : "people"} across ${orgs.length} client${orgs.length === 1 ? "" : "s"} have finished their training.${t.inProgress ? ` ${t.inProgress} ${t.inProgress === 1 ? "is" : "are"} part way through.` : ""}`
+        : `${orgs.length} client${orgs.length === 1 ? "" : "s"} set up. Invite their people to get the week started.`;
 
   return (
     <div className="space-y-6">
-      <section className="aurora px-6 py-7 sm:px-9 sm:py-9" aria-labelledby="hello">
-        <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+      <section className="aurora px-5 py-6 sm:px-9 sm:py-9" aria-labelledby="hello">
+        <div className="flex items-start justify-between gap-6 md:items-center">
           <div className="min-w-0 max-w-xl">
-            <p className="text-site-mist">{greeting()},</p>
-            <h1 id="hello" className="display mt-1 text-[clamp(2rem,4.4vw,3.2rem)] font-extrabold leading-[1.02]" style={{ fontStretch: "118%" }}>
+            <Hud>{greeting()}</Hud>
+            <h1 id="hello" className="display mt-2 text-[clamp(1.9rem,4.4vw,3.2rem)] font-extrabold leading-[1.02]" style={{ fontStretch: "118%" }}>
               {name}
             </h1>
-            <p className="mt-4 text-[17px] leading-relaxed text-site-mist">
-              {loading
-                ? "Pulling in your clients…"
-                : !orgs.length
-                  ? "Add your first client and you'll see their readiness here as people play."
-                  : t.learners
-                    ? `${t.completed} of ${t.learners} people across ${orgs.length} client${orgs.length === 1 ? "" : "s"} have finished Monday.${t.inProgress ? ` ${t.inProgress} ${t.inProgress === 1 ? "is" : "are"} mid-shift.` : ""}`
-                    : `${orgs.length} client${orgs.length === 1 ? "" : "s"} set up. Invite their people to get the week started.`}
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button type="button" className={btn.primary} onClick={onAdd}>
-                <Plus /> Add a client
-              </button>
-              <button type="button" className={btn.ghost} onClick={() => goSection("evidence")}>
-                <Shield /> Evidence
-              </button>
-              <ReportButton body={{ action: "reportPreview", partnerId }} path="/api/partner" />
-            </div>
+            <p className="mt-3 text-[16px] leading-relaxed text-site-mist sm:mt-4 sm:text-[17px]">{summary}</p>
           </div>
-          <div className="flex items-center gap-6 self-center md:self-auto">
-            <Gauge value={t.completion} size={196} sub="finished Monday" />
+          <div className="hidden md:block">
+            <Gauge value={t.completion} size={188} sub="finished" />
+          </div>
+          <div className="md:hidden">
+            <Gauge value={t.completion} size={104} sub="done" />
           </div>
         </div>
-        <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Clients" value={orgs?.length ?? "–"} />
-          <Stat label="People enrolled" value={orgs ? t.learners : "–"} />
-          <Stat label="Playing now" value={orgs ? t.inProgress : "–"} live={t.inProgress > 0} />
-          <Stat label="Average score" value={t.avgScore ?? "–"} sub={t.avgScore !== null ? "of 950" : undefined} />
+        <div className="mt-6 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
+          <button type="button" className={`${btn.primary} col-span-2`} onClick={onAdd}>
+            <Plus /> Add a client
+          </button>
+          <button type="button" className={btn.ghost} onClick={() => goSection("evidence")}>
+            <Shield /> Evidence
+          </button>
+          <ReportButton body={{ action: "reportPreview", partnerId }} path="/api/partner" />
+        </div>
+        <dl className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-8 sm:grid-cols-4 sm:gap-3">
+          <Stat label="Clients" value={orgs ? orgs.length : null} />
+          <Stat label="People enrolled" value={orgs ? t.learners : null} />
+          <Stat label="Part way" value={orgs ? t.inProgress : null} live={t.inProgress > 0} hint="Started their training but not finished it" />
+          <Stat label="Avg. score" value={t.avgScore} sub={t.avgScore !== null ? "/ 950" : undefined} />
         </dl>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
-          {nudges.length ? (
+          {loading ? (
+            <Skeleton className="h-[220px] !rounded-[22px]" />
+          ) : orgs.length ? (
             <Panel>
-              <PanelHead title="Worth a look" hint="Quick wins, sorted by what moves readiness most." />
-              <ul className="mt-4 space-y-2">
-                {nudges.slice(0, 4).map((n) => (
-                  <li key={n.key}>
-                    <button type="button" onClick={() => openOrg(n.orgId, n.tab)} className="group flex w-full items-center gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3.5 text-left transition hover:border-site-violet/40 hover:bg-site-violet/[0.06]">
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${n.tone === "alarm" ? "bg-site-alarm/15 text-site-alarm" : n.tone === "amber" ? "bg-[#ffb547]/15 text-[#ffc56b]" : "bg-site-violet/15 text-site-violet-hi"}`}>
-                        {n.icon === "mail" ? <Mail /> : <Bolt />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{n.title}</span>
-                        <span className="block text-sm text-site-dim">{n.detail}</span>
-                      </span>
-                      <span className="hidden text-sm font-semibold text-site-violet-hi transition group-hover:translate-x-0.5 sm:flex sm:items-center sm:gap-1">
-                        {n.cta} <Arrow size={16} />
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <PanelHead
+                eyebrow="Needs attention"
+                title={nudges.length ? `${nudges.length} thing${nudges.length === 1 ? "" : "s"} worth doing today` : "Nothing urgent"}
+                hint={nudges.length ? "Sorted by what moves readiness most. Overdue first." : "Every client with people enrolled has them moving. New decisions show up in live activity."}
+              />
+              {nudges.length ? (
+                <ul className="mt-4 space-y-2">
+                  {nudges.slice(0, 5).map((n) => (
+                    <li key={n.key}>
+                      <button
+                        type="button"
+                        onClick={() => openOrg(n.orgId, n.tab)}
+                        className="group flex w-full items-center gap-3.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 text-left transition hover:border-site-violet/40 hover:bg-site-violet/[0.06] sm:gap-4 sm:px-4"
+                      >
+                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${TONE_BG[n.tone]}`}>{n.icon === "mail" ? <Mail /> : n.icon === "clock" ? <Clock /> : <Bolt />}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold leading-snug">{n.title}</span>
+                          <span className="mt-0.5 block text-sm text-site-dim">{n.detail}</span>
+                        </span>
+                        <span className="hud hidden shrink-0 items-center gap-1 !text-[13px] text-site-violet-hi transition group-hover:translate-x-0.5 sm:flex">
+                          {n.cta} <Arrow size={15} />
+                        </span>
+                        <Arrow size={16} className="shrink-0 text-site-dim sm:hidden" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </Panel>
           ) : null}
 
           <section aria-labelledby="clients-h">
-            <div className="mb-4 flex items-end justify-between gap-4">
+            <div className="mb-3 flex items-end justify-between gap-4">
               <h2 id="clients-h" className="text-xl font-bold">
                 Clients
               </h2>
-              {orgs && orgs.length > 6 ? (
+              {orgs && orgs.length ? (
                 <button type="button" className={btn.quiet} onClick={() => goSection("clients")}>
-                  See all {orgs.length} <Arrow size={16} />
+                  {orgs.length > 6 ? `All ${orgs.length}` : "Open list"} <Arrow size={16} />
                 </button>
               ) : null}
             </div>
             {loading ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {[0, 1].map((i) => (
-                  <div key={i} className="panel h-[188px] animate-pulse" />
-                ))}
-              </div>
+              <Skeleton className="h-[260px] !rounded-[22px]" />
             ) : !orgs.length ? (
               <EmptyClients onAdd={onAdd} />
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {orgs.slice(0, 6).map((o) => (
-                  <ClientCard key={o.id} o={o} onOpen={() => openOrg(o.id)} />
-                ))}
-              </div>
+              <ClientTable orgs={ranked.slice(0, 6)} onOpen={(id) => openOrg(id)} />
             )}
           </section>
         </div>
@@ -193,95 +209,187 @@ function Overview({ partnerId, name, orgs, openOrg, goSection, onAdd }: Props & 
   );
 }
 
-function Stat({ label, value, sub, live }: { label: string; value: number | string; sub?: string; live?: boolean }) {
-  return (
-    <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3.5 backdrop-blur-sm">
-      <dt className="flex items-center gap-2 text-[13px] text-site-mist">
-        {label}
-        {live ? <span className="live-dot !h-1.5 !w-1.5" aria-label="live" /> : null}
-      </dt>
-      <dd className="num mt-1 text-[28px] font-extrabold leading-none">
-        {value}
-        {sub ? <span className="ml-1.5 text-sm font-semibold text-site-dim">{sub}</span> : null}
-      </dd>
-    </div>
-  );
-}
+const TONE_BG: Record<Tone, string> = {
+  alarm: "bg-site-alarm/15 text-site-alarm",
+  amber: "bg-[#ffb547]/15 text-[#ffc56b]",
+  violet: "bg-site-violet/15 text-site-violet-hi",
+  mint: "bg-site-mint/15 text-site-mint",
+  dim: "bg-white/[0.06] text-site-mist",
+};
 
-type Nudge = { key: string; orgId: string; tab: OrgTab; title: string; detail: string; cta: string; tone: Tone; icon: "mail" | "bolt"; weight: number };
+type Nudge = { key: string; orgId: string; tab: OrgTab; title: string; detail: string; cta: string; tone: Tone; icon: "mail" | "bolt" | "clock"; weight: number };
 function buildNudges(orgs: PartnerOrg[]): Nudge[] {
   const out: Nudge[] = [];
   for (const o of orgs) {
     const d = daysUntil(o.dueAt);
+    const overdue = d !== null && d < 0;
+    const soon = d !== null && d >= 0 && d <= 3;
     if (!o.learners) {
       out.push({ key: `inv-${o.id}`, orgId: o.id, tab: "people", title: `Invite ${o.name}'s team`, detail: "Nobody's enrolled yet. Paste their emails and Monday goes out right away.", cta: "Invite", tone: "violet", icon: "mail", weight: 50 });
       continue;
     }
     if (o.notStarted > 0) {
-      const urgent = d !== null && d <= 3;
       out.push({
         key: `nudge-${o.id}`,
         orgId: o.id,
         tab: "people",
         title: `${o.notStarted} ${o.notStarted === 1 ? "person hasn't" : "people haven't"} started at ${o.name}`,
-        detail: urgent ? (d! < 0 ? "Their due date has passed. A reminder usually does it." : `Due ${shortDate(o.dueAt)}. Send a one-click reminder.`) : "Send a one-click reminder with a fresh link.",
+        detail: overdue ? `Due ${shortDate(o.dueAt)}, now passed. A reminder usually does it.` : soon ? `Due ${shortDate(o.dueAt)}. Send a one-click reminder.` : "Send a one-click reminder with a fresh link.",
         cta: "Remind",
-        tone: urgent ? (d! < 0 ? "alarm" : "amber") : "violet",
+        tone: overdue ? "alarm" : soon ? "amber" : "violet",
         icon: "bolt",
-        weight: (urgent ? 100 : 30) + o.notStarted,
+        weight: (overdue ? 130 : soon ? 100 : 30) + o.notStarted,
+      });
+    } else if ((overdue || soon) && o.inProgress > 0) {
+      // Everyone started, but the date's close or gone and some aren't done.
+      out.push({
+        key: `due-${o.id}`,
+        orgId: o.id,
+        tab: "people",
+        title: `${o.inProgress} still part way at ${o.name}`,
+        detail: overdue ? `Their due date (${shortDate(o.dueAt)}) has passed.` : `Due ${shortDate(o.dueAt)}. A nudge gets them over the line.`,
+        cta: "Review",
+        tone: overdue ? "alarm" : "amber",
+        icon: "clock",
+        weight: (overdue ? 120 : 90) + o.inProgress,
       });
     }
   }
   return out.sort((a, b) => b.weight - a.weight);
 }
 
-export function ClientCard({ o, onOpen }: { o: PartnerOrg; onOpen: () => void }) {
-  const s = clientStatus(o);
-  const pct = (n: number) => (o.learners ? (n / o.learners) * 100 : 0);
+/** Overdue and due-soon first, then clients with nobody invited, then the least finished. */
+function byAttention(orgs: PartnerOrg[]) {
+  const rank = (o: PartnerOrg) => ({ alarm: 0, amber: 1, dim: o.learners ? 3 : 2, violet: 4, mint: 5 })[clientStatus(o).tone];
+  return [...orgs].sort((a, b) => rank(a) - rank(b) || a.completion - b.completion);
+}
+
+function dueText(o: PartnerOrg) {
+  if (!o.dueAt) return null;
+  const d = daysUntil(o.dueAt);
+  return d !== null && d < 0 ? `${shortDate(o.dueAt)} · passed` : shortDate(o.dueAt);
+}
+
+/** Clients at a glance: a table on wide screens, a stack of rows on phones. */
+export function ClientTable({ orgs, onOpen }: { orgs: PartnerOrg[]; onOpen: (id: string) => void }) {
   return (
-    <button type="button" onClick={onOpen} className="panel lift group block w-full min-w-0 text-left">
-      <div className="flex items-start gap-4">
-        <MiniRing value={o.completion} size={56} />
-        <div className="min-w-0 flex-1">
-          <h3 className="line-clamp-2 text-[17px] font-bold leading-snug">{o.name}</h3>
-          <div className="mt-1.5">
-            <Pill tone={s.tone} dot>
-              {s.label}
-            </Pill>
-          </div>
-          <p className="mt-2 truncate text-sm text-site-dim">{o.domain ?? (o.learners ? `${o.learners} ${o.learners === 1 ? "person" : "people"}` : "No one enrolled yet")}</p>
-        </div>
-      </div>
-      <div className="mt-5 flex h-2 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden="true">
-        <span className="bg-site-mint" style={{ width: `${pct(o.completed)}%` }} />
-        <span className="bg-site-violet-hi" style={{ width: `${pct(o.inProgress)}%` }} />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13.5px] text-site-mist">
-        <span>
-          <b className="num text-site-paper">{o.completed}</b> finished · <b className="num text-site-paper">{o.inProgress}</b> playing · <b className="num text-site-paper">{o.notStarted}</b> to go
-        </span>
-        <span className="text-site-dim">{o.dueAt ? `Due ${shortDate(o.dueAt)}` : ago(o.lastActive)}</span>
-      </div>
-    </button>
+    <div className="panel !p-0 overflow-hidden">
+      <table className="hidden w-full text-left md:table">
+        <caption className="sr-only">Clients and where they stand</caption>
+        <thead>
+          <tr className="border-b border-white/[0.06]">
+            <th scope="col" className="hud px-5 py-3 !text-[12px] font-semibold text-site-dim">Client</th>
+            <th scope="col" className="hud px-3 py-3 !text-[12px] font-semibold text-site-dim">Status</th>
+            <th scope="col" className="hud w-[26%] px-3 py-3 !text-[12px] font-semibold text-site-dim">Progress</th>
+            <th scope="col" className="hud px-3 py-3 !text-[12px] font-semibold text-site-dim">Due</th>
+            <th scope="col" className="w-10 px-3 py-3"><span className="sr-only">Open</span></th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-white/[0.05]">
+          {orgs.map((o) => {
+            const s = clientStatus(o);
+            return (
+              <tr key={o.id} className="group cursor-pointer transition hover:bg-white/[0.03]" onClick={() => onOpen(o.id)}>
+                <td className="px-5 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <MiniRing value={o.completion} size={38} />
+                    <div className="min-w-0">
+                      <button type="button" className="block max-w-[260px] truncate text-left font-semibold hover:underline focus-visible:underline" onClick={(e) => { e.stopPropagation(); onOpen(o.id); }}>
+                        {o.name}
+                      </button>
+                      <span className="block truncate text-[13px] text-site-dim">{o.domain ?? "No domain set"}</span>
+                    </div>
+                  </div>
+                </td>
+                <td className="whitespace-nowrap px-3 py-3.5">
+                  <StatusPill tone={s.tone}>{s.label}</StatusPill>
+                </td>
+                <td className="px-3 py-3.5">
+                  <ClientMeter o={o} />
+                  <p className="mt-1.5 whitespace-nowrap text-[13px] text-site-mist" title={o.learners ? `${o.completed} finished, ${o.inProgress} part way, ${o.notStarted} not started` : undefined}>
+                    {o.learners ? (
+                      <>
+                        <b className="num text-site-paper">{o.completed}</b> of <span className="num">{o.learners}</span> finished
+                      </>
+                    ) : (
+                      <span className="text-site-dim">No one invited</span>
+                    )}
+                  </p>
+                </td>
+                <td className="whitespace-nowrap px-3 py-3.5 text-[14px]">
+                  <span className={s.tone === "alarm" ? "text-site-alarm" : "text-site-mist"}>{o.dueAt ? shortDate(o.dueAt) : <span className="text-site-dim">–</span>}</span>
+                  <span className="block text-[12.5px] text-site-dim">{o.lastActive ? ago(o.lastActive) : "No activity"}</span>
+                </td>
+                <td className="px-3 py-3.5 text-site-dim transition group-hover:translate-x-0.5 group-hover:text-site-paper">
+                  <Arrow size={16} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <ul className="divide-y divide-white/[0.05] md:hidden">
+        {orgs.map((o) => {
+          const s = clientStatus(o);
+          return (
+            <li key={o.id}>
+              <button type="button" onClick={() => onOpen(o.id)} className="flex w-full items-center gap-3.5 px-4 py-4 text-left transition active:bg-white/[0.04]">
+                <MiniRing value={o.completion} size={44} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 font-semibold leading-snug">{o.name}</span>
+                    <StatusPill tone={s.tone}>{s.label}</StatusPill>
+                  </span>
+                  <span className="mt-2 block">
+                    <ClientMeter o={o} />
+                  </span>
+                  <span className="mt-1.5 flex justify-between gap-2 text-[13px] text-site-mist">
+                    <span>{o.learners ? `${o.completed} of ${o.learners} finished` : "No one invited"}</span>
+                    <span className="text-site-dim">{dueText(o) ? `Due ${dueText(o)}` : ago(o.lastActive)}</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function ClientMeter({ o }: { o: PartnerOrg }) {
+  return (
+    <Meter
+      className="h-1.5"
+      total={o.learners}
+      parts={[
+        { n: o.completed, className: "bg-site-mint" },
+        { n: o.inProgress, className: "bg-site-violet-hi" },
+      ]}
+    />
   );
 }
 
 function EmptyClients({ onAdd }: { onAdd: () => void }) {
   return (
-    <div className="panel flex flex-col items-center px-6 py-14 text-center">
-      <span className="grid h-16 w-16 place-items-center rounded-2xl bg-site-violet/15 text-site-violet-hi">
-        <Building size={30} />
-      </span>
-      <h3 className="mt-5 text-xl font-bold">Your first client takes about a minute</h3>
-      <p className="mt-2 max-w-sm text-site-mist">Name them, paste their team's emails, and everyone gets a link to Monday's shift. Results show up here live.</p>
-      <button type="button" className={`${btn.primary} mt-6`} onClick={onAdd}>
-        <Plus /> Add a client
-      </button>
-    </div>
+    <EmptyState
+      icon={<Building size={28} />}
+      title="Your first client takes about a minute"
+      action={
+        <button type="button" className={btn.primary} onClick={onAdd}>
+          <Plus /> Add a client
+        </button>
+      }
+    >
+      Name them, paste their team's emails, and everyone gets a link to Monday's shift. Results show up here live.
+    </EmptyState>
   );
 }
 
 /* ------------------------------------------------------------------ live activity */
+
+const SHIFT_LABEL: Record<string, string> = { ai: "AI at work", agents: "AI agents", reminder: "this month's reminder" };
+const shiftLabel = (id?: string) => (id ? (SHIFT_LABEL[id] ?? (TRACK_LIST.find((t) => t.id === id)?.day ? `the ${TRACK_LIST.find((t) => t.id === id)!.day} track` : id[0].toUpperCase() + id.slice(1))) : "Monday");
 
 export function ActivityFeed({ scope, showOrg, onOpenOrg, limit = 8 }: { scope: string; showOrg?: boolean; onOpenOrg?: (id: string) => void; limit?: number }) {
   const [items, setItems] = useState<Activity[] | null>(null);
@@ -307,26 +415,39 @@ export function ActivityFeed({ scope, showOrg, onOpenOrg, limit = 8 }: { scope: 
   }, [items]);
 
   return (
-    <Panel as="aside" className="xl:sticky xl:top-8">
-      <PanelHead title="Live activity" action={<LiveDot />} />
+    <Panel as="aside" className="xl:!sticky xl:top-8">
+      <PanelHead title="Live activity" action={<LiveDot label="Live" />} />
       {!items ? (
-        <p className="mt-4 text-sm text-site-dim">Loading…</p>
+        <div className="mt-5 space-y-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-11" />
+          ))}
+        </div>
       ) : !items.length ? (
-        <div className="mt-5 rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-site-dim">
-          Decisions show up here the moment people make them.
+        <div className="mt-5">
+          <EmptyState compact title="Quiet so far">
+            Decisions show up here the moment people make them.
+          </EmptyState>
         </div>
       ) : (
-        <ol className="mt-4 space-y-1">
+        <ol className="mt-4 space-y-0.5" aria-live="off">
           {items.slice(0, limit).map((i) => {
             const fresh = !first.current && !seen.current.has(i.id);
+            const done = i.kind === "shift_complete";
             return (
-              <li key={i.id} className={`flex gap-3 rounded-xl px-2 py-2.5 ${fresh ? "feed-in" : ""}`}>
-                <Avatar name={i.who} size={32} />
+              <li key={i.id} className={`flex gap-3 rounded-xl px-1.5 py-2.5 ${fresh ? "feed-in" : ""}`}>
+                <span className="relative shrink-0">
+                  <Avatar name={personName(i.who)} size={32} />
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-[#151923] ${done ? "bg-site-mint" : i.good ? "bg-site-violet-hi" : "bg-site-alarm"}`}
+                  />
+                </span>
                 <div className="min-w-0 flex-1 text-[14px] leading-snug">
                   <p>
-                    <b className="font-semibold">{i.who.includes("@") ? i.who.split("@")[0] : i.who}</b>{" "}
-                    {i.kind === "shift_complete" ? (
-                      <span className="text-site-mint">finished Monday</span>
+                    <b className="font-semibold">{personName(i.who)}</b>{" "}
+                    {done ? (
+                      <span className="text-site-mint">finished {shiftLabel(i.shift)}</span>
                     ) : i.good ? (
                       <span className="text-site-mist">
                         made the right call on <span className="text-site-paper">{scenarioName(i.scenarioId)}</span>
@@ -340,7 +461,7 @@ export function ActivityFeed({ scope, showOrg, onOpenOrg, limit = 8 }: { scope: 
                   <p className="mt-0.5 text-[12.5px] text-site-dim">
                     {showOrg ? (
                       <>
-                        <button type="button" className="hover:text-site-paper hover:underline" onClick={() => onOpenOrg?.(i.orgId)}>
+                        <button type="button" className="rounded hover:text-site-paper hover:underline" onClick={() => onOpenOrg?.(i.orgId)}>
                           {i.orgName}
                         </button>
                         {" · "}
@@ -349,10 +470,6 @@ export function ActivityFeed({ scope, showOrg, onOpenOrg, limit = 8 }: { scope: 
                     {ago(i.ts)}
                   </p>
                 </div>
-                <span
-                  aria-hidden="true"
-                  className={`mt-1 h-2 w-2 shrink-0 rounded-full ${i.kind === "shift_complete" ? "bg-site-mint shadow-[0_0_10px_#19f5a5]" : i.good ? "bg-site-violet-hi" : "bg-site-alarm"}`}
-                />
               </li>
             );
           })}
@@ -371,58 +488,110 @@ function Clients({ orgs, openOrg, onAdd }: Props & { onAdd: () => void }) {
     const xs = (orgs ?? []).filter((o) => `${o.name} ${o.domain ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
     if (sort === "name") return xs.sort((a, b) => a.name.localeCompare(b.name));
     if (sort === "completion") return xs.sort((a, b) => b.completion - a.completion);
-    const rank = (o: PartnerOrg) => ({ alarm: 0, amber: 1, dim: o.learners ? 3 : 2, violet: 4, mint: 5 })[clientStatus(o).tone];
-    return xs.sort((a, b) => rank(a) - rank(b) || a.completion - b.completion);
+    return byAttention(xs);
   }, [orgs, q, sort]);
+  const counts = useMemo(() => {
+    const c = { alarm: 0, amber: 0, mint: 0 } as Record<string, number>;
+    for (const o of orgs ?? []) c[clientStatus(o).tone] = (c[clientStatus(o).tone] ?? 0) + 1;
+    return c;
+  }, [orgs]);
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="display text-[clamp(1.9rem,3.6vw,2.6rem)] font-extrabold" style={{ fontStretch: "118%" }}>
-            Clients
-          </h1>
-          <p className="mt-1 text-site-mist">Every organization you manage, with where they stand on Monday.</p>
-        </div>
-        <button type="button" className={btn.primary} onClick={onAdd}>
-          <Plus /> Add a client
-        </button>
-      </div>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <label className="relative min-w-[220px] flex-1">
+      <PageHead
+        title="Clients"
+        lede={
+          orgs?.length
+            ? `${orgs.length} organization${orgs.length === 1 ? "" : "s"}${counts.alarm ? ` · ${counts.alarm} overdue` : ""}${counts.amber ? ` · ${counts.amber} due soon` : ""}${counts.mint ? ` · ${counts.mint} complete` : ""}`
+            : "Every organization you manage, with where they stand."
+        }
+        action={
+          <button type="button" className={btn.primary} onClick={onAdd}>
+            <Plus /> Add a client
+          </button>
+        }
+      />
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label className="relative min-w-0 flex-1 sm:max-w-sm">
           <span className="sr-only">Search clients</span>
           <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-site-dim" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or domain" className={`${field} pl-10`} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or domain" className={`${field} pl-10`} />
         </label>
-        <div role="radiogroup" aria-label="Sort" className="flex rounded-xl border border-white/10 bg-white/[0.02] p-1">
-          {(
-            [
-              ["attention", "Needs attention"],
-              ["completion", "Most complete"],
-              ["name", "A–Z"],
-            ] as const
-          ).map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={sort === k} onClick={() => setSort(k)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${sort === k ? "bg-white/10 text-site-paper" : "text-site-mist hover:text-site-paper"}`}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Sort clients"
+          value={sort}
+          onChange={setSort}
+          options={[
+            ["attention", "Needs attention"],
+            ["completion", "Most finished"],
+            ["name", "A–Z"],
+          ]}
+        />
       </div>
-      <div className="mt-6">
+      <div className="mt-5">
         {!orgs ? (
-          <div className="panel h-40 animate-pulse" />
+          <Skeleton className="h-[320px] !rounded-[22px]" />
         ) : !orgs.length ? (
           <EmptyClients onAdd={onAdd} />
         ) : !list.length ? (
-          <p className="text-site-dim">No clients match “{q}”.</p>
+          <EmptyState compact title={`No clients match “${q}”`}>
+            <button type="button" className="font-semibold text-site-violet-hi hover:underline" onClick={() => setQ("")}>
+              Clear the search
+            </button>
+          </EmptyState>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-            {list.map((o) => (
-              <ClientCard key={o.id} o={o} onOpen={() => openOrg(o.id)} />
-            ))}
-          </div>
+          <ClientTable orgs={list} onOpen={(id) => openOrg(id)} />
         )}
       </div>
+    </div>
+  );
+}
+
+/** Page title, one line on what it's for, and the page's main action. */
+export function PageHead({ title, lede, action, eyebrow }: { title: string; lede?: ReactNode; action?: ReactNode; eyebrow?: string }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0 max-w-3xl">
+        {eyebrow ? <Hud className="mb-2 block">{eyebrow}</Hud> : null}
+        <h1 className="display text-[clamp(1.9rem,3.6vw,2.6rem)] font-extrabold leading-[1.02]" style={{ fontStretch: "118%" }}>
+          {title}
+        </h1>
+        {lede ? <p className="mt-2 text-[16px] leading-relaxed text-site-mist">{lede}</p> : null}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** A small set of mutually exclusive choices (sort, filter). Arrow keys move between them. */
+export function Segmented<T extends string>({ label, value, onChange, options, wrap }: { label: string; value: T; onChange: (v: T) => void; options: readonly (readonly [T, ReactNode])[]; wrap?: boolean }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={`flex max-w-full rounded-xl border border-white/10 bg-white/[0.02] p-1 ${wrap ? "flex-wrap" : "overflow-x-auto"}`}
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const i = options.findIndex(([k]) => k === value);
+        const n = options[(i + (e.key === "ArrowRight" ? 1 : options.length - 1)) % options.length];
+        onChange(n[0]);
+        (e.currentTarget.querySelectorAll("button")[options.indexOf(n)] as HTMLButtonElement | undefined)?.focus();
+        e.preventDefault();
+      }}
+    >
+      {options.map(([k, l]) => (
+        <button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={value === k}
+          tabIndex={value === k ? 0 : -1}
+          onClick={() => onChange(k)}
+          className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${value === k ? "bg-white/10 text-site-paper shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]" : "text-site-mist hover:text-site-paper"}`}
+        >
+          {l}
+        </button>
+      ))}
     </div>
   );
 }
@@ -431,58 +600,79 @@ function Clients({ orgs, openOrg, onAdd }: Props & { onAdd: () => void }) {
 
 const FRAMEWORKS = ["NIST SP 800-53", "NIST SP 800-171", "CMMC Level 2", "HIPAA Security Rule", "CIS Controls v8.1", "NIST CSF 2.0"];
 
-function Evidence({ orgs, openOrg, partnerId }: Props) {
+function Evidence({ orgs, openOrg }: Props) {
   return (
-    <div>
-      <h1 className="display text-[clamp(1.9rem,3.6vw,2.6rem)] font-extrabold" style={{ fontStretch: "118%" }}>
-        Evidence
-      </h1>
-      <p className="mt-1 max-w-2xl text-site-mist">
-        Every decision is logged with the controls it covers. Download a client's log when an auditor or insurer asks for proof of training.
-      </p>
-      <div className="mt-5 flex flex-wrap gap-2">
+    <div className="space-y-6">
+      <PageHead
+        eyebrow="For auditors and insurers"
+        title="Evidence"
+        lede="Every decision is logged with the controls it covers. When someone asks for proof of training, send the client's evidence pack; the decision log is the raw record behind it."
+      />
+      <div className="flex flex-wrap items-center gap-2">
         {FRAMEWORKS.map((f) => (
           <Pill key={f} tone="violet">
             {f}
           </Pill>
         ))}
-        <a href="/coverage" className="inline-flex items-center gap-1 px-2 text-sm font-semibold text-site-violet-hi hover:underline">
+        <a href="/coverage" className="hud inline-flex items-center gap-1 rounded-lg px-2 py-1 !text-[13px] text-site-violet-hi hover:underline">
           See the control map <Arrow size={15} />
         </a>
       </div>
-      <Panel className="mt-7 !p-0">
+      <Panel className="!p-0">
         {!orgs ? (
-          <p className="p-6 text-site-dim">Loading…</p>
+          <div className="space-y-3 p-6">
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+          </div>
         ) : !orgs.length ? (
-          <p className="p-6 text-site-dim">Add a client first. Their evidence builds up as people play.</p>
+          <div className="p-6">
+            <EmptyState compact title="No evidence yet">
+              Add a client first. Their evidence builds up as people play.
+            </EmptyState>
+          </div>
         ) : (
           <ul className="divide-y divide-white/[0.06]">
-            {orgs.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center gap-4 px-5 py-4 sm:px-6">
-                <MiniRing value={o.completion} size={40} />
-                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openOrg(o.id, "plan")}>
-                  <span className="block truncate font-semibold hover:underline">{o.name}</span>
-                  <span className="block text-sm text-site-dim">
-                    {o.completed} of {o.learners} finished · last activity {ago(o.lastActive).toLowerCase()}
-                  </span>
-                </button>
-                <a
-                  href={`/evidence?org=${encodeURIComponent(o.id)}`}
-                  target="_blank"
-                  rel="noopener"
-                  className={`${btn.primary} !py-2 text-sm ${o.completed + o.inProgress ? "" : "pointer-events-none opacity-40"}`}
-                  aria-disabled={!(o.completed + o.inProgress)}
-                >
-                  <Shield size={16} /> Evidence pack (PDF)
-                </a>
-                <a href={`/api/export?org=${encodeURIComponent(o.id)}`} className={`${btn.ghost} !py-2 text-sm ${o.completed + o.inProgress ? "" : "pointer-events-none opacity-40"}`} aria-disabled={!(o.completed + o.inProgress)}>
-                  <Download size={16} /> Decision log (CSV)
-                </a>
-              </li>
-            ))}
+            {orgs.map((o) => {
+              const ready = o.completed + o.inProgress > 0;
+              return (
+                <li key={o.id} className="flex flex-col gap-3 px-4 py-4 sm:px-6 md:flex-row md:items-center md:gap-4">
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <MiniRing value={o.completion} size={40} />
+                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openOrg(o.id, "plan")}>
+                      <span className="block truncate font-semibold hover:underline">{o.name}</span>
+                      <span className="block text-sm text-site-dim">
+                        {ready ? `${o.completed} of ${o.learners} finished · last activity ${ago(o.lastActive).toLowerCase()}` : o.learners ? "Ready once someone makes their first decision" : "Invite people to start a record"}
+                      </span>
+                    </button>
+                  </div>
+                  {ready ? (
+                    <div className="grid grid-cols-2 gap-2 md:flex md:shrink-0">
+                      <a href={`/evidence?org=${encodeURIComponent(o.id)}`} target="_blank" rel="noopener" className={`${btn.primary} !px-3.5 !py-2 text-sm`}>
+                        <Shield size={16} /> Evidence pack<span className="sr-only"> for {o.name} (PDF, opens in a new tab)</span>
+                      </a>
+                      <a href={`/api/export?org=${encodeURIComponent(o.id)}`} className={`${btn.ghost} !px-3.5 !py-2 text-sm`}>
+                        <Download size={16} /> Decision log<span className="sr-only"> for {o.name} (CSV)</span>
+                      </a>
+                    </div>
+                  ) : (
+                    <span className="hud shrink-0 !text-[12px] text-site-dim md:pr-2">Nothing to export yet</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Panel>
+      <p className="text-sm text-site-dim">Evidence packs open as a printable page: save it as a PDF from your browser. The decision log is a CSV with one row per decision.</p>
+    </div>
+  );
+}
+
+/** The MSP's own brand and billing, apart from the client work. */
+function PartnerSettings({ partnerId }: { partnerId: string }) {
+  return (
+    <div className="space-y-6">
+      <PageHead title="Brand and billing" lede="How your clients see you, and how you pay for their seats." />
       <BrandCard partnerId={partnerId} />
       <BillingCard partnerId={partnerId} />
     </div>
@@ -531,19 +721,27 @@ function BrandCard({ partnerId }: { partnerId: string }) {
     setBusy(false);
   }
   return (
-    <Panel className="mt-7">
+    <Panel>
       <PanelHead title="Your brand" hint="Shown to your clients' people on their training page, in invite emails, and on every evidence pack." />
       <form onSubmit={save} className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <label className="grid gap-1.5 text-sm">
           <span className="text-site-mist">Company name, as clients know you</span>
-          <input className={field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Copperline Networks" />
+          <input className={field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Copperline Networks" />
         </label>
         <label className="grid gap-1.5 text-sm">
           <span className="text-site-mist">Logo (PNG, JPEG or WebP, under 140 KB)</span>
-          <input type="file" accept="image/png,image/jpeg,image/webp" className="text-sm text-site-mist file:mr-3 file:rounded-lg file:border-0 file:bg-white/[0.08] file:px-3 file:py-2 file:text-site-paper" onChange={(e) => pick(e.target.files?.[0])} />
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="max-w-full text-sm text-site-mist file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white/[0.08] file:px-3 file:py-2.5 file:font-semibold file:text-site-paper hover:file:bg-white/[0.12]" onChange={(e) => pick(e.target.files?.[0])} />
         </label>
-        <div className="flex items-center gap-4 sm:col-span-2">
-          {logo ? <img src={logo} alt="Your logo" className="h-11 max-w-[190px] rounded-lg bg-white/95 object-contain px-2 py-1" /> : <span className="text-sm text-site-dim">No logo yet.</span>}
+        <div className="sm:col-span-2">
+          <Hud className="!text-[11.5px] text-site-dim">What their people see</Hud>
+          <div className="mt-2 flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/25 px-4 py-3 text-sm text-site-mist">
+            {logo ? <img src={logo} alt="Your logo" className="h-10 max-w-[170px] rounded-lg bg-white/95 object-contain px-2 py-1" /> : <span className="grid h-10 w-10 place-items-center rounded-lg border border-dashed border-white/15 text-[11px] text-site-dim">Logo</span>}
+            <span>
+              Training from <span className="font-semibold text-site-paper">{name.trim() || "your company"}</span>
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           {logo ? (
             <button type="button" className={btn.quiet} onClick={() => setLogo(null)}>
               Remove logo
@@ -553,7 +751,11 @@ function BrandCard({ partnerId }: { partnerId: string }) {
             {busy ? "Saving…" : brand ? "Save changes" : "Save brand"}
           </button>
         </div>
-        {err ? <p className="text-sm text-site-alarm sm:col-span-2">{err}</p> : null}
+        {err ? (
+          <p className="text-sm text-site-alarm sm:col-span-2" role="alert">
+            {err}
+          </p>
+        ) : null}
       </form>
     </Panel>
   );
@@ -590,13 +792,13 @@ function AddClient({ open, onClose, partnerId, onCreated }: { open: boolean; onC
           <label htmlFor="cn" className="block text-sm font-semibold">
             Client name
           </label>
-          <input id="cn" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kittredge Freight" className={`mt-2 ${field}`} />
+          <input id="cn" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kittredge Freight" className={`mt-2 ${field}`} />
         </div>
         <div>
           <label htmlFor="cd" className="block text-sm font-semibold">
             Email domain <span className="font-normal text-site-dim">(needed for free pilots)</span>
           </label>
-          <input id="cd" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="kittredgefreight.com" className={`mt-2 ${field}`} />
+          <input id="cd" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="e.g. kittredgefreight.com" className={`mt-2 ${field}`} />
           <p className="mt-2 text-sm text-site-dim">During a free pilot, invites go only to addresses at this domain.</p>
         </div>
         {err ? (
@@ -624,15 +826,10 @@ function DefaultProgram({ partnerId }: { partnerId: string }) {
   }, [partnerId]);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="display text-[clamp(1.8rem,3.6vw,2.6rem)] font-extrabold" style={{ fontStretch: "118%" }}>
-          Default program
-        </h1>
-        <p className="mt-2 max-w-3xl text-site-mist">
-          What every new client starts on, and how fast. Each client's admin (or you, from their page) can still change theirs. Clients who already
-          chose a program keep it.
-        </p>
-      </div>
+      <PageHead
+        title="Default program"
+        lede="What every new client starts on, and how fast. Each client's admin (or you, from their page) can still change theirs. Clients who already chose a program keep it."
+      />
       {value ? (
         <ProgramEditor
           value={value}
@@ -649,7 +846,7 @@ function DefaultProgram({ partnerId }: { partnerId: string }) {
           }}
         />
       ) : (
-        <div className="aurora h-[300px] animate-pulse" />
+        <Skeleton className="h-[420px] !rounded-[22px]" />
       )}
     </div>
   );
@@ -664,7 +861,7 @@ export function ReportButton({ path, body }: { path: string; body: Record<string
       type="button"
       disabled={busy}
       className={btn.ghost}
-      title="The same report goes out automatically on the 1st of each month."
+      title="Sends you this month's report now. It also goes out automatically on the 1st of each month."
       onClick={async () => {
         setBusy(true);
         try {
@@ -676,7 +873,15 @@ export function ReportButton({ path, body }: { path: string; body: Record<string
         setBusy(false);
       }}
     >
-      <Mail /> {busy ? "Sending…" : "Email me the monthly report"}
+      <Mail />{" "}
+      {busy ? (
+        "Sending…"
+      ) : (
+        <>
+          <span className="sm:hidden">Email report</span>
+          <span className="hidden sm:inline">Email me the report</span>
+        </>
+      )}
     </button>
   );
 }

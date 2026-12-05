@@ -1,61 +1,154 @@
 // A learner's home, and the first-run setup for someone with no workspace yet.
 import { useState, type FormEvent } from "react";
 import { AGENTS_ENTRY, AI_ENTRY, WEEK } from "@/game/week";
-import { api, type Brand, type Membership } from "@/site/portal-api";
+import { minutesFor, shiftName } from "@/content/week/order";
+import { programLock, schedule } from "@/content/week/program";
+import { api, type Brand, type Me, type Membership } from "@/site/portal-api";
 import { Podium, useBoard } from "@/portal/Org";
 import type { View } from "@/routes/portal";
-import { Building, LiveDot, Panel, PanelHead, Pill, Play, SCENARIOS, Users, btn, field, useToast } from "@/portal/ui";
+import { Building, Check, Gauge, Hud, LiveDot, Lock, Panel, PanelHead, Play, SCENARIOS, Users, btn, field, shortDate, useToast } from "@/portal/ui";
 
-export function LearnerHome({ orgId, membership, brand }: { orgId: string; membership?: Membership; brand?: Brand | null }) {
+const ENTRIES = [...WEEK.map((w) => ({ id: w.day.toLowerCase(), day: w.day, title: w.title, href: w.href })), AI_ENTRY, AGENTS_ENTRY];
+const entry = (id: string) => ENTRIES.find((e) => e.id === id) ?? { id, day: shiftName(id), title: "", href: `/week/${id}` };
+
+type Row = { id: string; day: string; title: string; href: string; state: "done" | "open" | "later" | "locked"; note: string; minutes: number };
+
+/** The learner's own program, in order, with what's done, what's open now and when the rest opens. */
+function plan(done: string[], lp: Me["program"], allShifts: boolean): Row[] {
+  const finished = new Set(done);
+  const ids = lp?.program.shifts ?? ["monday", ...WEEK.slice(1).map((w) => w.day.toLowerCase()), "ai"];
+  // Program start is stored in milliseconds; a few early workspaces stored seconds.
+  const ctx = lp ? { program: lp.program, start: lp.start < 1e11 ? lp.start * 1000 : lp.start, now: Date.now() } : null;
+  const dueAt = lp ? schedule(lp.program, ctx!.start) : [];
+  return ids.map((id, i) => {
+    const e = entry(id);
+    const lock = allShifts ? ({ open: true } as const) : programLock(id, finished, ctx);
+    const due = dueAt[i]?.dueAt;
+    const state: Row["state"] = finished.has(id) ? "done" : lock.open ? "open" : "opensAt" in lock ? "later" : "locked";
+    const note =
+      state === "done"
+        ? "Finished"
+        : state === "open"
+          ? due && lp?.program.pace !== "monthly"
+            ? due < Date.now()
+              ? `Open now · was due ${shortDate(due)}`
+              : `Open now · due ${shortDate(due)}`
+            : "Open now"
+          : state === "later" && "opensAt" in lock
+            ? `Opens ${shortDate((lock as { opensAt: number }).opensAt)}`
+            : !lock.open
+              ? `After ${shiftName(lock.needs)}`
+              : "";
+    return { id, day: e.day, title: e.title, href: e.href, state, note, minutes: minutesFor(id) };
+  });
+}
+
+export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; membership?: Membership; brand?: Brand | null; me?: Me | null }) {
   const board = useBoard(orgId);
   const toast = useToast();
   const [name, setName] = useState(membership?.displayName ?? "");
+  const [saving, setSaving] = useState(false);
   const mine = board?.rows.find((r) => r.you);
-  const done = !!mine?.complete;
+  const own = me?.learnerOrg === orgId;
+  const done = own ? (me?.done ?? []) : mine?.complete ? ["monday"] : [];
+  const rows = plan(done, own ? (me?.program ?? null) : null, !!me?.allShifts);
+  const finished = rows.filter((r) => r.state === "done").length;
+  const next = rows.find((r) => r.state === "open");
+  const upcoming = rows.find((r) => r.state === "later" || r.state === "locked");
+  const allDone = finished === rows.length;
+  const started = finished > 0 || (mine?.score ?? 0) > 0;
+  const mondayDone = done.includes("monday");
+
+  const headline = allDone ? "All done. Nicely handled." : !started ? "Your shift starts tonight." : !mondayDone ? "Pick up where you left off." : next ? `Next up: ${next.day}.` : "You're caught up.";
+  const body = allDone
+    ? "You've finished everything your team asked for. Replay any shift whenever you like; your best run is the one that counts."
+    : !started
+      ? "Monday is about 20 minutes: nine decisions across one night shift, from the front door to the wire. Make the call and see what happens next."
+      : !mondayDone
+        ? "Monday saves as you go. Jump back in and finish the night."
+        : next
+          ? `${next.title ? `${next.title}. ` : ""}About ${next.minutes} minutes. Each shift is short and stands on its own.`
+          : upcoming
+            ? `Your next shift, ${upcoming.day}, ${upcoming.state === "later" ? upcoming.note.toLowerCase() : "opens soon"}. We'll email you a link when it does.`
+            : "";
+  const cta = !mondayDone ? { href: "/play", label: started ? "Resume Monday" : "Start Monday" } : next ? { href: next.href, label: `Play ${next.day}` } : { href: "/play", label: "Replay Monday" };
 
   return (
     <div className="space-y-6">
-      <section className="aurora px-6 py-8 sm:px-10 sm:py-10">
-        <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+      <section className="aurora px-5 py-7 sm:px-10 sm:py-10" aria-labelledby="learner-h">
+        <div className="flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl">
             {brand ? (
-              <p className="mb-4 flex items-center gap-3 text-sm text-site-mist">
+              <p className="mb-5 flex items-center gap-3 text-sm text-site-mist">
                 {brand.logo ? <img src={brand.logo} alt={brand.name} className="h-10 max-w-[170px] rounded-lg bg-white/95 object-contain px-2 py-1" /> : null}
                 <span>
                   Training from <span className="font-semibold text-site-paper">{brand.name}</span>
                 </span>
               </p>
             ) : null}
-            <p className="text-site-mist">{membership?.orgName ?? "Your team"}</p>
-            <h1 className="display mt-1 text-[clamp(2.1rem,5vw,3.4rem)] font-extrabold leading-[1.02]" style={{ fontStretch: "118%" }}>
-              {done ? "Shift complete." : mine ? "Pick up where you left off." : "Your shift starts tonight."}
+            <Hud>{membership?.orgName ?? "Your team"}</Hud>
+            <h1 id="learner-h" className="display mt-2 text-[clamp(2rem,5vw,3.4rem)] font-extrabold leading-[1.02]" style={{ fontStretch: "118%" }}>
+              {headline}
             </h1>
-            <p className="mt-4 text-[17px] leading-relaxed text-site-mist">
-              {done
-                ? "Nice work. You can replay Monday any time; your best run is the one that counts."
-                : "Monday is about 20 minutes: nine moments at the front desk where an attacker tries their luck. Make the call, see what happens next."}
-            </p>
-            <a href="/play" className={`${btn.primary} mt-7 !px-6 !py-3.5 text-[17px]`}>
-              <Play /> {done ? "Play again" : mine ? "Resume Monday" : "Start Monday"}
+            {body ? <p className="mt-4 text-[17px] leading-relaxed text-site-mist">{body}</p> : null}
+            <a href={cta.href} className={`${btn.primary} mt-7 w-full !px-6 !py-3.5 text-[17px] sm:w-auto`}>
+              <Play /> {cta.label}
             </a>
           </div>
-          {mine ? (
-            <div className="rounded-3xl border border-white/10 bg-black/25 px-8 py-6 text-center backdrop-blur-sm">
-              <div className="text-sm text-site-mist">You're ranked</div>
-              <div className="num text-6xl font-extrabold">#{mine.rank}</div>
-              <div className="num mt-1 text-site-mist">{mine.score} points</div>
-            </div>
-          ) : null}
+          <div className={`items-center gap-5 md:flex-col md:gap-4 ${started ? "flex" : "hidden md:flex"}`}>
+            <Gauge value={rows.length ? Math.round((finished / rows.length) * 100) : 0} size={148} sub={`${finished} of ${rows.length} shifts`} label="of your training finished" />
+            {mine && started && board?.enabled ? (
+              <div className="rounded-2xl border border-white/10 bg-black/25 px-5 py-3 text-center backdrop-blur-sm">
+                <Hud>Team rank</Hud>
+                <div className="num mt-1 text-3xl font-extrabold">#{mine.rank}</div>
+                <div className="num text-sm text-site-mist">{mine.score} points</div>
+              </div>
+            ) : null}
+          </div>
         </div>
       </section>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <Panel>
-          <PanelHead title="Team standings" action={<LiveDot />} />
-          <div className="mt-8">
-            <Podium board={board} />
-          </div>
-        </Panel>
+        <div className="space-y-6">
+          <Panel>
+            <PanelHead title="Your shifts" hint={me?.allShifts ? "As an admin, every shift is open to you, in any order." : own && me?.program ? "In order. Each one opens when the one before is done." : "Short shifts, each one on its own."} />
+            <ol className="mt-4 space-y-1.5">
+              {rows.map((r, i) => (
+                <li key={r.id}>
+                  <div className={`flex items-center gap-3.5 rounded-2xl px-3 py-3 ${r.state === "open" ? "bg-site-violet/[0.09] ring-1 ring-inset ring-site-violet/30" : ""}`}>
+                    <span
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold ${r.state === "done" ? "bg-site-mint/15 text-site-mint" : r.state === "open" ? "bg-site-violet text-site-paper" : "bg-white/[0.05] text-site-dim"}`}
+                      aria-hidden="true"
+                    >
+                      {r.state === "done" ? <Check size={17} /> : r.state === "open" ? <Play size={14} /> : r.state === "later" ? <Lock size={15} /> : <span className="num">{i + 1}</span>}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold leading-snug">
+                        {r.day}
+                        {r.title ? <span className="font-normal text-site-dim"> · {r.title}</span> : null}
+                      </span>
+                      <span className={`block text-[13px] ${r.state === "done" ? "text-site-mint" : r.state === "open" ? "text-site-violet-hi" : "text-site-dim"}`}>
+                        {r.note} · about {r.minutes} min
+                      </span>
+                    </span>
+                    {r.state === "open" || r.state === "done" ? (
+                      <a href={r.href} className={`${r.state === "open" ? btn.primary : btn.ghost} !px-3.5 !py-2 text-sm`}>
+                        {r.state === "open" ? "Play" : "Replay"}
+                        <span className="sr-only"> {r.day}</span>
+                      </a>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Panel>
+          <Panel>
+            <PanelHead title="Team standings" action={<LiveDot />} />
+            <div className="mt-8">
+              <Podium board={board} />
+            </div>
+          </Panel>
+        </div>
         <div className="space-y-6">
           <Panel>
             <PanelHead title="Your name on the board" hint="Leave it blank to stay anonymous as “Teammate N”." />
@@ -63,49 +156,40 @@ export function LearnerHome({ orgId, membership, brand }: { orgId: string; membe
               className="mt-4 flex gap-2"
               onSubmit={async (e) => {
                 e.preventDefault();
+                setSaving(true);
                 try {
                   await api("/api/org", { action: "displayName", orgId, displayName: name });
                   toast(name.trim() ? `You'll show as ${name.trim()}.` : "You're anonymous on the board.");
                 } catch (err) {
                   toast((err as Error).message, "err");
                 }
+                setSaving(false);
               }}
             >
               <label htmlFor="dn" className="sr-only">
                 Display name
               </label>
-              <input id="dn" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Maria O." className={field} />
-              <button type="submit" className={btn.ghost}>
-                Save
+              <input id="dn" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="First name and an initial" className={field} />
+              <button type="submit" disabled={saving} className={btn.ghost}>
+                {saving ? "Saving…" : "Save"}
               </button>
             </form>
           </Panel>
           <Panel>
-            <PanelHead title="What Monday covers" />
+            <PanelHead title="What Monday covers" hint="Nine moments, about 20 minutes." />
             <ul className="mt-4 space-y-2 text-[14.5px] text-site-mist">
               {SCENARIOS.map((s) => (
                 <li key={s.id} className="flex items-center gap-2.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-site-violet-hi" /> {s.name}
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-site-violet-hi" /> {s.name}
                 </li>
               ))}
             </ul>
           </Panel>
           <Panel>
-            <PanelHead title="The rest of the week" hint="Each one is a short shift on its own. Play them in any order." />
-            <ul className="mt-4 space-y-1">
-              {[...WEEK.filter((w) => w.day !== "Monday"), AI_ENTRY, AGENTS_ENTRY].map((w) => (
-                <li key={w.href}>
-                  <a href={w.href} className="-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-[14.5px] transition hover:bg-white/[0.04]">
-                    <span className="min-w-0 truncate">
-                      <b>{w.day}</b> <span className="text-site-dim">· {w.title}</span>
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-site-violet-hi">
-                      <Play size={13} /> Play
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <PanelHead title="Stuck or unsure?" />
+            <p className="mt-2 text-[14.5px] leading-relaxed text-site-mist">
+              There's nothing to install. It runs in your browser, on a phone or a computer. If something looks off, tell whoever invited you{brand ? ` at ${brand.name}` : ""}.
+            </p>
           </Panel>
         </div>
       </div>
@@ -140,7 +224,8 @@ export function Setup({ onDone }: { onDone: (v: View) => void }) {
   return (
     <div className="mx-auto max-w-2xl">
       <section className="aurora px-6 py-9 sm:px-10">
-        <h1 className="display text-[clamp(2rem,4.6vw,3rem)] font-extrabold leading-[1.03]" style={{ fontStretch: "118%" }}>
+        <Hud>Welcome</Hud>
+        <h1 className="display mt-2 text-[clamp(2rem,4.6vw,3rem)] font-extrabold leading-[1.03]" style={{ fontStretch: "118%" }}>
           Let's set up your workspace.
         </h1>
         <p className="mt-3 text-[17px] text-site-mist">Takes a minute. If someone invited you to play, open the link in their email instead.</p>
@@ -166,27 +251,34 @@ export function Setup({ onDone }: { onDone: (v: View) => void }) {
             ))}
           </div>
         </fieldset>
-        <div>
-          <label htmlFor="name" className="block text-sm font-semibold">
-            {kind === "org" ? "Company name" : "MSP name"}
-          </label>
-          <input id="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={`mt-2 ${field}`} />
-        </div>
         {kind === "org" ? (
-          <div>
-            <label htmlFor="domain" className="block text-sm font-semibold">
-              Email domain <span className="font-normal text-site-dim">(optional)</span>
-            </label>
-            <input id="domain" placeholder="company.com" value={domain} onChange={(e) => setDomain(e.target.value)} className={`mt-2 ${field}`} />
-          </div>
-        ) : null}
+          <>
+            <div>
+              <label htmlFor="name" className="block text-sm font-semibold">
+                Company name
+              </label>
+              <input id="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kittredge Freight" className={`mt-2 ${field}`} />
+            </div>
+            <div>
+              <label htmlFor="domain" className="block text-sm font-semibold">
+                Email domain <span className="font-normal text-site-dim">(optional)</span>
+              </label>
+              <input id="domain" placeholder="company.com" value={domain} onChange={(e) => setDomain(e.target.value)} className={`mt-2 ${field}`} />
+              <p className="mt-2 text-sm text-site-dim">Invites to other domains get a warning first, so nobody outside the company is added by mistake.</p>
+            </div>
+          </>
+        ) : (
+          <p className="rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3.5 text-[15px] leading-relaxed text-site-mist">
+            Partner workspaces open from a short application. MSPs applying from a business email usually get their portal straight away.
+          </p>
+        )}
         {err ? (
           <p className="text-sm text-site-alarm" role="alert">
             {err}
           </p>
         ) : null}
-        <button type="submit" disabled={busy || !name.trim()} className={`${btn.primary} w-full !py-3`}>
-          {busy ? "Creating…" : "Create workspace"}
+        <button type="submit" disabled={busy || (kind === "org" && !name.trim())} className={`${btn.primary} w-full !py-3`}>
+          {kind === "partner" ? "Apply for partner access" : busy ? "Creating…" : "Start the free trial"}
         </button>
       </form>
     </div>

@@ -4,7 +4,7 @@ import { api, type Me, type Membership, type PartnerOrg } from "@/site/portal-ap
 import { PartnerHome, type PartnerSection } from "@/portal/Partner";
 import { OrgView, type OrgTab } from "@/portal/Org";
 import { LearnerHome, Setup } from "@/portal/Learner";
-import { Avatar, Building, Home, MiniRing, Out, Play, Shield, ToastHost, Menu, btn, Users, Trophy, Calendar, Gear } from "@/portal/ui";
+import { Avatar, Building, Home, Hud, MiniRing, Out, Palette, Play, Shield, ToastHost, Menu, btn, Users, Trophy, Calendar, Gear } from "@/portal/ui";
 
 export const Route = createFileRoute("/portal")({
   head: () => ({
@@ -89,6 +89,14 @@ function PortalPage() {
     if (me && !me.user) window.location.replace("/login?next=/portal");
   }, [me]);
 
+  // The phone menu closes on Escape, like the sheets.
+  useEffect(() => {
+    if (!drawer) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [drawer]);
+
   const ms = me?.memberships ?? [];
   const partners = ms.filter((m) => m.role === "partner_admin" && m.partnerId);
   // Partner context: the partner being viewed, or the partner that owns the org being viewed.
@@ -112,8 +120,11 @@ function PortalPage() {
   if (!me?.user || !view) {
     return (
       <div className="portal grid min-h-dvh place-items-center">
-        <div className="flex items-center gap-3 text-site-mist" role="status">
-          <span className="live-dot" aria-hidden="true" /> Opening your portal…
+        <div className="flex flex-col items-center gap-5 text-site-mist" role="status">
+          <img src="/brand/logo-horizontal.svg" alt="" className="h-9 w-auto opacity-90" />
+          <span className="flex items-center gap-3">
+            <span className="live-dot" aria-hidden="true" /> Opening your portal…
+          </span>
         </div>
       </div>
     );
@@ -137,7 +148,7 @@ function PortalPage() {
 
   return (
     <ToastHost>
-      <div className="portal min-h-dvh lg:grid lg:grid-cols-[272px_1fr]">
+      <div className="portal portal-app min-h-dvh lg:grid lg:grid-cols-[272px_1fr]">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-site-violet focus:px-3 focus:py-2">
           Skip to content
         </a>
@@ -147,17 +158,22 @@ function PortalPage() {
 
         {/* phone / tablet bar */}
         <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-[#0d1016]/90 px-4 py-3 backdrop-blur-md lg:hidden">
-          <a href="/" aria-label="Dry Run Cyber home">
+          <a href="/" aria-label="Dry Run Cyber home" className="shrink-0">
             <img src="/brand/logo-horizontal.svg" alt="Dry Run Cyber" className="h-8 w-auto" />
           </a>
-          <button type="button" className={btn.ghost + " !px-3 !py-2"} onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>
+          <button type="button" className={btn.ghost + " !min-h-[44px] !px-3 !py-2"} onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>
+            <span className="max-w-[150px] truncate text-[13px] normal-case tracking-normal text-site-mist" style={{ fontFamily: "var(--font-text)" }}>
+              {view.kind === "partner" || (view.kind === "org" && partner) ? (partner?.partnerName ?? "Menu") : view.kind === "org" ? (orgAdminOf.find((o) => o.orgId === view.id)?.orgName ?? "Menu") : view.kind === "learner" ? (learnerOf.find((o) => o.orgId === view.id)?.orgName ?? ms.find((m) => m.orgId === view.id)?.orgName ?? "Menu") : "Menu"}
+            </span>
             <Menu />
           </button>
         </div>
         {drawer ? (
           <div className="fixed inset-0 z-50 lg:hidden">
             <button type="button" aria-label="Close menu" className="sheet-scrim absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} />
-            <div className="sheet absolute inset-y-0 left-0 w-[86%] max-w-[320px] border-r border-white/10 bg-[#0d1016]">{nav}</div>
+            <div role="dialog" aria-modal="true" aria-label="Menu" className="sheet absolute inset-y-0 left-0 w-[86%] max-w-[320px] border-r border-white/10 bg-[#0d1016]">
+              {nav}
+            </div>
           </div>
         ) : null}
 
@@ -187,7 +203,7 @@ function PortalPage() {
                 onChanged={reloadOrgs}
               />
             ) : null}
-            {view.kind === "learner" ? <LearnerHome orgId={view.id} membership={ms.find((m) => m.role === "learner" && m.orgId === view.id)} brand={me.brand ?? null} /> : null}
+            {view.kind === "learner" ? <LearnerHome orgId={view.id} membership={ms.find((m) => m.role === "learner" && m.orgId === view.id)} brand={me.brand ?? null} me={me} /> : null}
           </div>
         </main>
       </div>
@@ -245,11 +261,12 @@ function SideNav({
             <NavItem icon={<Building />} label="Clients" badge={orgs ? String(orgs.length) : undefined} current={view.kind === "partner" && view.section === "clients"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "clients" })} />
             <NavItem icon={<Shield />} label="Evidence" current={view.kind === "partner" && view.section === "evidence"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "evidence" })} />
             <NavItem icon={<Calendar />} label="Default program" current={view.kind === "partner" && view.section === "program"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "program" })} />
+            <NavItem icon={<Palette />} label="Brand and billing" current={view.kind === "partner" && view.section === "settings"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "settings" })} />
 
-            <div className="mt-6 px-2">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[13px] font-semibold text-site-dim">Your clients</h2>
-              </div>
+            <div className="mt-7 px-3">
+              <h2>
+                <Hud className="!text-[11.5px] text-site-dim">Your clients</Hud>
+              </h2>
               {orgs && orgs.length > 5 ? (
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a client" aria-label="Find a client" className="mt-2 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm placeholder:text-site-dim" />
               ) : null}
@@ -265,11 +282,16 @@ function SideNav({
                   >
                     <MiniRing value={o.completion} size={28} />
                     <span className="min-w-0 flex-1 truncate">{o.name}</span>
-                    {o.inProgress > 0 ? <span className="live-dot !h-1.5 !w-1.5" title="Someone is playing now" /> : null}
+                    {o.inProgress > 0 ? (
+                      <span className="live-dot !h-1.5 !w-1.5" title={`${o.inProgress} part way through`}>
+                        <span className="sr-only">{o.inProgress} part way through</span>
+                      </span>
+                    ) : null}
                   </button>
                 </li>
               ))}
               {orgs && !orgs.length ? <li className="px-3 py-2 text-sm text-site-dim">No clients yet.</li> : null}
+              {orgs && orgs.length && !shown.length ? <li className="px-3 py-2 text-sm text-site-dim">No match.</li> : null}
             </ul>
           </>
         ) : null}
@@ -281,7 +303,7 @@ function SideNav({
               [
                 ["people", "People", <Users key="i" />],
                 ["leaderboard", "Leaderboard", <Trophy key="i" />],
-                ["plan", "Training plan", <Calendar key="i" />],
+                ["plan", "Training program", <Calendar key="i" />],
                 ["settings", "Settings", <Gear key="i" />],
               ] as const
             ).map(([t, label, icon]) => (
@@ -294,10 +316,12 @@ function SideNav({
 
         {/* other places this person belongs */}
         {partners.length + orgAdminOf.length + learnerOf.length > 1 ? (
-          <div className="mt-6">
-            <h2 className="px-5 text-[13px] font-semibold text-site-dim">Switch workspace</h2>
+          <div className="mt-7">
+            <h2 className="px-5">
+              <Hud className="!text-[11.5px] text-site-dim">Switch workspace</Hud>
+            </h2>
             <ul className="mt-2 space-y-0.5">
-              {partners.map((p) => (
+              {partners.filter((p) => !(partner && p.partnerId === partner.partnerId && view.kind === "partner")).map((p) => (
                 <li key={p.partnerId}>
                   <NavItem small icon={<Avatar name={p.partnerName ?? "P"} size={22} />} label={p.partnerName ?? "Partner"} current={false} onClick={() => go({ kind: "partner", id: p.partnerId as string, section: "overview" })} />
                 </li>
