@@ -876,3 +876,14 @@ html.reveal-on .site .section-head {
   body[data-print-sheet] .handout .keep-stop { background: #b3261e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body[data-print-sheet] .site > :not(main):not(.no-print) { display: none !important; }
 }
+
+/* Game: panels (conversation, end-of-night report) rise in softly. A plain fade with reduced motion. */
+.drc-rise { animation: drc-rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes drc-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drc-rise { animation: drc-fade 0.3s ease-out both; }
+  @keyframes drc-fade { from { opacity: 0; } to { opacity: 1; } }
+}

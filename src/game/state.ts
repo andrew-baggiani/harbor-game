@@ -1,6 +1,8 @@
 import { clearSave } from "@/game/save";
 import { create } from "zustand";
-import { CAR_SPAWN, SPAWN, floorMood } from "@/game/layout";
+import { CAR_SPAWN, DESK, OFFICE_Y, PRINTER, SPAWN, floorMood } from "@/game/layout";
+import { showCard, slotBusy, type CardAnchor } from "@/game/cards";
+import { focusActive } from "@/game/focus";
 import { applyFlag, barkFor, emptyFlags, nextBeat, objectiveFor, panelFor, scoreOf, talkFor, type Beat, type Flags, type Talk, type VoiceKind } from "@/game/story";
 import { recordDecision, resetRecord, sealShift, noteVariants } from "@/game/records";
 import { choiceOf, currentVariants, fillText, mondayScenarios, pickVariants, variantOf } from "@/game/scenarios";
@@ -200,19 +202,55 @@ export const useHarbor = create<HarborStore>((set, get) => ({
       break;
     }
     // Some mistakes come back later in the shift (docs/MONDAY_V2.md section 5).
-    const later = (voice: string, kind: VoiceKind, who: string, text: string, seconds: number) =>
+    // Each one also raises a world-space callout at its source (the printer, your desk phone), or in front of you
+    // when you're nowhere near it.
+    const later = (
+      voice: string,
+      kind: VoiceKind,
+      who: string,
+      text: string,
+      seconds: number,
+      cue: { title: string; sub: string; at: { x: number; y: number; z: number } },
+    ) =>
       after(seconds, () => {
         nightLog.push({ minute: get().minute, kind: "fallout", who, text });
         world.barkT = 9;
         get().setBark({ who, text });
         sayLineNext(voice, text, kind, who);
+        if (world.ending || get().report) return; // flushed at the end: the report tells it
+        const near = world.py > 10 && Math.hypot(world.px - cue.at.x, world.pz - cue.at.z) < 20;
+        const at: CardAnchor = near ? cue.at : { screenX: 0.28, screenY: 0.3, depth: 7 };
+        showCard({
+          kind: "fallout",
+          kicker: `${seconds} SECONDS LATER`,
+          title: cue.title,
+          sub: cue.sub,
+          at,
+          hold: 4.6,
+          // Never on top of a title that is already up.
+          ready: () => !get().talk && !focusActive() && !slotBusy.main,
+          until: () => !!get().talk || focusActive() || !!get().report,
+        });
       });
+    const phoneAt = { x: DESK.x, y: OFFICE_Y + 2.0, z: DESK.z };
     if (fallout === "usb_plugged") {
-      later("v2-fallout-printer", "narrator", "Printer · Floor 14", "The printer by the hot desks wakes up on its own and starts spitting out pages of garbage.", 75);
-      later("v2-fallout-it", "woman", "IT Service Desk · ext 4100", "We're seeing strange traffic from fourteen. Did anyone plug anything into a laptop up there tonight?", 85);
+      later("v2-fallout-printer", "narrator", "Printer · Floor 14", "The printer by the hot desks wakes up on its own and starts spitting out pages of garbage.", 75, {
+        title: "BECAUSE OF THE STICK",
+        sub: "THE PRINTER BY THE HOT DESKS",
+        at: { x: PRINTER.x, y: OFFICE_Y + 2.15, z: PRINTER.z },
+      });
+      later("v2-fallout-it", "woman", "IT Service Desk · ext 4100", "We're seeing strange traffic from fourteen. Did anyone plug anything into a laptop up there tonight?", 85, {
+        title: "IT SEES THE TRAFFIC",
+        sub: "THE STICK YOU PLUGGED IN",
+        at: phoneAt,
+      });
     }
     if (fallout === "misdirect_sent") {
-      later("v2-fallout-misdirect", "man", "Desk phone · outside caller", "Hi, I think someone at your company just emailed me a manifest full of customer names and addresses. I don't work for you. Thought you should know.", 60);
+      later("v2-fallout-misdirect", "man", "Desk phone · outside caller", "Hi, I think someone at your company just emailed me a manifest full of customer names and addresses. I don't work for you. Thought you should know.", 60, {
+        title: "THE MANIFEST LANDED",
+        sub: "BECAUSE IT WENT TO THE WRONG ADDRESS",
+        at: phoneAt,
+      });
     }
     if (id === "reception-ok") {
       world.barkT = 6;

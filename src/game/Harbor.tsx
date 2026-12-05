@@ -34,6 +34,8 @@ import { nightPath, reportLines, scoreOf } from "@/game/story";
 import { exportRecord } from "@/game/records";
 import { cameraFollows, markerNow, toggleCameraFollow, useSpot } from "@/game/sim";
 import { PokeGlow } from "@/game/pokeglow";
+import { MondayType } from "@/game/mondaytype";
+import { slotBusy } from "@/game/cards";
 import { keys, useHarbor, world, fleet } from "@/game/state";
 import { ShareButton } from "@/components/share-button";
 import { OrgBoard } from "@/game/OrgBoard";
@@ -152,6 +154,7 @@ export function Harbor({
         <People />
         <Marker />
         <PokeGlow at={useSpot} />
+        <MondayType />
         <MondayFinds />
         <Trail />
         <Rain />
@@ -339,10 +342,14 @@ function Waypoint({ beat }: { beat: string }) {
     const tick = () => {
       const el = ref.current;
       if (el) {
+        const spot = markerNow();
+        const dist = spot ? Math.hypot(world.px - spot.x, world.py - spot.y, world.pz - spot.z) : 0;
+        // Up close the gold glow on the target (and any title in the world) already says where: the pin steps aside.
+        const aside = slotBusy.main || slotBusy.callout || (spot && dist < 7);
         if (!world.markerOn) {
           el.style.opacity = "0";
         } else {
-          el.style.opacity = "1";
+          el.style.opacity = aside ? "0" : "1";
           let x = world.markerSx;
           let y = world.markerSy;
           if (world.markerBehind) {
@@ -354,10 +361,6 @@ function Waypoint({ beat }: { beat: string }) {
           el.style.left = `${x * 100}%`;
           el.style.top = `${y * 100}%`;
           if (label.current) {
-            const spot = markerNow();
-            const dist = spot
-              ? Math.hypot(world.px - spot.x, world.py - spot.y, world.pz - spot.z)
-              : 0;
             label.current.textContent = `${Math.max(0, Math.round(dist))} m`;
           }
         }
@@ -370,7 +373,7 @@ function Waypoint({ beat }: { beat: string }) {
   return (
     <div
       ref={ref}
-      className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center"
+      className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full text-center transition-opacity duration-300"
     >
       <div className="mx-auto h-7 w-px bg-[#c4a574]" />
       <div className="mx-auto -mt-px h-1.5 w-1.5 rounded-full bg-[#c4a574]" />
@@ -542,45 +545,49 @@ function Hud({
 
   return (
     <>
-      <div className="pointer-events-none absolute left-4 top-4 w-[min(22rem,calc(100%-6.5rem))] md:left-6 md:top-6">
+      {/* A soft scrim under the top HUD keeps it readable over bright ceilings and signage. */}
+      <div
+        className={`pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-[#07090e]/75 via-[#07090e]/30 to-transparent transition-opacity duration-500 ${report ? "opacity-0" : ""}`}
+      />
+      <div
+        className={`pointer-events-none absolute left-4 top-4 w-[min(23rem,calc(100%-6.5rem))] transition-opacity duration-500 md:left-6 md:top-6 ${report ? "opacity-0" : ""}`}
+      >
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">
-            MONDAY · {callsign || "HARBOR"}
+          <p className="font-game text-[11px] tracking-[0.26em] text-[#c4a574] uppercase">
+            Monday <span className="text-[#c4a574]/50">·</span> {callsign || "Harbor"}
           </p>
-          <p className="tabular-nums text-xs text-[#a8a59c]">{clock}</p>
+          <p className="font-game text-sm tracking-[0.08em] tabular-nums text-[#d9d4c8]">{clock}</p>
         </div>
-        <p className="mt-1 font-game text-2xl leading-tight font-semibold text-balance text-[#f4f0e6] md:text-[1.8rem]">
+        <p className="mt-1.5 font-game text-2xl leading-tight font-semibold text-balance text-[#f4f0e6] [text-shadow:0_1px_12px_rgba(0,0,0,0.55)] md:text-[1.8rem]">
           {objective}
         </p>
+        <ol className="mt-3 flex gap-1.5 sm:gap-2.5" aria-label="Tonight's decisions">
+          {steps.map(([name, done], i) => {
+            const current = !done && steps.findIndex(([, d]) => !d) === i;
+            return (
+              <li
+                key={name}
+                className={`flex-1 font-game text-[10px] whitespace-nowrap tracking-[0.12em] uppercase sm:flex-none ${
+                  done ? "text-[#c4a574]" : current ? "text-[#f4f0e6]" : "text-[#6e6a62]"
+                }`}
+              >
+                <span
+                  className={`block h-[2px] w-full sm:mb-1 ${
+                    done ? "bg-[#c4a574]" : current ? "bg-[#f4f0e6]/70" : "bg-white/15"
+                  }`}
+                />
+                {/* Narrow screens: just the segments. */}
+                <span className="sr-only sm:not-sr-only">{name}</span>
+              </li>
+            );
+          })}
+        </ol>
         {spoken.who && !focusActive() && !talk ? (
-          <div className="mt-3 max-w-md border border-[#c4a574]/40 bg-[#0c0d0f]/80 px-3 py-2">
-            <p className="text-[10px] tracking-[0.18em] text-[#c4a574]">
-              {spoken.who.toUpperCase()}
-            </p>
+          <div className="mt-4 max-w-md border-l-2 border-[#c4a574] bg-[#0c0d0f]/80 px-3.5 py-2.5 backdrop-blur-sm">
+            <p className="font-game text-[11px] tracking-[0.2em] text-[#c4a574] uppercase">{spoken.who}</p>
             <p className="mt-1 text-sm leading-snug text-[#f4f0e6]">{spoken.text}</p>
           </div>
         ) : null}
-        <ol className="mt-3 flex gap-3">
-          {steps.map(([name, done]) => (
-            <li
-              key={name}
-              className={
-                done
-                  ? "text-[10px] tracking-[0.14em] text-[#c4a574]"
-                  : "text-[10px] tracking-[0.14em] text-[#6e6a62]"
-              }
-            >
-              <span
-                className={
-                  done
-                    ? "mb-1 block h-px w-full bg-[#c4a574]"
-                    : "mb-1 block h-px w-full bg-white/15"
-                }
-              />
-              {name.toUpperCase()}
-            </li>
-          ))}
-        </ol>
       </div>
       <Waypoint beat={beat} />
       <RideFade />
@@ -637,165 +644,203 @@ function Hud({
       {hint && !boot && !talk && !report && !prompt ? <Keys /> : null}
       {talk ? (
         <div className="absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-[#07090e] via-[#07090e]/80 to-transparent px-4 pb-5 pt-16">
-          <div className="w-full max-w-xl border border-white/10 bg-[#0c0d0f]/92 p-5">
-            <p className="text-[10px] tracking-[0.2em] text-[#c4a574]">{talk.who.toUpperCase()}</p>
-            <p className="mt-1 text-xs text-[#a8a59c]">{talk.role}</p>
-            <p className="mt-3 font-display text-2xl text-balance text-[#f4f0e6] md:text-[1.7rem]">
-              {talk.text}
-            </p>
-            {talk.choices.length === 1 ? (
-              // One reply isn't a choice: no numbered list, just carry on (Space, Enter, or a click).
-              <button
-                type="button"
-                className="mt-4 flex min-h-12 w-full items-center gap-3 border-t border-white/10 pt-3 text-left text-[#d9d4c8] hover:text-[#f4f0e6]"
-                onClick={() => {
-                  blip(640);
-                  useHarbor.getState().choose(talk.choices[0].id);
-                }}
-              >
-                {!coarse && <Key wide>Space</Key>}
-                <span className="italic">“{talk.choices[0].label}”</span>
-                <span className="ml-auto text-[10px] tracking-[0.2em] text-[#c4a574]">
-                  CONTINUE ▸
-                </span>
-              </button>
-            ) : (
-              <div className="mt-4 flex flex-col">
-                {talk.choices.map((choice, index) => (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    className={
-                      index === pick
-                        ? "flex min-h-12 items-center gap-3 border-t border-[#c4a574] bg-[#c4a574]/10 text-left text-[#f4f0e6]"
-                        : "flex min-h-12 items-center gap-3 border-t border-white/10 text-left text-[#f4f0e6] hover:bg-white/5"
-                    }
-                    onClick={() => {
-                      blip(640);
-                      useHarbor.getState().choose(choice.id);
-                    }}
-                    onMouseEnter={() => {
-                      world.choice = index;
-                      setPick(index);
-                    }}
-                  >
-                    <span className="w-6 font-display text-[#c4a574]">{index + 1}</span>
-                    <span>{choice.label}</span>
-                  </button>
-                ))}
-                <p className="mt-3 text-[10px] tracking-[0.16em] text-[#a8a59c]">
-                  TAP A LINE · ARROWS AND ENTER ALSO WORK
-                </p>
-              </div>
-            )}
+          <div className="drc-rise w-full max-w-xl border border-white/10 bg-[#0c0d0f]/92 shadow-2xl backdrop-blur">
+            <div className="h-px bg-gradient-to-r from-transparent via-[#c4a574]/70 to-transparent" />
+            <div className="p-5 md:p-6">
+              <p className="font-game text-[11px] tracking-[0.24em] text-[#c4a574] uppercase">
+                {talk.who}
+                <span className="ml-2 tracking-[0.14em] text-[#a8a59c] normal-case">{talk.role}</span>
+              </p>
+              <p className="mt-3 font-display text-2xl leading-snug text-balance text-[#f4f0e6] md:text-[1.7rem]">
+                {talk.text}
+              </p>
+              {talk.choices.length === 1 ? (
+                // One reply isn't a choice: no numbered list, just carry on (Space, Enter, or a click).
+                <button
+                  type="button"
+                  className="mt-4 flex min-h-12 w-full items-center gap-3 border-t border-white/10 pt-3 text-left text-[#d9d4c8] transition-colors hover:text-[#f4f0e6]"
+                  onClick={() => {
+                    blip(640);
+                    useHarbor.getState().choose(talk.choices[0].id);
+                  }}
+                >
+                  {!coarse && <Key wide>Space</Key>}
+                  <span className="italic">“{talk.choices[0].label}”</span>
+                  <span className="ml-auto font-game text-[11px] tracking-[0.2em] text-[#c4a574]">
+                    CONTINUE ▸
+                  </span>
+                </button>
+              ) : (
+                <div className="mt-4 flex flex-col">
+                  {talk.choices.map((choice, index) => (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      className={
+                        index === pick
+                          ? "flex min-h-12 items-center gap-3 border-t border-[#c4a574] bg-gradient-to-r from-[#c4a574]/15 to-transparent pl-1 text-left text-[#f4f0e6] transition-colors"
+                          : "flex min-h-12 items-center gap-3 border-t border-white/10 pl-1 text-left text-[#e6e1d6] transition-colors hover:bg-white/5"
+                      }
+                      onClick={() => {
+                        blip(640);
+                        useHarbor.getState().choose(choice.id);
+                      }}
+                      onMouseEnter={() => {
+                        world.choice = index;
+                        setPick(index);
+                      }}
+                    >
+                      <span
+                        className={`w-6 text-center font-game text-lg tabular-nums ${index === pick ? "text-[#e8c48a]" : "text-[#c4a574]/70"}`}
+                      >
+                        {index + 1}
+                      </span>
+                      <span>{choice.label}</span>
+                    </button>
+                  ))}
+                  <p className="mt-3 font-game text-[10px] tracking-[0.18em] text-[#8f8b82] uppercase">
+                    Tap a line · arrows and Enter also work
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       ) : null}
       {report ? (
-        <div className="absolute inset-0 flex items-end justify-start bg-[#07090e]/55 p-4 md:items-center md:p-10">
-          <div className="w-full max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto border border-white/10 bg-[#0c0d0f]/95 p-6 md:p-8">
-            <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">MONDAY CLOSED</p>
-            <h2 className="mt-2 font-display text-5xl text-[#f4f0e6]">{scored.title}</h2>
-            <p className="mt-2 font-display text-4xl tabular-nums text-[#f4f0e6]">{scored.score}</p>
-            <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] tracking-[0.08em] text-[#d9d4c8]">
-              {Object.entries(scored.skills).map(([skill, value]) => (
-                <li
-                  key={skill}
-                  className="flex justify-between gap-3 border-b border-white/10 py-1"
-                >
-                  <span>{skill}</span>
-                  <span className="tabular-nums text-[#c4a574]">{value}</span>
-                </li>
-              ))}
-            </ul>
-            {nightLog.length ? (
-              <div className="mt-6 border-t border-white/10 pt-4">
-                <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">YOUR NIGHT</p>
-                <ol className="mt-3 space-y-3 border-l border-white/15 pl-4">
-                  {nightLog.map((e, i) => (
-                    <li key={i} className="relative">
-                      <span
-                        aria-hidden="true"
-                        className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-[#0c0d0f]"
-                        style={{
-                          background:
-                            e.kind === "fallout" ? "#ff7a66" : e.ok ? "#7fd6a8" : "#e7b2a4",
-                        }}
-                      />
-                      <p className="font-game text-[11px] tracking-[0.14em] text-[#a8a59c] uppercase">
-                        <span className="mr-2 tabular-nums text-[#c4a574]">{hhmm(e.minute)}</span>
-                        {e.who}
-                      </p>
-                      <p
-                        className={`text-sm ${e.kind === "fallout" ? "text-[#ffb3a7]" : e.ok ? "text-[#f4f0e6]" : "text-[#e7b2a4]"}`}
-                      >
-                        {e.text}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
+        <div className="absolute inset-0 z-40 flex items-end justify-start bg-gradient-to-t from-[#07090e]/85 via-[#07090e]/55 to-[#07090e]/10 p-4 md:items-center md:bg-gradient-to-r md:from-[#07090e]/85 md:via-[#07090e]/40 md:to-transparent md:p-10">
+          <div className="drc-rise w-full max-h-[70dvh] max-w-lg overflow-y-auto border border-white/10 bg-[#0c0d0f]/95 shadow-2xl backdrop-blur md:max-h-[calc(100dvh-5rem)]">
+            <div className="h-px bg-gradient-to-r from-transparent via-[#c4a574]/80 to-transparent" />
+            <div className="p-6 md:p-8">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="font-game text-[11px] tracking-[0.28em] text-[#c4a574] uppercase">
+                  Monday <span className="text-[#c4a574]/50">·</span> Shift filed
+                </p>
+                <p className="font-game text-sm tracking-[0.08em] tabular-nums text-[#a8a59c]">{clock}</p>
               </div>
-            ) : (
-              <ul className="mt-6 space-y-2 border-t border-white/10 pt-4">
-                {lines.map((line) => (
-                  <li
-                    key={line.text}
-                    className={line.ok ? "text-sm text-[#f4f0e6]" : "text-sm text-[#e7b2a4]"}
-                  >
-                    {line.text}
+              <div className="mt-3 flex items-end justify-between gap-4">
+                <h2 className="font-display text-4xl leading-tight text-balance text-[#f4f0e6] md:text-5xl">
+                  {scored.title}
+                </h2>
+                <p className="shrink-0 font-game text-6xl leading-none font-semibold tabular-nums text-[#f4f0e6]">
+                  {scored.score}
+                  <span className="ml-1 text-lg font-normal text-[#8f8b82]">/100</span>
+                </p>
+              </div>
+              <div className="mt-4 h-[3px] w-full bg-white/10">
+                <div
+                  className="h-full bg-gradient-to-r from-[#8a6f45] to-[#e8c48a]"
+                  style={{ width: `${Math.max(2, Math.min(100, scored.score))}%` }}
+                />
+              </div>
+              <ul className="mt-5 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                {Object.entries(scored.skills).map(([skill, value]) => (
+                  <li key={skill}>
+                    <div className="flex items-baseline justify-between gap-3 font-game text-[11px] tracking-[0.12em] text-[#d9d4c8] uppercase">
+                      <span className="truncate">{skill.replace(/[-_]+/g, " ")}</span>
+                      <span className={`tabular-nums ${value >= 70 ? "text-[#c4a574]" : "text-[#e7b2a4]"}`}>{value}</span>
+                    </div>
+                    <div className="mt-1 h-px w-full bg-white/10">
+                      <div
+                        className={`h-full ${value >= 70 ? "bg-[#c4a574]" : "bg-[#e7b2a4]/80"}`}
+                        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>
-            )}
-            {missedSigns.length > 0 && (
-              <div className="mt-5 border-t border-white/10 pt-4">
-                <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">SIGNS YOU MISSED</p>
-                <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto pr-1 text-sm text-[#d9d4c8]">
-                  {missedSigns.slice(0, 8).map((m, i) => (
-                    <li key={i}>
-                      <span className="mr-2 font-game text-xs tracking-[0.14em] text-[#a8a59c] uppercase">
-                        {m.beat}
-                      </span>
-                      {m.why}
+              {nightLog.length ? (
+                <div className="mt-7 border-t border-white/10 pt-5">
+                  <p className="font-game text-[11px] tracking-[0.26em] text-[#c4a574] uppercase">Your night</p>
+                  <ol className="mt-4 space-y-3.5 border-l border-white/15 pl-4">
+                    {nightLog.map((e, i) => (
+                      <li key={i} className="relative">
+                        <span
+                          aria-hidden="true"
+                          className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-[#0c0d0f]"
+                          style={{
+                            background:
+                              e.kind === "fallout" ? "#ff7a66" : e.ok ? "#7fd6a8" : "#e7b2a4",
+                          }}
+                        />
+                        <p className="font-game text-[11px] tracking-[0.14em] text-[#a8a59c] uppercase">
+                          <span className="mr-2 tabular-nums text-[#c4a574]">{hhmm(e.minute)}</span>
+                          {e.who.replace(/[-_]+/g, " ")}
+                          {e.kind === "fallout" ? (
+                            <span className="ml-2 text-[#ff9c8a]">· Came back</span>
+                          ) : null}
+                        </p>
+                        <p
+                          className={`mt-0.5 text-sm leading-snug ${e.kind === "fallout" ? "text-[#ffb3a7]" : e.ok ? "text-[#f4f0e6]" : "text-[#e7b2a4]"}`}
+                        >
+                          {e.text}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : (
+                <ul className="mt-7 space-y-2 border-t border-white/10 pt-5">
+                  {lines.map((line) => (
+                    <li
+                      key={line.text}
+                      className={line.ok ? "text-sm text-[#f4f0e6]" : "text-sm text-[#e7b2a4]"}
+                    >
+                      {line.text}
                     </li>
                   ))}
                 </ul>
+              )}
+              {missedSigns.length > 0 && (
+                <div className="mt-6 border-t border-white/10 pt-5">
+                  <p className="font-game text-[11px] tracking-[0.26em] text-[#c4a574] uppercase">Signs you missed</p>
+                  <ul className="mt-3 max-h-40 space-y-2 overflow-y-auto pr-1 text-sm leading-snug text-[#d9d4c8]">
+                    {missedSigns.slice(0, 8).map((m, i) => (
+                      <li key={i}>
+                        <span className="mr-2 font-game text-xs tracking-[0.14em] text-[#a8a59c] uppercase">
+                          {m.beat}
+                        </span>
+                        {m.why}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <SharpEye />
+              <OrgBoard />
+              <div className="mt-7 flex flex-wrap items-start gap-3 border-t border-white/10 pt-5">
+                <ShareButton
+                  label="Share the night"
+                  title={`${callsign} · Harbor`}
+                  text={`Harbor Monday — ${scored.title}. ${scored.score}.`}
+                  path={nightPath(flags)}
+                />
+                <button
+                  type="button"
+                  className="min-h-11 border border-white/20 px-4 font-game text-sm tracking-[0.12em] uppercase transition-colors hover:border-white/40"
+                  onClick={() => exportRecord(callsign, flags)}
+                >
+                  Export record
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 border border-[#c4a574] bg-[#c4a574]/10 px-4 font-game text-sm tracking-[0.12em] text-[#f4f0e6] uppercase transition-colors hover:bg-[#c4a574]/20"
+                  onClick={() => {
+                    filed.current = false;
+                    useHarbor.getState().reset();
+                    useMondayPlay.getState().reset();
+                    useHarbor.getState().setBoot(false);
+                  }}
+                >
+                  Play Monday again
+                </button>
               </div>
-            )}
-            <SharpEye />
-            <OrgBoard />
-            <div className="mt-6 flex flex-wrap gap-3">
-              <ShareButton
-                label="Share the night"
-                title={`${callsign} · Harbor`}
-                text={`Harbor Monday — ${scored.title}. ${scored.score}.`}
-                path={nightPath(flags)}
-              />
-              <button
-                type="button"
-                className="min-h-11 border border-white/20 px-4 text-sm"
-                onClick={() => exportRecord(callsign, flags)}
-              >
-                Export record
-              </button>
-              <button
-                type="button"
-                className="min-h-11 border border-white/20 px-4 text-sm"
-                onClick={() => {
-                  filed.current = false;
-                  useHarbor.getState().reset();
-                  useMondayPlay.getState().reset();
-                  useHarbor.getState().setBoot(false);
-                }}
-              >
-                Play Monday again
-              </button>
             </div>
           </div>
         </div>
       ) : null}
       {paused && !report ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#07090e]/70 p-4">
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#07090e]/70 p-4 backdrop-blur-[2px]">
           <div className="w-full max-w-xs border border-white/10 bg-[#0c0d0f] p-6">
             <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">PAUSED</p>
             <p className="mt-2 font-display text-4xl">Monday</p>
@@ -1055,9 +1100,9 @@ function SharpEye() {
   const found = useMondayPlay((st) => st.found);
   const got = MONDAY_FINDS.filter((f) => found[f.id]);
   return (
-    <div className="mt-5 border-t border-white/10 pt-4">
-      <p className="text-[10px] tracking-[0.24em] text-[#8fe0b4]">
-        SHARP EYE · {got.length} OF {MONDAY_FINDS.length}
+    <div className="mt-6 border-t border-white/10 pt-5">
+      <p className="font-game text-[11px] tracking-[0.26em] text-[#8fe0b4] uppercase">
+        Sharp eye · {got.length} of {MONDAY_FINDS.length}
       </p>
       {got.length ? (
         <ul className="mt-2 space-y-1.5 text-sm text-[#d9d4c8]">

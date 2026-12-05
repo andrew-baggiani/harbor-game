@@ -2,7 +2,7 @@ import { enterFocus, focusActive, showApp } from "@/game/focus";
 import { playSfx, setBed, setBedFor, warmSounds } from "@/game/sound";
 import { mondayNearby, mondayUse, pokeClock } from "@/game/mondayPlay";
 import { tickFallout } from "@/game/fallout";
-import { DESK, DOOR, ELEVATOR, ELEVATOR_F14, MAYA, OFFICE_Y, USB, blocked, slide, walker } from "@/game/layout";
+import { DESK, DOOR, ELEVATOR, ELEVATOR_F14, LAPTOP, MAYA, OFFICE_Y, PRINTER, USB, blocked, slide, walker } from "@/game/layout";
 import { blip, caption, say, setEngine, setRing, setWalking, tickAudio, voiceBusy, sayNext } from "@/game/audio";
 import { objectiveFor } from "@/game/story";
 import { MONDAY_FINDS, MONDAY_TOYS } from "@/content/week/play";
@@ -40,7 +40,7 @@ function damp(current: number, target: number, lambda: number, dt: number) {
   return current + (target - current) * (1 - Math.exp(-lambda * dt));
 }
 
-function insideTower(x: number, z: number) {
+export function insideTower(x: number, z: number) {
   return x > -10.7 && x < 10.7 && z < -0.95 && z > -17.6;
 }
 
@@ -869,8 +869,6 @@ function tryInteract() {
   }
 }
 
-const LAPTOP = { x: 4.7, z: -8.8 };
-const PRINTER = { x: 8.13, z: -15.8 };
 
 function computePrompt(): string | null {
   const store = useHarbor.getState();
@@ -1100,6 +1098,10 @@ function publishProbe() {
       world.wantInteract = true;
     },
     talkWho: () => useHarbor.getState().talk?.who ?? "",
+    // For automated runs: make a decision by id, or jump the story to a beat.
+    choose: (id: string) => useHarbor.getState().choose(id),
+    setBeat: (beat: string) => useHarbor.setState({ beat: beat as never, objective: objectiveFor(beat as never), talk: null }),
+    beat: () => useHarbor.getState().beat,
     boot: () => useHarbor.getState().boot,
     tick: (n: number) => {
       for (let i = 0; i < n; i += 1) step(1 / 60);
