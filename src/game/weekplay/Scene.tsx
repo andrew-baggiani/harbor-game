@@ -72,7 +72,14 @@ function loadTexture(path: string): THREE.Texture {
 }
 
 /** A small screen rendered from text, for props that have no art file yet. */
-export function textTexture(text: string, w: number, h: number, bg: string, fg: string, lines = 9): THREE.Texture {
+export function textTexture(
+  text: string,
+  w: number,
+  h: number,
+  bg: string,
+  fg: string,
+  lines = 9,
+): THREE.Texture {
   const key = `${text}|${w}|${h}|${bg}|${fg}|${lines}`;
   const hit = textureCache.get(key);
   if (hit) return hit;
@@ -116,7 +123,13 @@ export function propTexture(prop: Prop, flipped: boolean): THREE.Texture | null 
   const text = flipped ? (prop.textB ?? prop.text) : prop.text;
   if (!text) return null;
   const phone = prop.kind === "phone";
-  return textTexture(text, phone ? 360 : 640, phone ? 720 : 400, flipped ? "#3a1416" : "#0f1824", flipped ? "#ffd6cf" : "#d8e6f5");
+  return textTexture(
+    text,
+    phone ? 360 : 640,
+    phone ? 720 : 400,
+    flipped ? "#3a1416" : "#0f1824",
+    flipped ? "#ffd6cf" : "#d8e6f5",
+  );
 }
 
 function windowTexture(): THREE.Texture {
@@ -141,7 +154,12 @@ function windowTexture(): THREE.Texture {
     for (let i = 0; i < 40; i += 1) {
       if (rnd() > 0.38) continue;
       ctx.fillStyle = rnd() > 0.3 ? "#e9c27a" : "#9fc0e8";
-      ctx.fillRect(bx + 3 + Math.floor(rnd() * 5) * 6, 256 - bh + 6 + Math.floor(rnd() * (bh / 9)) * 8, 3, 4);
+      ctx.fillRect(
+        bx + 3 + Math.floor(rnd() * 5) * 6,
+        256 - bh + 6 + Math.floor(rnd() * (bh / 9)) * 8,
+        3,
+        4,
+      );
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -153,7 +171,12 @@ function windowTexture(): THREE.Texture {
 export function Room({ set }: { set: RoomSet }) {
   const { w, d, h } = set;
   const win = useMemo(() => (set.windows ? windowTexture() : null), [set.windows]);
-  const wall = (pos: [number, number, number], rot: number, len: number, face: "n" | "s" | "e" | "w") =>
+  const wall = (
+    pos: [number, number, number],
+    rot: number,
+    len: number,
+    face: "n" | "s" | "e" | "w",
+  ) =>
     set.windows === face && win ? (
       <group key={face} position={pos} rotation={[0, rot, 0]}>
         <mesh position={[0, 0, 0]}>
@@ -178,7 +201,16 @@ export function Room({ set }: { set: RoomSet }) {
       <ambientLight intensity={0.7} color={set.light} />
       <hemisphereLight args={[set.light, "#2a251e", 0.8]} />
       {[-w / 4, w / 4].map((x) =>
-        [-d / 4, d / 4].map((z) => <pointLight key={`${x}${z}`} position={[x, h - 0.3, z]} intensity={9} distance={10} decay={1.4} color={set.light} />),
+        [-d / 4, d / 4].map((z) => (
+          <pointLight
+            key={`${x}${z}`}
+            position={[x, h - 0.3, z]}
+            intensity={9}
+            distance={10}
+            decay={1.4}
+            color={set.light}
+          />
+        )),
       )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[w, d]} />
@@ -201,7 +233,12 @@ export function Room({ set }: { set: RoomSet }) {
       {set.pieces.map((p, i) => (
         <mesh key={i} position={[p.x, (p.y ?? 0) + p.h / 2, p.z]} castShadow receiveShadow>
           <boxGeometry args={[p.w, p.h, p.d]} />
-          <meshStandardMaterial color={p.color ?? "#3a3d44"} roughness={0.8} emissive={p.glow ?? "#000"} emissiveIntensity={p.glow ? 0.16 : 0} />
+          <meshStandardMaterial
+            color={p.color ?? "#3a3d44"}
+            roughness={0.8}
+            emissive={p.glow ?? "#000"}
+            emissiveIntensity={p.glow ? 0.16 : 0}
+          />
         </mesh>
       ))}
     </group>
@@ -246,7 +283,11 @@ export function BeatProp({
     if (!g) return;
     const age = (performance.now() - shakeAt) / 1000;
     const k = shakeAt && age < 1.4 ? (1 - age / 1.4) * 0.012 : 0;
-    g.position.set(Math.sin(age * 90) * k, Math.abs(Math.sin(age * 60)) * k * 0.6, Math.cos(age * 75) * k);
+    g.position.set(
+      Math.sin(age * 90) * k,
+      Math.abs(Math.sin(age * 60)) * k * 0.6,
+      Math.cos(age * 75) * k,
+    );
   });
   if (!spot) return null;
   const kind = beat.prop?.kind ?? "screen";
@@ -258,9 +299,15 @@ export function BeatProp({
   return (
     <group>
       {beat.prop && !onMonitor && !held && (
-        <group position={[spot.x, spot.py, spot.z]} rotation={[0, spot.face ?? Math.atan2(at.x - spot.x, at.z - spot.z), 0]}>
+        <group
+          position={[spot.x, spot.py, spot.z]}
+          rotation={[0, spot.face ?? Math.atan2(at.x - spot.x, at.z - spot.z), 0]}
+        >
           <group ref={shaker}>
-            <group position={[0, flat ? 0.01 : ph / 2 + 0.02, 0]} rotation={[flat ? -Math.PI / 2 + 0.35 : -0.12, 0, 0]}>
+            <group
+              position={[0, flat ? 0.01 : ph / 2 + 0.02, 0]}
+              rotation={[flat ? -Math.PI / 2 + 0.35 : -0.12, 0, 0]}
+            >
               <mesh castShadow>
                 <boxGeometry args={[pw + 0.02, ph + 0.02, kind === "paper" ? 0.003 : 0.012]} />
                 <meshStandardMaterial
@@ -271,7 +318,11 @@ export function BeatProp({
               </mesh>
               <mesh position={[0, 0, kind === "paper" ? 0.002 : 0.0065]}>
                 <planeGeometry args={[pw, ph]} />
-                <meshBasicMaterial map={tex ?? undefined} color={tex ? "#ffffff" : "#1a2230"} toneMapped={false} />
+                <meshBasicMaterial
+                  map={tex ?? undefined}
+                  color={tex ? "#ffffff" : "#1a2230"}
+                  toneMapped={false}
+                />
               </mesh>
               {kind === "laptop" && (
                 <mesh position={[0, -ph / 2 - 0.01, 0.16]} rotation={[Math.PI / 2 - 0.12, 0, 0]}>
@@ -294,7 +345,19 @@ export function BeatProp({
 }
 
 /** Greybox stand-in for a cast slot. Turns to face the player. */
-export function CastFigure({ slot, x, z, y = 0, talking = false }: { slot: CastSlot; x: number; z: number; y?: number; talking?: boolean }) {
+export function CastFigure({
+  slot,
+  x,
+  z,
+  y = 0,
+  talking = false,
+}: {
+  slot: CastSlot;
+  x: number;
+  z: number;
+  y?: number;
+  talking?: boolean;
+}) {
   const ref = useRef<THREE.Group>(null);
   const look = CAST_LOOK[slot];
   useFrame((_, dt) => {
@@ -306,7 +369,11 @@ export function CastFigure({ slot, x, z, y = 0, talking = false }: { slot: CastS
   });
   return (
     <group ref={ref} position={[x, y, z]} userData={{ cast: slot }}>
-      <CastActor slot={slot} talking={talking} fallback={<Figure color={look.color} accent={look.accent} />} />
+      <CastActor
+        slot={slot}
+        talking={talking}
+        fallback={<Figure color={look.color} accent={look.accent} />}
+      />
     </group>
   );
 }
@@ -323,7 +390,10 @@ export function PlayerBody({ floor = 0 }: { floor?: number }) {
   });
   return (
     <group ref={ref}>
-      <PlayerAvatar speedOf={() => player.speed} fallback={<Human gait="idle" tint="#1e3a6e" hair="#8a5a32" speedOf={() => player.speed} />} />
+      <PlayerAvatar
+        speedOf={() => player.speed}
+        fallback={<Human gait="idle" tint="#1e3a6e" hair="#8a5a32" speedOf={() => player.speed} />}
+      />
     </group>
   );
 }
@@ -360,11 +430,18 @@ export function Walker({
       player,
       target,
       // Free-space probe for placing set dressing: true where a walker of radius r can't stand.
-      blocked: (x: number, z: number, r = 0.05) => (set.harbor ? blocked(x, z, set.harbor.y, r) : set.baked ? roomBlocked(x, z, 0, r) : blockedIn(set, x, z)),
+      blocked: (x: number, z: number, r = 0.05) =>
+        set.harbor
+          ? blocked(x, z, set.harbor.y, r)
+          : set.baked
+            ? roomBlocked(x, z, 0, r)
+            : blockedIn(set, x, z),
       // Top surface under (x, z), searching down from `from`: for setting props on desks and counters.
       height: (x: number, z: number, from = (set.harbor?.y ?? 0) + 2.2) => {
         probe.set(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0));
-        const hit = probe.intersectObjects(scene.children, true).find((h) => (h.object as THREE.Mesh).isMesh && h.object.visible);
+        const hit = probe
+          .intersectObjects(scene.children, true)
+          .find((h) => (h.object as THREE.Mesh).isMesh && h.object.visible);
         return hit ? { y: +hit.point.y.toFixed(3), name: hit.object.name } : null;
       },
     };
@@ -375,7 +452,8 @@ export function Walker({
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     const k = player.keys;
-    let fwd = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
+    let fwd =
+      (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
     let side = (k.has("KeyD") ? 1 : 0) - (k.has("KeyA") ? 1 : 0);
     const turn = (k.has("ArrowRight") ? 1 : 0) - (k.has("ArrowLeft") ? 1 : 0);
     player.yaw -= turn * dt * 2.2;
@@ -406,7 +484,12 @@ export function Walker({
       player.vz = 0;
     }
     const floor = set.harbor?.y ?? 0;
-    const hit = (x: number, z: number) => (set.harbor ? blocked(x, z, floor, 0.26) : set.baked ? roomBlocked(x, z, floor, 0.26) : blockedIn(set, x, z));
+    const hit = (x: number, z: number) =>
+      set.harbor
+        ? blocked(x, z, floor, 0.26)
+        : set.baked
+          ? roomBlocked(x, z, floor, 0.26)
+          : blockedIn(set, x, z);
     const ox = player.x;
     const oz = player.z;
     const next = slideBy(hit, ox, oz, player.vx * dt, player.vz * dt);
@@ -434,7 +517,9 @@ export function Walker({
     // Orbit a point at head height over the right shoulder, looking where the player looks. Pull in when a wall
     // or desk is between the player and the camera (marching the floor plan, cheaper than a raycast every frame).
     const cp = Math.cos(player.pitch);
-    const fx = -sin * cp, fy = Math.sin(player.pitch), fz = -cos * cp;
+    const fx = -sin * cp,
+      fy = Math.sin(player.pitch),
+      fz = -cos * cp;
     // The pivot trails the body a touch (snaps if the player was moved by a script or a teleport).
     if (!player.pivotInit || Math.hypot(player.x - player.cx, player.z - player.cz) > 2) {
       player.cx = player.x;
@@ -445,7 +530,9 @@ export function Walker({
       player.cx += (player.x - player.cx) * kp;
       player.cz += (player.z - player.cz) * kp;
     }
-    const px = player.cx + cos * CAM.shoulder, pz = player.cz - sin * CAM.shoulder, py = floor + CAM.pivot;
+    const px = player.cx + cos * CAM.shoulder,
+      pz = player.cz - sin * CAM.shoulder,
+      py = floor + CAM.pivot;
     // Where the first wall starts along the boom (floor-plan march, then a short binary search to find its edge).
     let wall = Infinity;
     for (let i = 1; i <= 12; i++) {
@@ -468,7 +555,11 @@ export function Walker({
     const soft = wall < Infinity ? Math.max(CAM.min, wall - 0.3) : CAM.dist;
     const hard = wall < Infinity ? Math.max(CAM.min, wall - 0.12) : CAM.dist;
     player.camDist = stepBoom(boom.current, CAM.dist, soft, hard, dt);
-    camera.position.set(px - fx * player.camDist, py - fy * player.camDist, pz - fz * player.camDist);
+    camera.position.set(
+      px - fx * player.camDist,
+      py - fy * player.camDist,
+      pz - fz * player.camDist,
+    );
     camera.rotation.set(player.pitch, player.yaw, 0);
     const lean = player.lean;
     if (lean.k > 0.001) {
@@ -495,13 +586,16 @@ export function Walker({
     // whenever it's in reach, unless you've clearly turned to look at something else.
     let item: string | null = null;
     if (onItem) {
-      const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+      const fx = -Math.sin(player.yaw),
+        fz = -Math.cos(player.yaw);
       const facingTo = (x: number, z: number) => {
-        const dx = x - player.x, dz = z - player.z;
+        const dx = x - player.x,
+          dz = z - player.z;
         const d = Math.hypot(dx, dz);
         return d < 0.05 ? 1 : (dx * fx + dz * fz) / d;
       };
-      const beatFacing = near && target ? facingTo(target.lx ?? target.x, target.lz ?? target.z) : -Infinity;
+      const beatFacing =
+        near && target ? facingTo(target.lx ?? target.x, target.lz ?? target.z) : -Infinity;
       let best = Infinity;
       for (const it of items) {
         const d = Math.hypot(it.x - player.x, it.z - player.z);
@@ -534,7 +628,14 @@ export function Decor({ set }: { set: RoomSet }) {
           <meshStandardMaterial
             map={
               d.text
-                ? textTexture(d.text.body, Math.round(1024 * Math.min(1, d.w / d.h)), Math.round(1024 * Math.min(1, d.h / d.w)), d.text.bg, d.text.fg, d.text.lines)
+                ? textTexture(
+                    d.text.body,
+                    Math.round(1024 * Math.min(1, d.w / d.h)),
+                    Math.round(1024 * Math.min(1, d.h / d.w)),
+                    d.text.bg,
+                    d.text.fg,
+                    d.text.lines,
+                  )
                 : loadTexture(d.file!)
             }
             roughness={0.8}
@@ -564,13 +665,20 @@ export function FindProp({ find, found }: { find: Find; found: boolean }) {
   const big = 1;
   const tex = useMemo(() => {
     const scale = find.kind === "usb" ? 256 : 512;
-    return textTexture(find.text, Math.round(scale * (w / Math.max(w, h))), Math.round(scale * (h / Math.max(w, h))), bg, fg);
+    return textTexture(
+      find.text,
+      Math.round(scale * (w / Math.max(w, h))),
+      Math.round(scale * (h / Math.max(w, h))),
+      bg,
+      fg,
+    );
   }, [find, w, h, bg, fg]);
   useFrame(({ clock }) => {
     if (!glint.current) return;
     // A glint every few seconds. Within a few metres (same floor) it glints more often and bigger, so a find is
     // something you notice by walking past it, not something you have to already know about.
-    const d = Math.abs(walker.y - find.y) < 3 ? Math.hypot(walker.x - find.x, walker.z - find.z) : Infinity;
+    const d =
+      Math.abs(walker.y - find.y) < 3 ? Math.hypot(walker.x - find.x, walker.z - find.z) : Infinity;
     const close = d < 4.5 ? 1 - Math.max(0, (d - 1.5) / 3) : 0;
     const period = 2.6 - close * 1.1;
     const t = (clock.elapsedTime + find.x) % period;
@@ -603,7 +711,14 @@ export function FindProp({ find, found }: { find: Find; found: boolean }) {
         )}
         <mesh ref={glint} position={[pw * 0.3, ph * 0.3, 0.02]}>
           <planeGeometry args={[0.06, 0.06]} />
-          <meshBasicMaterial map={sparkTexture()} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+          <meshBasicMaterial
+            map={sparkTexture()}
+            transparent
+            opacity={0}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            toneMapped={false}
+          />
         </mesh>
       </group>
     </group>
@@ -647,7 +762,14 @@ export function Poke({ x, y, z }: { x: number; y: number; z: number }) {
   return (
     <mesh ref={ref} position={[x, y, z]}>
       <ringGeometry args={[0.8, 1, 40]} />
-      <meshBasicMaterial color="#e7c48a" transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <meshBasicMaterial
+        color="#e7c48a"
+        transparent
+        opacity={0.9}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+      />
     </mesh>
   );
 }
@@ -668,7 +790,8 @@ export function Alarm({ x, y, z }: { x: number; y: number; z: number }) {
     if (ring.current) {
       ring.current.quaternion.copy(camera.quaternion);
       ring.current.scale.setScalar(0.25 + ((t % 0.8) / 0.8) * 0.45);
-      (ring.current.material as THREE.MeshBasicMaterial).opacity = 0.85 * fade * (1 - (t % 0.8) / 0.8);
+      (ring.current.material as THREE.MeshBasicMaterial).opacity =
+        0.85 * fade * (1 - (t % 0.8) / 0.8);
     }
     if (glow.current) {
       glow.current.quaternion.copy(camera.quaternion);
@@ -679,11 +802,24 @@ export function Alarm({ x, y, z }: { x: number; y: number; z: number }) {
     <group position={[x, y, z]}>
       <mesh ref={glow}>
         <planeGeometry args={[0.9, 0.9]} />
-        <meshBasicMaterial map={glowTexture()} color="#ff2a1a" transparent opacity={0} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial
+          map={glowTexture()}
+          color="#ff2a1a"
+          transparent
+          opacity={0}
+          depthWrite={false}
+          toneMapped={false}
+        />
       </mesh>
       <mesh ref={ring}>
         <ringGeometry args={[0.85, 1, 40]} />
-        <meshBasicMaterial color="#ff3b2b" transparent opacity={0} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial
+          color="#ff3b2b"
+          transparent
+          opacity={0}
+          depthWrite={false}
+          toneMapped={false}
+        />
       </mesh>
     </group>
   );
@@ -705,6 +841,43 @@ function glowTexture(): THREE.Texture {
 }
 
 const SHEETS = 12;
+
+let paperMat: THREE.MeshStandardMaterial | null = null;
+/** One paper material for every burst, so the warm-up below compiles the exact program a burst draws with. */
+function paperMaterial() {
+  paperMat ??= new THREE.MeshStandardMaterial({
+    color: "#f2efe8",
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  return paperMat;
+}
+let puffMat: THREE.MeshStandardMaterial | null = null;
+function puffMaterial() {
+  puffMat ??= new THREE.MeshStandardMaterial({ color: "#e9edf0", roughness: 1 });
+  return puffMat;
+}
+
+/**
+ * Never drawn: a sheet and a puff ball that sit hidden in the scene from the start, so the world warm-up compiles their
+ * shaders. Without it the first printer burst compiled a new program mid-play (a visible hitch on a phone).
+ */
+function BurstWarmup() {
+  return (
+    <group visible={false}>
+      <instancedMesh args={[undefined, paperMaterial(), 1]} frustumCulled={false}>
+        <planeGeometry args={[0.21, 0.297]} />
+      </instancedMesh>
+      <mesh material={puffMaterial()} frustumCulled={false}>
+        <icosahedronGeometry args={[1, 1]} />
+      </mesh>
+    </group>
+  );
+}
+
 const PAPER_G = 2.2;
 const PAPER_DRAG = 0.35;
 
@@ -715,7 +888,19 @@ function sheetRise(up: number, t: number) {
 
 /** Sheets of paper thrown out of something and fluttering to the floor, where they settle and lie still. */
 /** dir: the way they fly, radians in the floor plane (cos → x, sin → z). Defaults to +Z, out into the room. */
-export function Papers({ x, y, z, floor, dir = Math.PI / 2 }: { x: number; y: number; z: number; floor: number; dir?: number }) {
+export function Papers({
+  x,
+  y,
+  z,
+  floor,
+  dir = Math.PI / 2,
+}: {
+  x: number;
+  y: number;
+  z: number;
+  floor: number;
+  dir?: number;
+}) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const born = useRef<number | null>(null);
   const settled = useRef(false);
@@ -769,10 +954,18 @@ export function Papers({ x, y, z, floor, dir = Math.PI / 2 }: { x: number; y: nu
       const k = Math.min(1, Math.max(0, (t - (s.land - 0.25)) / 0.25));
       const flat = k * k * (3 - 2 * k);
       const py = t >= s.land ? s.rest : Math.max(s.rest, h);
-      dummy.position.set(x + Math.cos(s.a) * out, t0 < s.delay ? -999 : py, z + Math.sin(s.a) * out);
+      dummy.position.set(
+        x + Math.cos(s.a) * out,
+        t0 < s.delay ? -999 : py,
+        z + Math.sin(s.a) * out,
+      );
       const tipX = Math.sin(t * s.spin) * 1.2;
       const tipZ = Math.cos(t * s.spin) * 0.8;
-      dummy.rotation.set(tipX + (-Math.PI / 2 - tipX) * flat, s.a + t * s.spin * 0.6, tipZ * (1 - flat));
+      dummy.rotation.set(
+        tipX + (-Math.PI / 2 - tipX) * flat,
+        s.a + t * s.spin * 0.6,
+        tipZ * (1 - flat),
+      );
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
     }
@@ -781,9 +974,13 @@ export function Papers({ x, y, z, floor, dir = Math.PI / 2 }: { x: number; y: nu
     if (flying === 0) settled.current = true;
   });
   return (
-    <instancedMesh ref={mesh} name="Papers" args={[undefined, undefined, SHEETS]} frustumCulled={false}>
+    <instancedMesh
+      ref={mesh}
+      name="Papers"
+      args={[undefined, paperMaterial(), SHEETS]}
+      frustumCulled={false}
+    >
       <planeGeometry args={[0.21, 0.297]} />
-      <meshStandardMaterial color="#f2efe8" roughness={0.9} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
     </instancedMesh>
   );
 }
@@ -816,7 +1013,11 @@ export function Puff({ x, y, z }: { x: number; y: number; z: number }) {
       const m = balls.current[i];
       if (!m) return;
       const out = p.v * (1 - Math.exp(-t * 2.2));
-      m.position.set(x + Math.cos(p.a) * out, y + p.up * (1 - Math.exp(-t * 1.4)), z + Math.sin(p.a) * out);
+      m.position.set(
+        x + Math.cos(p.a) * out,
+        y + p.up * (1 - Math.exp(-t * 1.4)),
+        z + Math.sin(p.a) * out,
+      );
       m.scale.setScalar(Math.max(0.0001, p.s * (1 + t * 1.6) * fade));
     });
   });
@@ -830,9 +1031,9 @@ export function Puff({ x, y, z }: { x: number; y: number; z: number }) {
           }}
           position={[x, y, z]}
           scale={0.0001}
+          material={puffMaterial()}
         >
           <icosahedronGeometry args={[1, 1]} />
-          <meshStandardMaterial color="#e9edf0" roughness={1} />
         </mesh>
       ))}
     </group>
@@ -876,12 +1077,21 @@ export function ToyDots({
       (m.material as THREE.Material).needsUpdate = true;
     }
   });
-  if (!toys.length) return null;
+  if (!toys.length) return <BurstWarmup />;
   return (
-    <instancedMesh key={toys.length} ref={mesh} args={[undefined, undefined, toys.length]}>
-      <planeGeometry args={[0.15, 0.15]} />
-      <meshBasicMaterial map={sparkTexture()} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-    </instancedMesh>
+    <>
+      <BurstWarmup />
+      <instancedMesh key={toys.length} ref={mesh} args={[undefined, undefined, toys.length]}>
+        <planeGeometry args={[0.15, 0.15]} />
+        <meshBasicMaterial
+          map={sparkTexture()}
+          transparent
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          toneMapped={false}
+        />
+      </instancedMesh>
+    </>
   );
 }
 
@@ -889,7 +1099,13 @@ export function ToyDots({
 
 /** Props you pick up and hold; everything else (screens, laptops) you lean in to read. */
 export function heldKind(prop: Prop | undefined): boolean {
-  return !!prop && (prop.kind === "phone" || prop.kind === "badge" || prop.kind === "paper" || prop.kind === "drive");
+  return (
+    !!prop &&
+    (prop.kind === "phone" ||
+      prop.kind === "badge" ||
+      prop.kind === "paper" ||
+      prop.kind === "drive")
+  );
 }
 
 /** The verb on the Space prompt for a beat's prop. */
@@ -902,7 +1118,14 @@ export function propVerb(prop: Prop | undefined): string {
   return "LOOK";
 }
 
-const HOLD_DIST: Record<Prop["kind"], number> = { phone: 0.44, badge: 0.36, paper: 0.46, drive: 0.19, screen: 0.6, laptop: 0.5 };
+const HOLD_DIST: Record<Prop["kind"], number> = {
+  phone: 0.44,
+  badge: 0.36,
+  paper: 0.46,
+  drive: 0.19,
+  screen: 0.6,
+  laptop: 0.5,
+};
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
@@ -916,7 +1139,17 @@ const _e = new THREE.Euler();
  * hand (and turns over if there's something on the back); a screen or laptop pulls the camera in to read
  * it. It all goes back when the decision is made. The panel shows the question beside it.
  */
-export function Inspect({ beat, set, flipped, open }: { beat: WeekBeat; set: RoomSet; flipped: boolean; open: boolean }) {
+export function Inspect({
+  beat,
+  set,
+  flipped,
+  open,
+}: {
+  beat: WeekBeat;
+  set: RoomSet;
+  flipped: boolean;
+  open: boolean;
+}) {
   const { camera, size } = useThree();
   const group = useRef<THREE.Group>(null);
   const card = useRef<THREE.Group>(null);
@@ -979,7 +1212,11 @@ export function Inspect({ beat, set, flipped, open }: { beat: WeekBeat; set: Roo
     // Where it rests: the same pose BeatProp draws it in.
     const flat = kind === "paper" || kind === "badge";
     const face = spot.face ?? Math.atan2(at.x - spot.x, at.z - spot.z);
-    _m.compose(_p.set(spot.x, spot.py, spot.z), _q.setFromEuler(_e.set(0, face, 0)), _s.set(1, 1, 1));
+    _m.compose(
+      _p.set(spot.x, spot.py, spot.z),
+      _q.setFromEuler(_e.set(0, face, 0)),
+      _s.set(1, 1, 1),
+    );
     _p.set(0, flat ? 0.01 : ph / 2 + 0.02, 0).applyMatrix4(_m);
     _q.multiply(_q2.setFromEuler(_e.set(flat ? -Math.PI / 2 + 0.35 : -0.12, 0, 0)));
     // Where it ends up: in front of the camera, off to the side the panel isn't on.
@@ -988,8 +1225,14 @@ export function Inspect({ beat, set, flipped, open }: { beat: WeekBeat; set: Roo
     const hh = Math.tan(fov / 2) * d;
     const hw = hh * (size.width / size.height);
     const sway = Math.sin(s.t * 1.3) * 0.004;
-    _p2.set(wide ? -hw * 0.48 : 0, (wide ? -hh * 0.04 : hh * 0.42) + sway, -d).applyMatrix4(camera.matrixWorld);
-    _q2.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(_e.set(-0.06 + sway, wide ? 0.14 : 0, wide ? 0.03 : 0)));
+    _p2
+      .set(wide ? -hw * 0.48 : 0, (wide ? -hh * 0.04 : hh * 0.42) + sway, -d)
+      .applyMatrix4(camera.matrixWorld);
+    _q2
+      .copy(camera.quaternion)
+      .multiply(
+        new THREE.Quaternion().setFromEuler(_e.set(-0.06 + sway, wide ? 0.14 : 0, wide ? 0.03 : 0)),
+      );
     const e = s.k * s.k * (3 - 2 * s.k);
     g.position.lerpVectors(_p, _p2, e);
     g.quaternion.slerpQuaternions(_q, _q2, e);
@@ -1002,22 +1245,35 @@ export function Inspect({ beat, set, flipped, open }: { beat: WeekBeat; set: Roo
   });
 
   if (!spot || !prop || !hold) return null;
-  const thick = kind === "phone" ? 0.009 : kind === "paper" ? 0.0015 : kind === "drive" ? 0.012 : 0.004;
+  const thick =
+    kind === "phone" ? 0.009 : kind === "paper" ? 0.0015 : kind === "drive" ? 0.012 : 0.004;
   const body = kind === "paper" ? "#ece7db" : kind === "badge" ? "#f4f1ea" : "#111318";
   return (
     <group ref={group} visible={false} renderOrder={10}>
       <group ref={card}>
         <mesh>
           <boxGeometry args={[pw + 0.012, ph + 0.012, thick]} />
-          <meshStandardMaterial color={body} roughness={kind === "paper" ? 0.9 : 0.35} metalness={kind === "phone" || kind === "drive" ? 0.4 : 0} />
+          <meshStandardMaterial
+            color={body}
+            roughness={kind === "paper" ? 0.9 : 0.35}
+            metalness={kind === "phone" || kind === "drive" ? 0.4 : 0}
+          />
         </mesh>
         <mesh position={[0, 0, thick / 2 + 0.0004]}>
           <planeGeometry args={[pw, ph]} />
-          <meshBasicMaterial map={front ?? undefined} color={front ? "#ffffff" : "#1a2230"} toneMapped={false} />
+          <meshBasicMaterial
+            map={front ?? undefined}
+            color={front ? "#ffffff" : "#1a2230"}
+            toneMapped={false}
+          />
         </mesh>
         <mesh position={[0, 0, -thick / 2 - 0.0004]} rotation={[0, Math.PI, 0]}>
           <planeGeometry args={[pw, ph]} />
-          <meshBasicMaterial map={back ?? front ?? undefined} color={back || front ? "#ffffff" : "#1a2230"} toneMapped={false} />
+          <meshBasicMaterial
+            map={back ?? front ?? undefined}
+            color={back || front ? "#ffffff" : "#1a2230"}
+            toneMapped={false}
+          />
         </mesh>
         {kind === "phone" && (
           <mesh position={[pw * 0.3, ph * 0.42, -thick / 2 - 0.002]}>
