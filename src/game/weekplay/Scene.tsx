@@ -308,8 +308,10 @@ export function BeatProp({
         >
           <group ref={shaker}>
             <group
-              position={[0, flat ? 0.01 : ph / 2 + 0.02, 0]}
-              rotation={[flat ? -Math.PI / 2 + 0.35 : -0.12, 0, 0]}
+              // A page or badge lies nearly flat, tipped a little toward you to read, its near edge resting on the
+              // desk (tipped 20 degrees about its middle, one edge sank 4 cm into the desk and the other floated).
+              position={[0, flat ? ((ph + 0.02) / 2) * Math.sin(FLAT_TIP) + 0.003 : ph / 2 + 0.02, 0]}
+              rotation={[flat ? -Math.PI / 2 + FLAT_TIP : -0.12, 0, 0]}
             >
               <mesh castShadow>
                 <boxGeometry args={[pw + 0.02, ph + 0.02, kind === "paper" ? 0.003 : 0.012]} />
@@ -621,6 +623,8 @@ export function Walker({
 }
 
 /** Posters and signs for a set, hung on the tower's walls. */
+const FLAT_TIP = 0.14;
+
 export function Decor({ set }: { set: RoomSet }) {
   if (!set.decor?.length) return null;
   return (
@@ -644,6 +648,8 @@ export function Decor({ set }: { set: RoomSet }) {
             roughness={0.8}
             polygonOffset
             polygonOffsetFactor={-2}
+            // Units too: the factor alone does nothing for a poster seen square-on, and it flickered with the wall.
+            polygonOffsetUnits={-4}
           />
         </mesh>
       ))}
