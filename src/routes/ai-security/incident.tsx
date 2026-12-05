@@ -50,6 +50,7 @@ function Runbook() {
     <KitPage
       current="/ai-security/incident"
       title="Someone pasted client data into an AI tool"
+      fit={[["Someone pasted", 12.0141], ["client data into", 11.5819], ["an AI tool", 7.2353]]}
       lede={
         <p>
           It will happen. This runbook gets the help desk from the first call to a closed record without panic or blame. Tick steps as you go and fill

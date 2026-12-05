@@ -1,3 +1,4 @@
+import { FitType } from "@/site/FitType";
 // Shared pieces for the AI security field manual: risk and tier marks, the sub-page frame, the kit rail,
 // browser-only storage, and export helpers. Everything stays in the browser.
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -83,7 +84,7 @@ export const KIT = [
 ] as const;
 
 /** Frame for the guide's sub-pages: site nav, a breadcrumb back to the manual, the kit switcher, footer. */
-export function KitPage({ current, title, lede, children, wide = false, actions }: { current: string; title: string; lede: ReactNode; children: ReactNode; wide?: boolean; actions?: ReactNode }) {
+export function KitPage({ current, title, fit, lede, children, wide = false, actions }: { current: string; title: string; fit?: readonly (readonly [string, number])[]; lede: ReactNode; children: ReactNode; wide?: boolean; actions?: ReactNode }) {
   return (
     <div className="site min-h-dvh overflow-x-clip">
       <SkipLink />
@@ -99,12 +100,18 @@ export function KitPage({ current, title, lede, children, wide = false, actions 
             <KitSwitch current={current} />
           </div>
           <header className={`mt-6 flex flex-wrap items-end justify-between gap-6 ${wide ? "" : "max-w-[60rem]"}`}>
-            <div className="max-w-[46rem]">
+            <div className="w-full min-w-0 max-w-[46rem]">
               <div className="flex flex-wrap items-center gap-2.5">
                 <Stamp />
                 <span className="hud text-[12.5px] text-site-dim">Free · No sign-up · Stays in your browser</span>
               </div>
-              <h1 className="display mt-4 text-[clamp(2.1rem,5vw,3.6rem)]">{title}</h1>
+              {fit ? (
+                <div className="mt-5 max-w-[560px]">
+                  <FitType as="h1" id="kit-title" label={title} lines={fit} />
+                </div>
+              ) : (
+                <h1 className="display mt-4 text-[clamp(2.1rem,5vw,3.6rem)]">{title}</h1>
+              )}
               <div className="mt-4 text-lg leading-relaxed text-site-mist">{lede}</div>
             </div>
             {actions}

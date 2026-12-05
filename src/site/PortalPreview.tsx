@@ -83,12 +83,12 @@ export function PortalPreview({
   return (
     <figure className={className}>
       <div ref={ref} className="aurora p-4 sm:p-6 lg:p-8">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="panel !bg-[#121620]/80">
             <div className="flex flex-wrap items-center justify-between gap-6">
-              <div className="min-w-0">
+              <div className="min-w-0 max-w-full">
                 <p className="text-sm text-site-mist">Good evening,</p>
-                <p className="text-3xl font-extrabold" style={{ fontStretch: "118%" }}>
+                <p data-no-glue className="break-words text-[clamp(1.5rem,6.4vw,1.875rem)] font-extrabold leading-tight" style={{ fontStretch: "118%" }}>
                   {partner}
                 </p>
                 <p className="mt-2 text-site-mist">

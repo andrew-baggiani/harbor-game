@@ -68,6 +68,7 @@ function Directory() {
     <KitPage
       current="/ai-security/tools"
       title="AI tool directory"
+      fit={[["AI tool", 5.0703], ["directory", 7.4909]]}
       wide
       lede={
         <p>

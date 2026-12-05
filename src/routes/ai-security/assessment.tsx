@@ -67,6 +67,7 @@ function AssessmentPage() {
     <KitPage
       current="/ai-security/assessment"
       title="Client AI risk assessment"
+      fit={[["Client AI", 6.1981], ["risk assessment", 12.1827]]}
       wide
       lede={
         <p>
