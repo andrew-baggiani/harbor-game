@@ -113,7 +113,8 @@ const LAMPS: { x: number; y: number; z: number; i: number; d: number; c: string;
   { x: -6.95, y: OFFICE_Y + 0.74, z: -1.82, i: 5.5, d: 6.5, c: "#ffcf96", desk: true },
   { x: 1.5, y: OFFICE_Y + 2.7, z: -13.6, i: 7, d: 7.5, c: "#e9d9c0" },
   { x: 3.25, y: OFFICE_Y + 0.74, z: -7.25, i: 4.5, d: 6, c: "#ffcf96", desk: true },
-  { x: -2.3, y: OFFICE_Y + 2.6, z: -13.2, i: 4, d: 5.5, c: "#d8e4f2" },
+  // inside the network closet, so the device reads from the doorway
+  { x: -2.0, y: OFFICE_Y + 1.9, z: -14.75, i: 3.2, d: 3.2, c: "#d8e4f2" },
   { x: -4.55, y: OFFICE_Y + 0.74, z: -8.05, i: 4, d: 5.5, c: "#ffcf96", desk: true },
   { x: 7.4, y: OFFICE_Y + 2.6, z: -13.8, i: 4.5, d: 6, c: "#e9d9c0" },
 ];
@@ -251,7 +252,7 @@ function Device() {
           <meshStandardMaterial color="#15181c" roughness={0.4} />
         </mesh>
         <mesh ref={led} position={[0.05, 0.0, 0.0455]}>
-          <boxGeometry args={[0.012, 0.008, 0.002]} />
+          <boxGeometry args={[0.02, 0.012, 0.002]} />
           <meshBasicMaterial color={reported ? "#ffb347" : "#5cff8a"} />
         </mesh>
         {/* a short patch cable up into the switch */}
