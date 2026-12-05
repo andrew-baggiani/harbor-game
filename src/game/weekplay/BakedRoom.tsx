@@ -45,9 +45,13 @@ export function BakedRoom({ file }: { file: string }) {
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         const p = m as THREE.MeshPhysicalMaterial;
         if (view) {
-          // The street through the glass is a lit picture: keep it dim so it reads as night, not a lightbox.
-          p.emissiveIntensity = 0.32;
-          p.color.setScalar(0.25);
+          // The street through the glass is a lit picture: emissive only. Its glossy diffuse used to catch the room's
+          // lights and the env map, which washed the night skyline out to a pale lavender lightbox.
+          p.emissiveIntensity = 0.62;
+          p.color.setScalar(0);
+          p.roughness = 1;
+          p.metalness = 0;
+          p.envMapIntensity = 0;
         }
         if (p.transmission > 0) {
           p.transmission = 0;

@@ -616,7 +616,7 @@ function Hud({
         height={180}
         className={
           coarse
-            ? "pointer-events-none absolute left-4 top-32 h-16 w-16 rounded-full"
+            ? "pointer-events-none absolute bottom-40 left-5 h-16 w-16 rounded-full"
             : "pointer-events-none absolute bottom-5 left-5 h-24 w-24 rounded-full md:h-28 md:w-28"
         }
       />
@@ -939,7 +939,7 @@ function SkipWalk({ beat }: { beat: string }) {
   return (
     <div
       // Top right, under the finds count: clear of the prompt, the keys row, the thumb pad and the USE button.
-      className="absolute right-4 top-36 z-20 md:right-6 md:top-24"
+      className="absolute right-4 bottom-44 z-20 sm:bottom-auto sm:top-36 md:right-6 md:top-24"
     >
       <button
         type="button"
