@@ -36,10 +36,11 @@ function send(body: Record<string, unknown>) {
   });
 }
 
-export function logDecision(choiceId: string) {
+/** shift: when a cut of another shift is playing (Monday Express, the new-hire shift, a drill), record it there. */
+export function logDecision(choiceId: string, shift?: string) {
   // Keep this browser's copy of the week in step; the server applies the same rule to its record.
   noteChoice(choiceId, (runId ||= newRun()));
-  send({ choiceId });
+  send({ choiceId, ...(shift ? { shift } : {}) });
 }
 
 /** Seconds spent on the decisions vs. exploring (toys, finds, wandering), and finds spotted. */

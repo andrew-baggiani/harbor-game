@@ -9,7 +9,7 @@ import type { Course } from "@/game/course/steps";
 export const Route = createFileRoute("/course/$shiftId")({
   loader: ({ params }) => {
     if (params.shiftId === "sunday") throw notFound();
-    if (params.shiftId !== "monday" && !shiftById(params.shiftId)) throw notFound();
+    if (params.shiftId !== "monday" && params.shiftId !== "monday-express" && !shiftById(params.shiftId)) throw notFound();
     return { id: params.shiftId };
   },
   head: ({ params }) => ({ meta: [{ title: `${shiftLabel(params.shiftId)} (click-through) · Dry Run Cyber` }] }),
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/course/$shiftId")({
 });
 
 type Runner = ComponentType<{ course: Course; onExit: () => void; onGame: () => void }>;
-type Monday = ComponentType<{ onExit: () => void; onGame: () => void }>;
+type Monday = ComponentType<{ onExit: () => void; onGame: () => void; cut?: "full" | "express" }>;
 
 function CoursePage() {
   const { id } = Route.useLoaderData();
@@ -39,7 +39,7 @@ function CoursePage() {
     } catch {
       /* the preference is a convenience */
     }
-    if (id === "monday") void import("@/game/course/MondayCourse").then((m) => live && setMon({ C: m.MondayCourse }));
+    if (id === "monday" || id === "monday-express") void import("@/game/course/MondayCourse").then((m) => live && setMon({ C: m.MondayCourse }));
     else
       void Promise.all([import("@/game/course/CourseRunner"), import("@/game/course/steps")]).then(([r, s]) => {
         const course = s.courseFor(id);
@@ -56,11 +56,11 @@ function CoursePage() {
     } catch {
       /* fine */
     }
-    window.location.assign(id === "monday" ? "/play" : `/week/${id}`);
+    window.location.assign(id === "monday" ? "/play" : id === "monday-express" ? "/play?cut=express" : `/week/${id}`);
   };
   return (
     <AccessGate shift={id}>
-      {Mon ? <Mon.C onExit={exit} onGame={toGame} /> : Run ? <Run.C course={Run.course} onExit={exit} onGame={toGame} /> : <div className="min-h-dvh bg-[#0b0e14]" aria-busy="true" />}
+      {Mon ? <Mon.C onExit={exit} onGame={toGame} cut={id === "monday-express" ? "express" : "full"} /> : Run ? <Run.C course={Run.course} onExit={exit} onGame={toGame} /> : <div className="min-h-dvh bg-[#0b0e14]" aria-busy="true" />}
     </AccessGate>
   );
 }

@@ -11,6 +11,7 @@ import pool from "@/content/scenarios/kc-monday.json";
 import extra from "@/content/scenarios/kc-monday-extra.json";
 import beats from "@/content/scenarios/kc-monday-beats.json";
 import type { Beat, Flags, ReportLine, Talk } from "@/game/story";
+import { cutVariants, inCut } from "@/game/cut";
 
 export type ScenarioChoice = {
   id: string;
@@ -163,6 +164,8 @@ export function pickVariants(remember = true) {
     if (n > 1 && pick === last[scenario.id]) pick = (pick + 1 + Math.floor(Math.random() * (n - 1))) % n;
     picks[scenario.id] = pick;
   }
+  // A cut can pin a variant (Monday Express always shows the lookalike CFO's payment request in the inbox).
+  Object.assign(picks, cutVariants());
   try {
     if (remember) localStorage.setItem(LAST_KEY, JSON.stringify(picks));
   } catch {
@@ -245,7 +248,7 @@ export const PASS_MARK = 0.8;
 
 export function skillScores(flags: Flags): Record<string, number> {
   const scores: Record<string, number> = {};
-  for (const scenario of mondayScenarios) {
+  for (const scenario of mondayScenarios.filter((s) => inCut(s.id))) {
     const flag = flags[scenario.flagKey];
     const choice = scenario.choices.find((item) => item.flag === flag);
     scores[scenario.skill] = choice?.score ?? 0;
@@ -254,7 +257,7 @@ export function skillScores(flags: Flags): Record<string, number> {
 }
 
 export function reportFromScenarios(flags: Flags): ReportLine[] {
-  return mondayScenarios.map((scenario) => {
+  return mondayScenarios.filter((s) => inCut(s.id)).map((scenario) => {
     const flag = flags[scenario.flagKey];
     const choice = scenario.choices.find((item) => item.flag === flag) ?? scenario.choices.find((item) => item.score === 0);
     return { ok: choice?.ok ?? false, text: choice ? fillText(choice.report, scenario) : "" };

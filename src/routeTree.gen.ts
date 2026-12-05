@@ -33,6 +33,7 @@ import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SampleRecordRouteImport } from './routes/sample-record'
 import { Route as ShiftRouteImport } from './routes/shift'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TwoMinuteDrillRouteImport } from './routes/two-minute-drill'
 import { Route as AdminVoicesRouteImport } from './routes/admin.voices'
 import { Route as AiSecurityIndexRouteImport } from './routes/ai-security/index'
 import { Route as AiSecurityAssessmentRouteImport } from './routes/ai-security/assessment'
@@ -196,6 +197,11 @@ const ShiftRoute = ShiftRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TwoMinuteDrillRoute = TwoMinuteDrillRouteImport.update({
+  id: '/two-minute-drill',
+  path: '/two-minute-drill',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminVoicesRoute = AdminVoicesRouteImport.update({
@@ -444,6 +450,7 @@ export interface FileRoutesByFullPath {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/admin/voices': typeof AdminVoicesRoute
   '/ai-security/assessment': typeof AiSecurityAssessmentRoute
   '/ai-security/handout': typeof AiSecurityHandoutRoute
@@ -512,6 +519,7 @@ export interface FileRoutesByTo {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/admin/voices': typeof AdminVoicesRoute
   '/ai-security/assessment': typeof AiSecurityAssessmentRoute
   '/ai-security/handout': typeof AiSecurityHandoutRoute
@@ -583,6 +591,7 @@ export interface FileRoutesById {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/admin/voices': typeof AdminVoicesRoute
   '/ai-security/assessment': typeof AiSecurityAssessmentRoute
   '/ai-security/handout': typeof AiSecurityHandoutRoute
@@ -655,6 +664,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
+    | '/two-minute-drill'
     | '/admin/voices'
     | '/ai-security/assessment'
     | '/ai-security/handout'
@@ -723,6 +733,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
+    | '/two-minute-drill'
     | '/admin/voices'
     | '/ai-security/assessment'
     | '/ai-security/handout'
@@ -793,6 +804,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
+    | '/two-minute-drill'
     | '/admin/voices'
     | '/ai-security/assessment'
     | '/ai-security/handout'
@@ -864,6 +876,7 @@ export interface RootRouteChildren {
   SampleRecordRoute: typeof SampleRecordRoute
   ShiftRoute: typeof ShiftRoute
   TermsRoute: typeof TermsRoute
+  TwoMinuteDrillRoute: typeof TwoMinuteDrillRoute
   AdminVoicesRoute: typeof AdminVoicesRoute
   AiSecurityAssessmentRoute: typeof AiSecurityAssessmentRoute
   AiSecurityHandoutRoute: typeof AiSecurityHandoutRoute
@@ -1074,6 +1087,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/two-minute-drill': {
+      id: '/two-minute-drill'
+      path: '/two-minute-drill'
+      fullPath: '/two-minute-drill'
+      preLoaderRoute: typeof TwoMinuteDrillRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/voices': {
@@ -1437,6 +1457,7 @@ const rootRouteChildren: RootRouteChildren = {
   SampleRecordRoute: SampleRecordRoute,
   ShiftRoute: ShiftRoute,
   TermsRoute: TermsRoute,
+  TwoMinuteDrillRoute: TwoMinuteDrillRoute,
   AdminVoicesRoute: AdminVoicesRoute,
   AiSecurityAssessmentRoute: AiSecurityAssessmentRoute,
   AiSecurityHandoutRoute: AiSecurityHandoutRoute,

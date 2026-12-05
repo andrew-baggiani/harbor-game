@@ -12,14 +12,16 @@ import {
 import { choiceOf } from "@/game/scenarios";
 import { SHIFT_IDS, weekChoiceOf } from "@/content/week";
 import { shiftName } from "@/content/week/order";
+import { DRILL_ID, NEW_TEAM_PACKAGE, isPackage, scenarioInShift, type PackageId } from "@/content/week/packages";
 import {
   cleanProgram,
+  programFor,
   programDone,
   programDue as programDueAt,
   programLock,
   type Program,
 } from "@/content/week/program";
-import { learnerProgram, mainCampaign, orgProgram } from "@/server/program";
+import { learnerProgram, mainCampaign, orgProgram, partnerDefault } from "@/server/program";
 import { ensurePilot, isBusinessEmail } from "@/server/pilot";
 
 const now = () => Date.now();
@@ -241,7 +243,7 @@ export async function createPartner(db: D1Database, a: Access, name: string) {
 export async function createOrg(
   db: D1Database,
   a: Access,
-  input: { name: string; domain?: string | null; partnerId?: string | null },
+  input: { name: string; domain?: string | null; partnerId?: string | null; package?: PackageId | null },
 ) {
   if (input.partnerId) assertPartnerAdmin(a, input.partnerId);
   // An MSP that isn't paying yet gets a few free client pilots (the Founding Partner Pilot), then starts its plan.
@@ -277,6 +279,11 @@ export async function createOrg(
   // free 30-day pilot while the MSP isn't paying yet.
   if (!input.partnerId) await startTrial(db, id);
   else if (pilotNeeded) await startClientPilot(db, id);
+  // A team signing itself up starts on the package it picked (Full Shift unless it chose). MSP clients start on
+  // their partner's default, read lazily, so nothing is written for them here.
+  if (!input.partnerId) await writeProgram(db, id, cleanProgram({ package: isPackage(input.package) ? input.package : NEW_TEAM_PACKAGE }));
+  // An MSP can pick a package for a client as it adds it; otherwise the client follows the MSP's default.
+  else if (isPackage(input.package)) await writeProgram(db, id, cleanProgram({ ...(await partnerDefault(db, input.partnerId)), package: input.package }));
   return { id, name: input.name };
 }
 
@@ -288,11 +295,11 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
     .all<{ id: string; name: string; domain: string | null; created_at: number }>();
   const { results: people } = await db
     .prepare(
-      `SELECT m.org_id, m.user_id FROM memberships m JOIN orgs o ON o.id = m.org_id
+      `SELECT m.org_id, m.user_id, m.created_at FROM memberships m JOIN orgs o ON o.id = m.org_id
         WHERE o.partner_id = ? AND m.role = 'learner'`,
     )
     .bind(partnerId)
-    .all<{ org_id: string; user_id: string }>();
+    .all<{ org_id: string; user_id: string; created_at: number }>();
   const { results: events } = await db
     .prepare(
       `SELECT e.org_id, e.user_id, e.run_id, e.kind, e.points, e.ts FROM events e JOIN orgs o ON o.id = e.org_id
@@ -322,7 +329,9 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
     .all<{ org_id: string; first: number | null }>();
   const firstBy = new Map(starts.map((r) => [r.org_id, r.first]));
   return orgs.map((o) => {
-    const learnerIds = people.filter((p) => p.org_id === o.id).map((p) => p.user_id);
+    const mine = people.filter((p) => p.org_id === o.id);
+    const learnerIds = mine.map((p) => p.user_id);
+    const joined = new Map(mine.map((p) => [p.user_id, p.created_at]));
     const best = scoreRuns(events.filter((e) => e.org_id === o.id));
     const program = programs.get(o.id)!;
     let completed = 0;
@@ -333,7 +342,8 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
     for (const id of learnerIds) {
       const b = best.get(id);
       const finished = finishedBy.get(id) ?? [];
-      if (programDone(program, finished)) completed++;
+      // With the new-hire add-on, people enrolled since it was switched on also owe the new-hire shift.
+      if (programDone(programFor(program, joined.get(id) ?? 0), finished)) completed++;
       else if (b || finished.length) inProgress++;
       if (!b) continue;
       scoreSum += b.score;
@@ -355,6 +365,7 @@ export async function partnerOverview(db: D1Database, a: Access, partnerId: stri
       lastActive: lastActive || null,
       dueAt,
       programShifts: program.shifts.length,
+      package: program.package,
     };
   });
 }
@@ -465,7 +476,8 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
   const best = scoreRuns(allEvents.filter((e) => e.shift === "monday"));
   const week = new Map<string, Record<string, "Complete" | "In progress">>();
   for (const e of allEvents) {
-    if (e.shift === "monday" || e.shift === "reminder") continue;
+    // Monday's record lives apart; reminders and two-minute drills are single decisions, not shifts.
+    if (e.shift === "monday" || e.shift === "reminder" || e.shift === DRILL_ID) continue;
     const rec = week.get(e.user_id) ?? {};
     if (e.kind === "shift_complete") rec[e.shift] = "Complete";
     else rec[e.shift] ??= "In progress";
@@ -500,6 +512,8 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
     sum.exploring += t.exploring;
     timeBy.set(user, sum);
   }
+  const drills = new Map<string, number>();
+  for (const e of allEvents) if (e.shift === DRILL_ID && e.kind === "decision") drills.set(e.user_id, (drills.get(e.user_id) ?? 0) + 1);
   const lastReminder = new Map<string, number>();
   for (const e of allEvents)
     if (e.shift === "reminder")
@@ -546,6 +560,7 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
       week: week.get(p.user_id) ?? {},
       tracks: tracksBy.get(p.user_id) ?? [],
       lastReminder: lastReminder.get(p.user_id) ?? null,
+      drills: drills.get(p.user_id) ?? 0,
       time: timeBy.get(p.user_id) ?? null,
       // When this person's program clock started (their schedule and due dates count from here).
       start: startBy.get(p.user_id) ?? p.created_at,
@@ -681,25 +696,41 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
 
 /** Saves an org's program on its main campaign (creating it if needed). */
 async function writeProgram(db: D1Database, orgId: string, p: Program): Promise<{ id: string }> {
-  const c = cleanProgram(p);
   const existing = await mainCampaign(db, orgId);
+  const before = existing ? fromRowSafe(existing) : null;
+  const c = cleanProgram({ ...p, extras: withNewHireSince(p.extras, before?.extras) });
   if (existing) {
     await db
       .prepare(
-        "UPDATE campaigns SET name = 'Training program', shifts = ?, pace = ?, window_days = ?, due_at = ? WHERE id = ? AND org_id = ?",
+        "UPDATE campaigns SET name = 'Training program', shifts = ?, pace = ?, window_days = ?, due_at = ?, package = ?, extras = ? WHERE id = ? AND org_id = ?",
       )
-      .bind(JSON.stringify(c.shifts), c.pace, c.windowDays, c.dueAt ?? null, existing.id, orgId)
+      .bind(JSON.stringify(c.shifts), c.pace, c.windowDays, c.dueAt ?? null, c.package, JSON.stringify(c.extras), existing.id, orgId)
       .run();
     return { id: existing.id };
   }
   const id = newId("c_");
   await db
     .prepare(
-      "INSERT INTO campaigns (id, org_id, name, shifts, due_at, pace, window_days, created_at) VALUES (?, ?, 'Training program', ?, ?, ?, ?, ?)",
+      "INSERT INTO campaigns (id, org_id, name, shifts, due_at, pace, window_days, package, extras, created_at) VALUES (?, ?, 'Training program', ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(id, orgId, JSON.stringify(c.shifts), c.dueAt ?? null, c.pace, c.windowDays, now())
+    .bind(id, orgId, JSON.stringify(c.shifts), c.dueAt ?? null, c.pace, c.windowDays, c.package, JSON.stringify(c.extras), now())
     .run();
   return { id };
+}
+
+function fromRowSafe(r: Awaited<ReturnType<typeof mainCampaign>>): Program | null {
+  try {
+    return r?.pace ? cleanProgram({ package: isPackage(r.package) ? r.package : undefined, extras: r.extras ? JSON.parse(r.extras) : undefined }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The new-hire shift is for people enrolled after it was switched on: stamp when it went on, keep the stamp after. */
+function withNewHireSince(next: Program["extras"] | undefined, prev: Program["extras"] | undefined): Program["extras"] {
+  const e = { newHire: !!next?.newHire, drills: !!next?.drills, newHireSince: null as number | null };
+  if (e.newHire) e.newHireSince = prev?.newHire && prev.newHireSince ? prev.newHireSince : now();
+  return e;
 }
 
 /** Sets the org's training program (what's required and how fast) and assigns every current learner. */
@@ -837,7 +868,8 @@ export async function exportEvents(db: D1Database, a: Access, orgId: string) {
   await assertOrgAdmin(db, a, orgId);
   const { results } = await db
     .prepare(
-      `SELECT e.ts, u.email, e.shift, e.kind, e.scenario_id, e.choice_id, e.good, e.points, e.controls, e.run_id
+      `SELECT e.ts, u.email, e.shift, e.kind, e.scenario_id, e.choice_id, e.good, e.points, e.controls, e.run_id,
+              CASE WHEN e.kind = 'shift_complete' THEN e.xapi END AS xapi
          FROM events e JOIN users u ON u.id = e.user_id
         WHERE e.org_id = ? ORDER BY e.ts`,
     )
@@ -853,6 +885,7 @@ export async function exportEvents(db: D1Database, a: Access, orgId: string) {
       points: number;
       controls: string | null;
       run_id: string;
+      xapi: string | null;
     }>();
   return results;
 }
@@ -982,7 +1015,10 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
   const found = input.choiceId ? (choiceOf(input.choiceId) ?? weekChoiceOf(input.choiceId)) : null;
   if (!found) throw new Forbidden("Unknown choice");
   const { scenario, choice } = found;
-  const shift = String((scenario as { day?: string }).day ?? "monday");
+  // A cut records under its own shift (Monday Express, the new-hire shift, a two-minute drill), but only for the
+  // scenarios it really contains. Otherwise the scenario's own day.
+  const shift =
+    input.shift && scenarioInShift(input.shift, scenario.id) ? input.shift : String((scenario as { day?: string }).day ?? "monday");
   const good = !!choice.ok;
   const points = good ? POINTS.good : POINTS.missed;
   const controls = (scenario as unknown as { controls?: Record<string, string[]> }).controls ?? {};

@@ -1,6 +1,7 @@
 import { choiceOf, contentHash, moduleVersion, mondayScenarios, PASS_MARK, type CheckItem } from "@/game/scenarios";
 import type { Flags } from "@/game/story";
 import { scoreOf } from "@/game/story";
+import { isExpress } from "@/game/cut";
 
 export type XapiStatement = {
   actor: { account: { homePage: string; name: string } };
@@ -54,7 +55,7 @@ function blank(now: string): LearnerRecord {
     user_id: "new-hire",
     email: "",
     roles: ["all"],
-    module_id: "monday-core",
+    module_id: isExpress() ? "monday-express" : "monday-core",
     module_version: moduleVersion(),
     content_hash: contentHash(),
     assigned_at: now,

@@ -13,6 +13,7 @@ import { resetFocus } from "@/game/focus";
 import { FALLOUT_FROM_CHOICE, addFallout, after, nightLog, resetFallout, flushFallout } from "@/game/fallout";
 import { logDecision, logShiftComplete, newShiftRun } from "@/game/telemetry";
 import { mondayFindCount } from "@/game/mondayPlay";
+import { cutSaveKey, cutShiftId, isExpress } from "@/game/cut";
 
 export type Bark = { who: string; text: string };
 
@@ -299,7 +300,7 @@ export const useHarbor = create<HarborStore>((set, get) => ({
     }
     const flags = applyFlag(get().flags, id);
     recordDecision(id);
-    if (found) logDecision(id);
+    if (found) logDecision(id, isExpress() ? cutShiftId() : undefined);
     const bark = barkFor(id);
     if (found?.choice.then?.length) {
       world.misdirectScreen = "sent";
@@ -385,10 +386,10 @@ export const useHarbor = create<HarborStore>((set, get) => ({
   finish: () => {
     if (get().report) return;
     flushFallout();
-    clearSave("monday");
+    clearSave(cutSaveKey());
     sealShift(get().flags);
     const finds = mondayFindCount();
-    logShiftComplete("monday", { onTask: world.time.onTask, exploring: world.time.exploring, finds: finds.found, findsTotal: finds.total });
+    logShiftComplete(cutShiftId(), { onTask: world.time.onTask, exploring: world.time.exploring, finds: finds.found, findsTotal: finds.total });
     set({ beat: "done", report: true, objective: objectiveFor("done"), prompt: null, talk: null });
     world.ending = true;
   },
