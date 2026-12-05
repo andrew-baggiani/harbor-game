@@ -7,7 +7,7 @@ import { RoundedBox, useTexture } from "@react-three/drei";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import * as THREE from "three";
 import { BLOCKS, DOOR, OFFICE_Y, SKYLINE, TOWER, type Block } from "@/game/layout";
-import { markerNow, step, trafficCars, useSpot } from "@/game/sim";
+import { markerNow, step, trafficCars, useSpot as spotInReach } from "@/game/sim";
 import { Beam } from "@/game/Beam";
 import { facadeMaterial, sidewalkMaterial } from "@/game/shade";
 import { useHarbor, world, fleet } from "@/game/state";
@@ -1984,7 +1984,7 @@ export function Rig() {
     const focusY = aerial ? 16 : pivot.y + 1.38;
     const focusZ = aerial ? 6 : pivot.z;
     // Remember what you were about to use, then frame it while the choice is up.
-    const target = useSpot();
+    const target = spotInReach();
     // A conversation, or an app that opens without a camera move (the door, the stick, the wire): both are decisions.
     const deciding = !!useHarbor.getState().talk || (focus.phase !== "off" && focus.target === "");
     const talking = deciding && !world.driving && !ending && world.ride === "idle";
