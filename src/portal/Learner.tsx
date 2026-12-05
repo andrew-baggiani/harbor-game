@@ -1,4 +1,6 @@
 // A learner's home, and the first-run setup for someone with no workspace yet.
+import { PackagePicker } from "@/portal/PackagePicker";
+import { NEW_TEAM_PACKAGE, type PackageId } from "@/content/week/packages";
 import { useState, type FormEvent } from "react";
 import { AGENTS_ENTRY, AI_ENTRY, WEEK } from "@/game/week";
 import { minutesFor, shiftName } from "@/content/week/order";
@@ -8,7 +10,14 @@ import { Podium, useBoard } from "@/portal/Org";
 import type { View } from "@/routes/portal";
 import { Building, Check, Gauge, Hud, LiveDot, Lock, Panel, PanelHead, Play, SCENARIOS, Users, btn, field, shortDate, useToast } from "@/portal/ui";
 
-const ENTRIES = [...WEEK.map((w) => ({ id: w.day.toLowerCase(), day: w.day, title: w.title, href: w.href })), AI_ENTRY, AGENTS_ENTRY];
+const ENTRIES = [
+  ...WEEK.map((w) => ({ id: w.day.toLowerCase(), day: w.day, title: w.title, href: w.href })),
+  AI_ENTRY,
+  AGENTS_ENTRY,
+  // Packages (src/content/week/packages.ts).
+  { id: "monday-express", day: "Monday Express", title: "Five decisions from Monday night", href: "/play?cut=express" },
+  { id: "newhire", day: "New-hire shift", title: "Your first week", href: "/week/newhire" },
+];
 const entry = (id: string) => ENTRIES.find((e) => e.id === id) ?? { id, day: shiftName(id), title: "", href: `/week/${id}` };
 
 type Row = { id: string; day: string; title: string; href: string; state: "done" | "open" | "later" | "locked"; note: string; minutes: number };
@@ -57,13 +66,18 @@ export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; m
   const upcoming = rows.find((r) => r.state === "later" || r.state === "locked");
   const allDone = finished === rows.length;
   const started = finished > 0 || (mine?.score ?? 0) > 0;
-  const mondayDone = done.includes("monday");
+  // Short Shift has Monday Express instead of Monday; the new-hire shift can come first. Then "Monday" isn't the hook.
+  const mondayFirst = rows[0]?.id === "monday" || !own || !me?.program;
+  const mondayDone = mondayFirst ? done.includes("monday") : true;
+  const drills = own && me?.program?.program.extras?.drills;
 
   const headline = allDone ? "All done. Nicely handled." : !started ? "Your shift starts tonight." : !mondayDone ? "Pick up where you left off." : next ? `Next up: ${next.day}.` : "You're caught up.";
   const body = allDone
     ? "You've finished everything your team asked for. Replay any shift whenever you like; your best run is the one that counts."
     : !started
-      ? "Monday is about 20 minutes: nine decisions across one night shift, from the front door to the wire. Make the call and see what happens next."
+      ? mondayFirst
+        ? "Monday is about 20 minutes: nine decisions across one night shift, from the front door to the wire. Make the call and see what happens next."
+        : `${next ? `${next.day}${next.title ? `: ${next.title.toLowerCase()}` : ""}. ` : ""}About ${next?.minutes ?? 15} minutes. Make the call and see what happens next.`
       : !mondayDone
         ? "Monday saves as you go. Jump back in and finish the night."
         : next
@@ -71,7 +85,11 @@ export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; m
           : upcoming
             ? `Your next shift, ${upcoming.day}, ${upcoming.state === "later" ? upcoming.note.toLowerCase() : "opens soon"}. We'll email you a link when it does.`
             : "";
-  const cta = !mondayDone ? { href: "/play", label: started ? "Resume Monday" : "Start Monday" } : next ? { href: next.href, label: `Play ${next.day}` } : { href: "/play", label: "Replay Monday" };
+  const cta = !mondayDone
+    ? { href: "/play", label: started ? "Resume Monday" : "Start Monday" }
+    : next
+      ? { href: next.href, label: `Play ${next.day}` }
+      : { href: rows[0]?.href ?? "/play", label: `Replay ${rows[0]?.day ?? "Monday"}` };
 
   return (
     <div className="space-y-6">
@@ -94,6 +112,11 @@ export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; m
             <a href={cta.href} className={`${btn.primary} mt-7 w-full !px-6 !py-3.5 text-[17px] sm:w-auto`}>
               <Play /> {cta.label}
             </a>
+            {drills ? (
+              <a href="/two-minute-drill" className="ml-0 mt-3 block text-sm text-site-mist underline underline-offset-4 sm:ml-5 sm:inline-block">
+                This month's two-minute drill
+              </a>
+            ) : null}
           </div>
           <div className={`items-center gap-5 md:flex-col md:gap-4 ${started ? "flex" : "hidden md:flex"}`}>
             <Gauge value={rows.length ? Math.round((finished / rows.length) * 100) : 0} size={148} sub={`${finished} of ${rows.length} shifts`} label="of your training finished" />
@@ -201,6 +224,8 @@ export function Setup({ onDone }: { onDone: (v: View) => void }) {
   const [kind, setKind] = useState<"partner" | "org">("partner");
   const [name, setName] = useState("");
   const [domain, setDomain] = useState("");
+  // New self-serve teams start on Full Shift unless they pick another package.
+  const [pkg, setPkg] = useState<PackageId>(NEW_TEAM_PACKAGE);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function submit(e: FormEvent) {
@@ -209,7 +234,7 @@ export function Setup({ onDone }: { onDone: (v: View) => void }) {
     setErr(null);
     try {
       if (kind === "org") {
-        const o = await api<{ id: string }>("/api/org", { action: "create", name, domain });
+        const o = await api<{ id: string }>("/api/org", { action: "create", name, domain, package: pkg });
         onDone({ kind: "org", id: o.id, tab: "people" });
       } else {
         // Partner workspaces come from an approved application.
@@ -266,6 +291,13 @@ export function Setup({ onDone }: { onDone: (v: View) => void }) {
               <input id="domain" placeholder="company.com" value={domain} onChange={(e) => setDomain(e.target.value)} className={`mt-2 ${field}`} />
               <p className="mt-2 text-sm text-site-dim">Invites to other domains get a warning first, so nobody outside the company is added by mistake.</p>
             </div>
+            <fieldset>
+              <legend className="text-sm font-semibold">How much time can each person spare a year?</legend>
+              <p className="mt-1 text-sm text-site-dim">You can change this any time on the Training program tab.</p>
+              <div className="mt-3">
+                <PackagePicker value={pkg} onChange={setPkg} compact />
+              </div>
+            </fieldset>
           </>
         ) : (
           <p className="rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3.5 text-[15px] leading-relaxed text-site-mist">
