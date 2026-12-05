@@ -10,7 +10,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { rmSync, openSync, readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { startMocks, CREDS } from "./psa-mocks.mjs";
-import { choicesFor, useSignInLink } from "./e2e-helpers.mjs";
+import { choicesFor, useSignInLink as postSignInLink } from "./e2e-helpers.mjs";
 
 const PORT = Number(process.env.PORT ?? 8866);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -88,7 +88,7 @@ async function signIn(email) {
   const r = await send(`${BASE}/api/auth/request`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ email }) });
   const { devLink } = await r.json();
   // A link's GET only asks "Sign in as …?"; the POST from that page signs in (#86).
-  const { cookie } = await useSignInLink(BASE, devLink.replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+/, BASE));
+  const { cookie } = await postSignInLink(BASE, devLink.replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+/, BASE));
   if (!cookie) throw new Error(`sign-in failed for ${email}`);
   return cookie;
 }

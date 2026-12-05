@@ -2,7 +2,7 @@
 // `KEEP=1 node --experimental-strip-types scripts/psa-e2e.mjs`. Writes PNGs to $OUT (default /home/claude/qa/psa).
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
-import { useSignInLink } from "./e2e-helpers.mjs";
+import { useSignInLink as postSignInLink } from "./e2e-helpers.mjs";
 
 const BASE = process.env.BASE ?? "http://127.0.0.1:8866";
 const OUT = process.env.OUT ?? "/home/claude/qa/psa";
@@ -11,7 +11,7 @@ mkdirSync(OUT, { recursive: true });
 async function cookieFor(email) {
   const r = await fetch(`${BASE}/api/auth/request`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ email }) });
   const { devLink } = await r.json();
-  const { cookie } = await useSignInLink(BASE, devLink.replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+/, BASE));
+  const { cookie } = await postSignInLink(BASE, devLink.replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+/, BASE));
   const [name, value] = cookie.split("=");
   return { name, value, domain: "127.0.0.1", path: "/" };
 }
