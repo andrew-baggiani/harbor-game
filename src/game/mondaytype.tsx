@@ -201,10 +201,10 @@ function openTitle() {
     title: "HARBOR TOWER",
     sub: "FIRST NIGHT · FLOOR 14",
     // In front of the lobby glass, left of the doors: the opening shot frames it beside you, clear of the courier.
-    // On a phone held upright that spot is out of frame, so it stands just above the doors instead.
+    // On a phone held upright that spot is out of frame, so it stands in front of the door glass, below the Harbor sign.
     at: wide
       ? { x: DOOR.x - 3.0, y: 1.55, z: DOOR.z + 1.7 }
-      : { x: DOOR.x, y: 2.9, z: DOOR.z + 1.2 },
+      : { x: DOOR.x, y: 1.95, z: DOOR.z + 1.5 },
     size: wide ? 0.3 : 0.24,
     hold: 3.6,
     ready: () => performance.now() - t0 > 900 && world.fade < 0.2,
