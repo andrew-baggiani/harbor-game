@@ -95,7 +95,7 @@ async function send(url, init) {
   try {
     return await fetch(url, init);
   } catch (err) {
-    if (err?.cause?.code !== "UND_ERR_SOCKET") throw err;
+    if (!["UND_ERR_SOCKET", "EPIPE", "ECONNRESET"].includes(err?.cause?.code)) throw err;
     return fetch(url, init);
   }
 }
