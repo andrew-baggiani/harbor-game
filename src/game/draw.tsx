@@ -1982,7 +1982,9 @@ export function Rig() {
     const focusZ = aerial ? 6 : pivot.z;
     // Remember what you were about to use, then frame it while the choice is up.
     const target = useSpot();
-    const talking = !!useHarbor.getState().talk && focus.phase === "off" && !world.driving && !aerial && world.ride === "idle";
+    // A conversation, or an app that opens without a camera move (the door, the stick, the wire): both are decisions.
+    const deciding = !!useHarbor.getState().talk || (focus.phase !== "off" && focus.target === "");
+    const talking = deciding && !world.driving && !ending && world.ride === "idle";
     if (target && !talking) {
       cine.sx = target.x;
       cine.sy = target.y;
@@ -2022,9 +2024,10 @@ export function Rig() {
     world.camZ = focusZ + (tz - focusZ) * f;
     camera.position.set(world.camX, world.camY + world.rideBob, world.camZ);
     if (ce > 0 && cine.has) {
-      // Turn a third of the way toward the thing you're deciding about (kept a little above it: the panel sits low).
+      // Turn a third of the way toward the thing you're deciding about, aiming a little below it so it sits in the
+      // upper half of the frame, clear of the decision panel at the bottom.
       const w = 0.34 * ce;
-      camera.lookAt(focusX + (cine.sx - focusX) * w, lookY + (cine.sy + 0.25 - lookY) * w, focusZ + (cine.sz - focusZ) * w);
+      camera.lookAt(focusX + (cine.sx - focusX) * w, lookY + (cine.sy - 0.3 - lookY) * w, focusZ + (cine.sz - focusZ) * w);
     } else camera.lookAt(focusX, lookY, focusZ);
     // In the elevator the free camera has nothing to do: cut to the cab's corner, like its security camera,
     // framing you, the doors, the floor readout and the button panel. Ease back to following on the way out.
@@ -2054,16 +2057,14 @@ export function Rig() {
       calmCache ??= reducedMotion();
       const k = calmCache ? 1 : Math.min(1, world.endT / 3.4);
       const e = k * k * (3 - 2 * k);
-      const yawE = endShot.yaw + (calmCache ? 0 : Math.sin(world.endT * 0.09) * 0.14);
-      const ax = 27;
-      const ay = 16;
-      const az = 6;
-      const horizE = 34 * (1 - 0.12 * 0.32);
-      _endPos.set(ax - Math.cos(yawE) * horizE, Math.max(0.55, ay + 0.4 + 0.12 * 34 * 0.95), az - Math.sin(yawE) * horizE);
+      // From the street, looking up at the tower with floor fourteen's lights near the top of the frame; aimed a little
+      // left of it so the tower stands in the right two-thirds, clear of the report on the left.
+      const drift = calmCache ? 0 : Math.sin(world.endT * 0.11);
+      _endPos.set(16 + drift * 1.6, 2.6 + (calmCache ? 0 : Math.sin(world.endT * 0.07) * 0.4), 24 - drift * 0.8);
       _followLook.set(focusX, lookY, focusZ);
       camera.position.lerp(_endPos, e);
-      camera.position.y += Math.sin(Math.PI * e) * 5;
-      _endLook.set(ax, ay - 0.12 * 1.4, az);
+      camera.position.y += Math.sin(Math.PI * e) * 4;
+      _endLook.set(-6, 31, -9);
       _followLook.lerp(_endLook, e);
       camera.lookAt(_followLook);
       endShot.k = e;
