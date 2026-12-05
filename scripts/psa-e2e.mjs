@@ -114,7 +114,7 @@ async function portal(cookie, path, body) {
   }
   return { status: r.status, json, text };
 }
-const mock = async (base, path, body) => (await fetch(`${base}/__mock/${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) })).json();
+const mock = async (base, path, body) => (await send(`${base}/__mock/${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) })).json();
 const psa = (cookie, partnerId, action, extra = {}) => portal(cookie, "/api/psa", { action, partnerId, ...extra });
 const tick = async () => {
   sql("DELETE FROM api_state WHERE k = 'overdue_scan'");

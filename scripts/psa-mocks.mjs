@@ -76,6 +76,7 @@ function server(name, port, handler) {
       }
     });
   });
+  srv.keepAliveTimeout = 120_000;
   return new Promise((resolve) => srv.listen(port, "127.0.0.1", () => resolve({ name, port, close: () => srv.close() })));
 }
 
