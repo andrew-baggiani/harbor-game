@@ -94,7 +94,7 @@ export function KitPage({ current, title, fit, lede, children, wide = false, act
       <main id="main" className="mx-auto max-w-[1320px] px-5 pb-14 pt-3 sm:px-6 sm:pb-28 sm:pt-6 md:px-10 lg:pt-10">
         <div className="no-print">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:gap-3">
-            <a href="/ai-security" className={`btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-site-mist transition hover:bg-white/[0.06] hover:text-site-paper -ml-2`}>
+            <a href="/ai-security" className={`btn inline-flex items-center gap-1.5 rounded-lg max-sm:min-h-[44px] px-2.5 py-1.5 text-sm font-semibold text-site-mist transition hover:bg-white/[0.06] hover:text-site-paper -ml-2`}>
               <Back size={16} /> AI security field manual
             </a>
             <KitSwitch current={current} />
@@ -136,7 +136,7 @@ function KitSwitch({ current }: { current: string }) {
             key={k.href}
             href={k.href}
             aria-current={on ? "page" : undefined}
-            className={`hud inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-2.5 py-1.5 text-[12.5px] transition ${on ? "bg-site-violet/20 text-site-paper ring-1 ring-inset ring-site-violet/50" : "text-site-mist hover:bg-white/[0.05] hover:text-site-paper"}`}
+            className={`hud inline-flex shrink-0 items-center rounded-lg max-sm:min-h-[44px] px-2.5 py-1.5 text-[12.5px] transition ${on ? "bg-site-violet/20 text-site-paper ring-1 ring-inset ring-site-violet/50" : "text-site-mist hover:bg-white/[0.05] hover:text-site-paper"}`}
           >
             <span className="mr-1.5 text-[#e3c48e]">{k.code}</span>
             {k.label}
@@ -256,7 +256,7 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
           role="radio"
           aria-checked={value === k}
           onClick={() => onChange(k)}
-          className={`min-h-[44px] rounded-xl px-3.5 py-2 text-[14.5px] font-semibold ring-1 ring-inset transition ${value === k ? "bg-site-violet/20 text-site-paper ring-site-violet/70" : "text-site-mist ring-white/10 hover:text-site-paper hover:ring-white/25"}`}
+          className={`rounded-xl px-3.5 py-2 text-[14.5px] max-sm:min-h-[44px] font-semibold ring-1 ring-inset transition ${value === k ? "bg-site-violet/20 text-site-paper ring-site-violet/70" : "text-site-mist ring-white/10 hover:text-site-paper hover:ring-white/25"}`}
         >
           {l}
         </button>
@@ -267,7 +267,7 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
 
 export function Box({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl px-2 py-2.5 transition hover:bg-white/[0.03]">
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2 transition max-sm:min-h-[44px] max-sm:py-2.5 hover:bg-white/[0.03]">
       <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span
         aria-hidden="true"
