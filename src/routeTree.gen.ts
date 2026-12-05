@@ -49,6 +49,7 @@ import { Route as ApiActivityRouteImport } from './routes/api/activity'
 import { Route as ApiBillingRouteImport } from './routes/api/billing'
 import { Route as ApiBrandRouteImport } from './routes/api/brand'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiConfirmRouteImport } from './routes/api/confirm'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiEvidenceRouteImport } from './routes/api/evidence'
 import { Route as ApiExportRouteImport } from './routes/api/export'
@@ -56,11 +57,11 @@ import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
 import { Route as ApiLeaderboardRouteImport } from './routes/api/leaderboard'
 import { Route as ApiLeadsRouteImport } from './routes/api/leads'
 import { Route as ApiMeRouteImport } from './routes/api/me'
+import { Route as ApiMembershipsRouteImport } from './routes/api/memberships'
 import { Route as ApiOrgRouteImport } from './routes/api/org'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiPartnerRouteImport } from './routes/api/partner'
 import { Route as ApiSpotsRouteImport } from './routes/api/spots'
-import { Route as ApiVoicesRouteImport } from './routes/api/voices'
 import { Route as ApiWorldRouteImport } from './routes/api/world'
 import { Route as CourseShiftIdRouteImport } from './routes/course.$shiftId'
 import { Route as DrillsIndexRouteImport } from './routes/drills.index'
@@ -84,6 +85,8 @@ import { Route as ApiAuthRequestRouteImport } from './routes/api/auth.request'
 import { Route as ApiAuthSignoutRouteImport } from './routes/api/auth.signout'
 import { Route as ApiAuthVerifyRouteImport } from './routes/api/auth.verify'
 import { Route as ApiOauthConsentRouteImport } from './routes/api/oauth.consent'
+import { Route as ApiOwnerLeadsRouteImport } from './routes/api/owner_.leads'
+import { Route as ApiOwnerVoicesRouteImport } from './routes/api/owner_.voices'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe.webhook'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiAuthOauthCallbackRouteImport } from './routes/api/auth.oauth.callback'
@@ -291,6 +294,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiConfirmRoute = ApiConfirmRouteImport.update({
+  id: '/api/confirm',
+  path: '/api/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiEventsRoute = ApiEventsRouteImport.update({
   id: '/api/events',
   path: '/api/events',
@@ -326,6 +334,11 @@ const ApiMeRoute = ApiMeRouteImport.update({
   path: '/api/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMembershipsRoute = ApiMembershipsRouteImport.update({
+  id: '/api/memberships',
+  path: '/api/memberships',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOrgRoute = ApiOrgRouteImport.update({
   id: '/api/org',
   path: '/api/org',
@@ -344,11 +357,6 @@ const ApiPartnerRoute = ApiPartnerRouteImport.update({
 const ApiSpotsRoute = ApiSpotsRouteImport.update({
   id: '/api/spots',
   path: '/api/spots',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiVoicesRoute = ApiVoicesRouteImport.update({
-  id: '/api/voices',
-  path: '/api/voices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWorldRoute = ApiWorldRouteImport.update({
@@ -467,6 +475,16 @@ const ApiOauthConsentRoute = ApiOauthConsentRouteImport.update({
   path: '/api/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOwnerLeadsRoute = ApiOwnerLeadsRouteImport.update({
+  id: '/api/owner_/leads',
+  path: '/api/owner/leads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOwnerVoicesRoute = ApiOwnerVoicesRouteImport.update({
+  id: '/api/owner_/voices',
+  path: '/api/owner/voices',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   id: '/api/stripe/webhook',
   path: '/api/stripe/webhook',
@@ -528,6 +546,7 @@ export interface FileRoutesByFullPath {
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/confirm': typeof ApiConfirmRoute
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
@@ -535,11 +554,11 @@ export interface FileRoutesByFullPath {
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
+  '/api/memberships': typeof ApiMembershipsRoute
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/spots': typeof ApiSpotsRoute
-  '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
@@ -564,6 +583,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/oauth/consent': typeof ApiOauthConsentRoute
+  '/api/owner/leads': typeof ApiOwnerLeadsRoute
+  '/api/owner/voices': typeof ApiOwnerVoicesRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -607,6 +628,7 @@ export interface FileRoutesByTo {
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/confirm': typeof ApiConfirmRoute
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
@@ -614,11 +636,11 @@ export interface FileRoutesByTo {
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
+  '/api/memberships': typeof ApiMembershipsRoute
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/spots': typeof ApiSpotsRoute
-  '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
@@ -643,6 +665,8 @@ export interface FileRoutesByTo {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/oauth/consent': typeof ApiOauthConsentRoute
+  '/api/owner/leads': typeof ApiOwnerLeadsRoute
+  '/api/owner/voices': typeof ApiOwnerVoicesRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -689,6 +713,7 @@ export interface FileRoutesById {
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/confirm': typeof ApiConfirmRoute
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
@@ -696,11 +721,11 @@ export interface FileRoutesById {
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
+  '/api/memberships': typeof ApiMembershipsRoute
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
   '/api/spots': typeof ApiSpotsRoute
-  '/api/voices': typeof ApiVoicesRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
   '/drills/$drillId': typeof DrillsDrillIdRoute
@@ -725,6 +750,8 @@ export interface FileRoutesById {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/oauth/consent': typeof ApiOauthConsentRoute
+  '/api/owner_/leads': typeof ApiOwnerLeadsRoute
+  '/api/owner_/voices': typeof ApiOwnerVoicesRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -772,6 +799,7 @@ export interface FileRouteTypes {
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
+    | '/api/confirm'
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
@@ -779,11 +807,11 @@ export interface FileRouteTypes {
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
+    | '/api/memberships'
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
     | '/api/spots'
-    | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
     | '/drills/$drillId'
@@ -808,6 +836,8 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/oauth/consent'
+    | '/api/owner/leads'
+    | '/api/owner/voices'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -851,6 +881,7 @@ export interface FileRouteTypes {
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
+    | '/api/confirm'
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
@@ -858,11 +889,11 @@ export interface FileRouteTypes {
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
+    | '/api/memberships'
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
     | '/api/spots'
-    | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
     | '/drills/$drillId'
@@ -887,6 +918,8 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/oauth/consent'
+    | '/api/owner/leads'
+    | '/api/owner/voices'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -932,6 +965,7 @@ export interface FileRouteTypes {
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
+    | '/api/confirm'
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
@@ -939,11 +973,11 @@ export interface FileRouteTypes {
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
+    | '/api/memberships'
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
     | '/api/spots'
-    | '/api/voices'
     | '/api/world'
     | '/course/$shiftId'
     | '/drills/$drillId'
@@ -968,6 +1002,8 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/oauth/consent'
+    | '/api/owner_/leads'
+    | '/api/owner_/voices'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -1014,6 +1050,7 @@ export interface RootRouteChildren {
   ApiBillingRoute: typeof ApiBillingRoute
   ApiBrandRoute: typeof ApiBrandRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiConfirmRoute: typeof ApiConfirmRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiEvidenceRoute: typeof ApiEvidenceRoute
   ApiExportRoute: typeof ApiExportRoute
@@ -1021,11 +1058,11 @@ export interface RootRouteChildren {
   ApiLeaderboardRoute: typeof ApiLeaderboardRoute
   ApiLeadsRoute: typeof ApiLeadsRoute
   ApiMeRoute: typeof ApiMeRoute
+  ApiMembershipsRoute: typeof ApiMembershipsRoute
   ApiOrgRoute: typeof ApiOrgRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
   ApiPartnerRoute: typeof ApiPartnerRoute
   ApiSpotsRoute: typeof ApiSpotsRoute
-  ApiVoicesRoute: typeof ApiVoicesRoute
   ApiWorldRoute: typeof ApiWorldRoute
   CourseShiftIdRoute: typeof CourseShiftIdRoute
   LabCastRoute: typeof LabCastRoute
@@ -1045,6 +1082,8 @@ export interface RootRouteChildren {
   ApiAuthSignoutRoute: typeof ApiAuthSignoutRoute
   ApiAuthVerifyRoute: typeof ApiAuthVerifyRoute
   ApiOauthConsentRoute: typeof ApiOauthConsentRoute
+  ApiOwnerLeadsRoute: typeof ApiOwnerLeadsRoute
+  ApiOwnerVoicesRoute: typeof ApiOwnerVoicesRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiAuthOauthCallbackRoute: typeof ApiAuthOauthCallbackRoute
@@ -1333,6 +1372,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/confirm': {
+      id: '/api/confirm'
+      path: '/api/confirm'
+      fullPath: '/api/confirm'
+      preLoaderRoute: typeof ApiConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/events': {
       id: '/api/events'
       path: '/api/events'
@@ -1382,6 +1428,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/memberships': {
+      id: '/api/memberships'
+      path: '/api/memberships'
+      fullPath: '/api/memberships'
+      preLoaderRoute: typeof ApiMembershipsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/org': {
       id: '/api/org'
       path: '/api/org'
@@ -1408,13 +1461,6 @@ declare module '@tanstack/react-router' {
       path: '/api/spots'
       fullPath: '/api/spots'
       preLoaderRoute: typeof ApiSpotsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/voices': {
-      id: '/api/voices'
-      path: '/api/voices'
-      fullPath: '/api/voices'
-      preLoaderRoute: typeof ApiVoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/world': {
@@ -1578,6 +1624,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/owner_/leads': {
+      id: '/api/owner_/leads'
+      path: '/api/owner/leads'
+      fullPath: '/api/owner/leads'
+      preLoaderRoute: typeof ApiOwnerLeadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/owner_/voices': {
+      id: '/api/owner_/voices'
+      path: '/api/owner/voices'
+      fullPath: '/api/owner/voices'
+      preLoaderRoute: typeof ApiOwnerVoicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/stripe/webhook': {
       id: '/api/stripe/webhook'
       path: '/api/stripe/webhook'
@@ -1691,6 +1751,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBillingRoute: ApiBillingRoute,
   ApiBrandRoute: ApiBrandRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiConfirmRoute: ApiConfirmRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiEvidenceRoute: ApiEvidenceRoute,
   ApiExportRoute: ApiExportRoute,
@@ -1698,11 +1759,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLeaderboardRoute: ApiLeaderboardRoute,
   ApiLeadsRoute: ApiLeadsRoute,
   ApiMeRoute: ApiMeRoute,
+  ApiMembershipsRoute: ApiMembershipsRoute,
   ApiOrgRoute: ApiOrgRoute,
   ApiOwnerRoute: ApiOwnerRoute,
   ApiPartnerRoute: ApiPartnerRoute,
   ApiSpotsRoute: ApiSpotsRoute,
-  ApiVoicesRoute: ApiVoicesRoute,
   ApiWorldRoute: ApiWorldRoute,
   CourseShiftIdRoute: CourseShiftIdRoute,
   LabCastRoute: LabCastRoute,
@@ -1722,6 +1783,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSignoutRoute: ApiAuthSignoutRoute,
   ApiAuthVerifyRoute: ApiAuthVerifyRoute,
   ApiOauthConsentRoute: ApiOauthConsentRoute,
+  ApiOwnerLeadsRoute: ApiOwnerLeadsRoute,
+  ApiOwnerVoicesRoute: ApiOwnerVoicesRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiAuthOauthCallbackRoute: ApiAuthOauthCallbackRoute,

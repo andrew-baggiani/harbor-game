@@ -3,6 +3,7 @@ Allow: /
 Disallow: /portal
 Disallow: /leads
 Disallow: /admin
+Disallow: /owner
 Disallow: /evidence
 Disallow: /api/
 Disallow: /login

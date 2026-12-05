@@ -15,6 +15,7 @@ import { bearerToken, decodeCursor, encodeCursor, hasScope, keyInQuery, maskKey,
 import { clientSummaries, iso, keyAccess, ownedOrg, ownedOrgIds, peopleOf, progressOf, totalLearners, usageOf } from "@/server/api/data";
 import { API_VERSION, listEndpoints, recentDeliveries } from "@/server/api/webhooks";
 import { lazyTick } from "@/server/api/events";
+import { ipKey, peek, take } from "@/server/ratelimit";
 
 type ErrorType = "invalid_request" | "authentication_required" | "invalid_api_key" | "insufficient_scope" | "not_found" | "method_not_allowed" | "rate_limited" | "server_error" | "unavailable";
 
@@ -175,7 +176,7 @@ async function evidenceJson(ctx: Ctx, id: string) {
     totals: pack.totals,
     package: packageJson(pack),
     phishing_and_email_fraud: phishingJson(pack),
-    people: (await hideRows(hiderFor(ctx.key), pack.people)).map((p) => ({ ...p, last_activity_at: iso(p.lastActive), lastActive: undefined })),
+    people: (await hideRows(hiderFor(ctx.key), pack.people)).map((p) => ({ ...p, last_activity_at: iso(p.lastActive), lastActive: undefined, shift_decisions: p.shiftDecisions, shiftDecisions: undefined })),
     scenarios: pack.scenarios,
     controls: pack.controls,
   };
@@ -257,7 +258,11 @@ export async function handleV1(request: Request): Promise<Response> {
     const token = bearerToken(request.headers.get("authorization"));
     if (!token)
       return fail(new ApiError(401, "authentication_required", "Send your API key as Authorization: Bearer drc_live_..."), { "www-authenticate": 'Bearer realm="Dry Run Cyber API"' });
+    // Failed key checks are limited per network, so nobody can hammer the key lookup (keys themselves are unguessable).
+    const badKeys = { key: `v1:badkey:${await ipKey(request)}`, limit: 60, seconds: 600 };
+    if ((await peek(db, badKeys)) >= badKeys.limit) return fail(new ApiError(429, "rate_limited", "Too many requests with invalid API keys from here. Try again in a few minutes."), { "retry-after": "600" });
     const key = await authenticateKey(db, token);
+    if (!key) await take(db, [badKeys]);
     if (!key) return fail(new ApiError(401, "invalid_api_key", "That API key isn't valid or has been revoked."), { "www-authenticate": 'Bearer realm="Dry Run Cyber API", error="invalid_token"' });
     const rl = await rateLimit(db, key.id);
     const rate = { "x-ratelimit-limit": String(rl.limit), "x-ratelimit-remaining": String(rl.remaining), "x-ratelimit-reset": String(rl.resetAt) };

@@ -610,7 +610,10 @@ function People({
                   <Avatar name={name} size={36} />
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{name}</div>
-                    <div className="truncate text-[13px] text-site-dim">{p.email}</div>
+                    <div className="truncate text-[13px] text-site-dim">
+                      {p.email}
+                      {p.pending ? <span className="ml-2 text-site-mist">· Invited, hasn't accepted yet</span> : null}
+                    </div>
                   </div>
                 </div>
                 <div className="[grid-area:dots] md:self-center">

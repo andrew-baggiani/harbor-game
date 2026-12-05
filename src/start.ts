@@ -1,10 +1,10 @@
 import { createMiddleware, createStart } from "@tanstack/react-start";
 import { auditApiAction } from "@/server/audit";
+import { contentSecurityPolicy } from "@/lib/csp";
 
 /**
  * Security headers on every response the Worker renders (pages and API). Static files get theirs from
- * public/_headers. No script-source policy yet: these directives only lock down framing, plugins, base
- * URLs and where forms may post, so nothing on the site can break.
+ * public/_headers. The CSP includes a strict script-src (src/lib/csp.ts).
  */
 const HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -13,8 +13,8 @@ const HEADERS: Record<string, string> = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
   "Cross-Origin-Opener-Policy": "same-origin",
-  "Content-Security-Policy":
-    "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
+  // Pages replace this with the same policy plus a per-request script nonce (src/router.tsx, src/lib/csp.ts).
+  "Content-Security-Policy": contentSecurityPolicy(),
 };
 
 const securityHeaders = createMiddleware({ type: "request" }).server(async ({ next }) => {

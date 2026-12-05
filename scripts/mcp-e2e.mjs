@@ -13,6 +13,7 @@
 // tools/call exchange; KEYS=path writes the keys (local only) for the SDK check.
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
+import { choicesFor, useSignInLink, wranglerArgs } from "./e2e-helpers.mjs";
 
 const BASE = process.env.BASE ?? "http://127.0.0.1:8877";
 const PERSIST = process.env.PERSIST ?? "/tmp/wst-mcp";
@@ -26,7 +27,8 @@ function check(name, ok, detail = "") {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function sql(command) {
-  const out = execFileSync("npx", ["wrangler", "d1", "execute", "dryrun-portal", "--local", "--persist-to", PERSIST, "-c", ".output/server/wrangler.json", "--json", "--command", command], {
+  const [bin, args] = wranglerArgs("d1", "execute", "dryrun-portal", "--local", "--persist-to", PERSIST, "-c", process.env.WRANGLER_CONFIG ?? ".output/server/wrangler.json", "--json", "--command", command);
+  const out = execFileSync(bin, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   });
@@ -38,8 +40,7 @@ function sql(command) {
 async function signIn(email) {
   const r = await fetch(`${BASE}/api/auth/request`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
   const { devLink } = await r.json();
-  const v = await fetch(devLink.replace(/^http:\/\/localhost:\d+/, BASE), { redirect: "manual" });
-  return v.headers.get("set-cookie").split(";")[0];
+  return (await useSignInLink(BASE, devLink)).cookie;
 }
 async function portal(cookie, path, body) {
   const r = await fetch(`${BASE}${path}`, {
@@ -129,7 +130,10 @@ async function learner(email, orgId, name, choices, shifts = []) {
     if (r.status !== 200) check(`seed decision ${email} ${c}`, false, r.text);
   }
   for (const shift of shifts) {
-    const r = await portal(s, "/api/events", { runId: `mcp-run-${String(++run).padStart(4, "0")}`, complete: true, shift });
+    // A completion needs every decision of its shift in the same run.
+    const runId = `mcp-run-${String(++run).padStart(4, "0")}`;
+    for (const choiceId of choicesFor(shift)) await portal(s, "/api/events", { runId, choiceId });
+    const r = await portal(s, "/api/events", { runId, complete: true, shift });
     if (r.status !== 200) check(`seed shift ${email} ${shift}`, false, r.text);
   }
 }
@@ -215,7 +219,8 @@ check("training_risk all clients: MFA/sign-in, payment fraud and USB topics with
 check("training_risk all clients: no other tenant's people", !trAll.text.includes("harrowdental") && !trAll.text.includes("bayfieldvet") && !trAll.text.includes("Harrow Front Desk"));
 
 const ev = await record("Pull the evidence summary for Pinecrest Credit Union", keyA, "evidence_summary", { client: "Pinecrest Credit Union" });
-check("evidence_summary: totals and API links, no PDF", ev.data?.totals?.decisions === 2 && ev.data.links.evidence_pack_json.endsWith(`/api/v1/clients/${pinecrest.id}/evidence/pack`) && !ev.text.includes("%PDF"), ev.text.slice(0, 300));
+// 2 seeded decisions plus the 9 Monday decisions behind Ana's completion (a completion now needs them all).
+check("evidence_summary: totals and API links, no PDF", ev.data?.totals?.decisions === 11 && ev.data.links.evidence_pack_json.endsWith(`/api/v1/clients/${pinecrest.id}/evidence/pack`) && !ev.text.includes("%PDF"), ev.text.slice(0, 300));
 const packUrl = ev.data.links.evidence_pack_json.replace(/^https?:\/\/[^/]+/, BASE);
 const pack = await fetch(packUrl, { headers: { authorization: `Bearer ${keyA}` } });
 check("the evidence link works with the same key over the REST API", pack.status === 200 && (await pack.json()).object === "evidence_pack");
