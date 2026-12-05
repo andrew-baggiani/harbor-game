@@ -290,7 +290,7 @@ export function CourseRunner({ course, onExit, onGame }: { course: Course; onExi
 
   const decided = (c: StepChoice) => {
     const step = course.steps[index]!;
-    logDecision(c.id);
+    logDecision(c.id, course.id);
     const p = { ...picked, [step.id]: c.id };
     setPicked(p);
     const next = index + 1;

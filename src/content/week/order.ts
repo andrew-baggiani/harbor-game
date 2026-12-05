@@ -19,6 +19,8 @@ const DAY_NAME: Record<string, string> = {
   sunday: "Sunday",
   ai: "AI at work",
   agents: "AI agents",
+  "monday-express": "Monday Express",
+  newhire: "New-hire shift",
 };
 
 export function shiftName(id: string): string {
@@ -59,6 +61,10 @@ export const MINUTES: Record<string, number> = {
   sunday: 2,
   ai: 18,
   agents: 16,
+  // Packages (src/content/week/packages.ts): Monday Express is five of Monday's nine decisions with a short walk;
+  // the new-hire shift is four week beats.
+  "monday-express": 15,
+  newhire: 10,
   "track-admin": 12,
   "track-finance": 10,
   "track-helpdesk": 10,

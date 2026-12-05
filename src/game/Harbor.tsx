@@ -42,6 +42,7 @@ import { keys, useHarbor, world, fleet } from "@/game/state";
 import { ShareButton } from "@/components/share-button";
 import { OrgBoard } from "@/game/OrgBoard";
 import { checkLearner } from "@/game/telemetry";
+import { beatInCut, isExpress, setCut, type Cut } from "@/game/cut";
 
 function LoadBar() {
   const { active, progress } = useProgress();
@@ -62,10 +63,14 @@ function LoadBar() {
 export function Harbor({
   callsign,
   onDone,
+  cut = "full",
 }: {
   callsign: string;
   onDone: (score: number, clean: boolean) => void;
+  /** "express": Monday Express, five of Monday's beats (src/game/cut.ts). Set before the story resets. */
+  cut?: Cut;
 }) {
+  setCut(cut);
   const quality = useQuality();
   const lookDrag = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => stopVoices, []);
@@ -547,17 +552,22 @@ function Hud({
   const clock = hhmm(minute);
   const scored = scoreOf(flags);
   const lines = reportLines(flags);
-  const steps = [
-    ["Door", flags.door],
-    ["Mail", flags.mail],
-    ["Send", flags.misdirect],
-    ["Phone", flags.phone],
-    ["Sign-in", flags.signin],
-    ["USB", flags.usb],
-    ["Updates", flags.updates],
-    ["Wire", flags.wire],
-    ["Desk", flags.cleandesk],
-  ] as const;
+  const steps = (
+    [
+      ["Door", flags.door, "door"],
+      ["Mail", flags.mail, "mail"],
+      ["Send", flags.misdirect, "misdirect"],
+      ["Phone", flags.phone, "phone"],
+      ["Sign-in", flags.signin, "signin"],
+      ["USB", flags.usb, "usb"],
+      ["Updates", flags.updates, "updates"],
+      ["Wire", flags.wire, "maya"],
+      ["Desk", flags.cleandesk, "cleandesk"],
+    ] as const
+  )
+    .filter(([, , b]) => beatInCut(b))
+    .map(([name, done]) => [name, done] as const);
+  const dayName = isExpress() ? "Monday Express" : "Monday";
 
   if (boot) return <TitleScreen />;
 
@@ -572,7 +582,7 @@ function Hud({
       >
         <div className="flex items-baseline justify-between gap-3">
           <p className="font-game text-[11px] tracking-[0.26em] text-[#c4a574] uppercase">
-            Monday <span className="text-[#c4a574]/50">·</span> {callsign || "Harbor"}
+            {dayName} <span className="text-[#c4a574]/50">·</span> {callsign || "Harbor"}
           </p>
           <p className="font-game text-sm tracking-[0.08em] tabular-nums text-[#d9d4c8]">{clock}</p>
         </div>
@@ -741,7 +751,7 @@ function Hud({
             <div className="p-6 md:p-8">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="font-game text-[11px] tracking-[0.28em] text-[#c4a574] uppercase">
-                  Monday <span className="text-[#c4a574]/50">·</span> Shift filed
+                  {dayName} <span className="text-[#c4a574]/50">·</span> Shift filed
                 </p>
                 <p className="font-game text-sm tracking-[0.08em] tabular-nums text-[#a8a59c]">{clock}</p>
               </div>
@@ -839,7 +849,7 @@ function Hud({
                 <ShareButton
                   label="Share the night"
                   title={`${callsign} · Harbor`}
-                  text={`Harbor Monday — ${scored.title}. ${scored.score}.`}
+                  text={`Harbor ${dayName} — ${scored.title}. ${scored.score}.`}
                   path={nightPath(flags)}
                 />
                 <button
@@ -859,7 +869,7 @@ function Hud({
                     useHarbor.getState().setBoot(false);
                   }}
                 >
-                  Play Monday again
+                  Play {dayName} again
                 </button>
               </div>
             </div>
@@ -870,7 +880,7 @@ function Hud({
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#07090e]/70 p-4 backdrop-blur-[2px]">
           <div className="w-full max-w-xs border border-white/10 bg-[#0c0d0f] p-6">
             <p className="text-[10px] tracking-[0.24em] text-[#c4a574]">PAUSED</p>
-            <p className="mt-2 font-display text-4xl">Monday</p>
+            <p className="mt-2 font-display text-4xl">{dayName}</p>
             <p className="mt-2 text-sm text-[#a8a59c]">
               Progress is saved. Time paused doesn't count.
             </p>
@@ -885,7 +895,7 @@ function Hud({
               <CameraToggle />
               <ChangeCharacter className="flex min-h-12 items-center justify-between border-b border-white/10 text-left" />
               <a
-                href="/course/monday"
+                href={isExpress() ? "/course/monday-express" : "/course/monday"}
                 className="flex min-h-12 items-center justify-between border-b border-white/10"
               >
                 <span>Switch to click-through</span>
@@ -930,7 +940,8 @@ function SkipWalk({ beat }: { beat: string }) {
     const id = window.setInterval(() => {
       const to = skipTarget();
       const far = to ? Math.hypot(world.px - to.x, (world.py - to.y) * 0.5, world.pz - to.z) > 4.5 : false;
-      const waited = performance.now() - since.current.t > 6000;
+      // Monday Express keeps the walk short: the offer comes up almost straight away.
+      const waited = performance.now() - since.current.t > (isExpress() ? 1200 : 6000);
       setShow(!!to && far && waited && !focusActive() && !world.driving);
     }, 300);
     return () => window.clearInterval(id);

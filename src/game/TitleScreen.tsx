@@ -1,4 +1,5 @@
 import { readMondaySave, restoreMonday } from "@/game/mondaySave";
+import { cutSaveKey, isExpress } from "@/game/cut";
 import { ago, clearSave } from "@/game/save";
 import { Briefing, needsBriefing } from "@/game/Briefing";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -98,9 +99,9 @@ export function TitleScreen() {
     ...(saved ? [{ label: "Continue", note: `Saved ${ago(saved.savedAt)}`, act: cont }] : []),
     {
       label: saved ? "Start over" : "Start shift",
-      note: "Monday · night 1",
+      note: isExpress() ? "Monday Express · 5 decisions" : "Monday · night 1",
       act: () => {
-        if (saved) clearSave("monday");
+        if (saved) clearSave(cutSaveKey());
         start();
       },
     },
@@ -161,7 +162,7 @@ export function TitleScreen() {
           {panel === "main" && (
             <>
               <p className="font-game text-sm font-semibold tracking-[0.3em]" style={{ color: GOLD }}>
-                DRY RUN CYBER · WEEK 1 · MONDAY
+                {isExpress() ? "DRY RUN CYBER · MONDAY EXPRESS · ABOUT 15 MINUTES" : "DRY RUN CYBER · WEEK 1 · MONDAY"}
               </p>
               <h1 className="mt-1 font-game text-7xl leading-[0.86] font-bold uppercase md:text-[6.5rem]">
                 The night

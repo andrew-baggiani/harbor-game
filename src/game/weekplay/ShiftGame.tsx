@@ -600,7 +600,7 @@ export function ShiftGame({
     const id = beat.scenario.id;
     pickedAt.current[id] = timing.current.onTask + timing.current.exploring;
     setPicked((p) => ({ ...p, [id]: choice }));
-    logDecision(choice.id);
+    logDecision(choice.id, shift.id);
     if (!choice.ok) floorMood.slips += 1;
     {
       // The call lands where it was made, once the panel has closed (or in front of you if the next beat is elsewhere).

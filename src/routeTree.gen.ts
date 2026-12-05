@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CardRouteImport } from './routes/card'
-import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as CoverageRouteImport } from './routes/coverage'
 import { Route as DevelopersRouteImport } from './routes/developers'
 import { Route as DrillsRouteImport } from './routes/drills'
@@ -35,8 +34,7 @@ import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SampleRecordRouteImport } from './routes/sample-record'
 import { Route as ShiftRouteImport } from './routes/shift'
 import { Route as TermsRouteImport } from './routes/terms'
-import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known/oauth-authorization-server'
-import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known/oauth-protected-resource'
+import { Route as TwoMinuteDrillRouteImport } from './routes/two-minute-drill'
 import { Route as AdminVoicesRouteImport } from './routes/admin.voices'
 import { Route as AiSecurityIndexRouteImport } from './routes/ai-security/index'
 import { Route as AiSecurityAssessmentRouteImport } from './routes/ai-security/assessment'
@@ -69,20 +67,14 @@ import { Route as LabLineupRouteImport } from './routes/lab.lineup'
 import { Route as LabMailRouteImport } from './routes/lab.mail'
 import { Route as LabScreensRouteImport } from './routes/lab.screens'
 import { Route as LessonLessonIdRouteImport } from './routes/lesson.$lessonId'
-import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
-import { Route as OauthRegisterRouteImport } from './routes/oauth.register'
-import { Route as OauthRevokeRouteImport } from './routes/oauth.revoke'
-import { Route as OauthTokenRouteImport } from './routes/oauth.token'
 import { Route as PathIndexRouteImport } from './routes/path.index'
 import { Route as PathModuleIdRouteImport } from './routes/path.$moduleId'
 import { Route as WeekIndexRouteImport } from './routes/week.index'
 import { Route as WeekShiftIdRouteImport } from './routes/week.$shiftId'
-import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known/oauth-protected-resource.mcp'
 import { Route as ApiAuthProvidersRouteImport } from './routes/api/auth.providers'
 import { Route as ApiAuthRequestRouteImport } from './routes/api/auth.request'
 import { Route as ApiAuthSignoutRouteImport } from './routes/api/auth.signout'
 import { Route as ApiAuthVerifyRouteImport } from './routes/api/auth.verify'
-import { Route as ApiOauthConsentRouteImport } from './routes/api/oauth.consent'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe.webhook'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiAuthOauthCallbackRouteImport } from './routes/api/auth.oauth.callback'
@@ -96,11 +88,6 @@ const IndexRoute = IndexRouteImport.update({
 const CardRoute = CardRouteImport.update({
   id: '/card',
   path: '/card',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConnectRoute = ConnectRouteImport.update({
-  id: '/connect',
-  path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CoverageRoute = CoverageRouteImport.update({
@@ -218,18 +205,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DotwellKnownOauthAuthorizationServerRoute =
-  DotwellKnownOauthAuthorizationServerRouteImport.update({
-    id: '/.well-known/oauth-authorization-server',
-    path: '/.well-known/oauth-authorization-server',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const DotwellKnownOauthProtectedResourceRoute =
-  DotwellKnownOauthProtectedResourceRouteImport.update({
-    id: '/.well-known/oauth-protected-resource',
-    path: '/.well-known/oauth-protected-resource',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const TwoMinuteDrillRoute = TwoMinuteDrillRouteImport.update({
+  id: '/two-minute-drill',
+  path: '/two-minute-drill',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminVoicesRoute = AdminVoicesRouteImport.update({
   id: '/admin/voices',
   path: '/admin/voices',
@@ -390,26 +370,6 @@ const LessonLessonIdRoute = LessonLessonIdRouteImport.update({
   path: '/lesson/$lessonId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
-  id: '/oauth/authorize',
-  path: '/oauth/authorize',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OauthRegisterRoute = OauthRegisterRouteImport.update({
-  id: '/oauth/register',
-  path: '/oauth/register',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OauthRevokeRoute = OauthRevokeRouteImport.update({
-  id: '/oauth/revoke',
-  path: '/oauth/revoke',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OauthTokenRoute = OauthTokenRouteImport.update({
-  id: '/oauth/token',
-  path: '/oauth/token',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PathIndexRoute = PathIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -430,12 +390,6 @@ const WeekShiftIdRoute = WeekShiftIdRouteImport.update({
   path: '/week/$shiftId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DotwellKnownOauthProtectedResourceMcpRoute =
-  DotwellKnownOauthProtectedResourceMcpRouteImport.update({
-    id: '/mcp',
-    path: '/mcp',
-    getParentRoute: () => DotwellKnownOauthProtectedResourceRoute,
-  } as any)
 const ApiAuthProvidersRoute = ApiAuthProvidersRouteImport.update({
   id: '/api/auth/providers',
   path: '/api/auth/providers',
@@ -454,11 +408,6 @@ const ApiAuthSignoutRoute = ApiAuthSignoutRouteImport.update({
 const ApiAuthVerifyRoute = ApiAuthVerifyRouteImport.update({
   id: '/api/auth/verify',
   path: '/api/auth/verify',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiOauthConsentRoute = ApiOauthConsentRouteImport.update({
-  id: '/api/oauth/consent',
-  path: '/api/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
@@ -485,7 +434,6 @@ const ApiAuthOauthStartRoute = ApiAuthOauthStartRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/card': typeof CardRoute
-  '/connect': typeof ConnectRoute
   '/coverage': typeof CoverageRoute
   '/developers': typeof DevelopersRoute
   '/drills': typeof DrillsRouteWithChildren
@@ -509,8 +457,7 @@ export interface FileRoutesByFullPath {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
-  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
-  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/admin/voices': typeof AdminVoicesRoute
   '/ai-security/assessment': typeof AiSecurityAssessmentRoute
   '/ai-security/handout': typeof AiSecurityHandoutRoute
@@ -541,22 +488,16 @@ export interface FileRoutesByFullPath {
   '/lab/mail': typeof LabMailRoute
   '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
-  '/oauth/authorize': typeof OauthAuthorizeRoute
-  '/oauth/register': typeof OauthRegisterRoute
-  '/oauth/revoke': typeof OauthRevokeRoute
-  '/oauth/token': typeof OauthTokenRoute
   '/path/$moduleId': typeof PathModuleIdRoute
   '/week/$shiftId': typeof WeekShiftIdRoute
   '/ai-security/': typeof AiSecurityIndexRoute
   '/drills/': typeof DrillsIndexRoute
   '/path/': typeof PathIndexRoute
   '/week/': typeof WeekIndexRoute
-  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/providers': typeof ApiAuthProvidersRoute
   '/api/auth/request': typeof ApiAuthRequestRoute
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
-  '/api/oauth/consent': typeof ApiOauthConsentRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -565,7 +506,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/card': typeof CardRoute
-  '/connect': typeof ConnectRoute
   '/coverage': typeof CoverageRoute
   '/developers': typeof DevelopersRoute
   '/evidence': typeof EvidenceRoute
@@ -587,8 +527,7 @@ export interface FileRoutesByTo {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
-  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
-  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/admin/voices': typeof AdminVoicesRoute
   '/ai-security/assessment': typeof AiSecurityAssessmentRoute
   '/ai-security/handout': typeof AiSecurityHandoutRoute
@@ -619,22 +558,16 @@ export interface FileRoutesByTo {
   '/lab/mail': typeof LabMailRoute
   '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
-  '/oauth/authorize': typeof OauthAuthorizeRoute
-  '/oauth/register': typeof OauthRegisterRoute
-  '/oauth/revoke': typeof OauthRevokeRoute
-  '/oauth/token': typeof OauthTokenRoute
   '/path/$moduleId': typeof PathModuleIdRoute
   '/week/$shiftId': typeof WeekShiftIdRoute
   '/ai-security': typeof AiSecurityIndexRoute
   '/drills': typeof DrillsIndexRoute
   '/path': typeof PathIndexRoute
   '/week': typeof WeekIndexRoute
-  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/providers': typeof ApiAuthProvidersRoute
   '/api/auth/request': typeof ApiAuthRequestRoute
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
-  '/api/oauth/consent': typeof ApiOauthConsentRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -644,7 +577,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/card': typeof CardRoute
-  '/connect': typeof ConnectRoute
   '/coverage': typeof CoverageRoute
   '/developers': typeof DevelopersRoute
   '/drills': typeof DrillsRouteWithChildren
@@ -668,8 +600,7 @@ export interface FileRoutesById {
   '/sample-record': typeof SampleRecordRoute
   '/shift': typeof ShiftRoute
   '/terms': typeof TermsRoute
-  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
-  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  '/two-minute-drill': typeof TwoMinuteDrillRoute
   '/admin/voices': typeof AdminVoicesRoute
   '/ai-security/assessment': typeof AiSecurityAssessmentRoute
   '/ai-security/handout': typeof AiSecurityHandoutRoute
@@ -700,22 +631,16 @@ export interface FileRoutesById {
   '/lab/mail': typeof LabMailRoute
   '/lab/screens': typeof LabScreensRoute
   '/lesson/$lessonId': typeof LessonLessonIdRoute
-  '/oauth/authorize': typeof OauthAuthorizeRoute
-  '/oauth/register': typeof OauthRegisterRoute
-  '/oauth/revoke': typeof OauthRevokeRoute
-  '/oauth/token': typeof OauthTokenRoute
   '/path/$moduleId': typeof PathModuleIdRoute
   '/week/$shiftId': typeof WeekShiftIdRoute
   '/ai-security/': typeof AiSecurityIndexRoute
   '/drills/': typeof DrillsIndexRoute
   '/path/': typeof PathIndexRoute
   '/week/': typeof WeekIndexRoute
-  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/providers': typeof ApiAuthProvidersRoute
   '/api/auth/request': typeof ApiAuthRequestRoute
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
-  '/api/oauth/consent': typeof ApiOauthConsentRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
@@ -726,7 +651,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/card'
-    | '/connect'
     | '/coverage'
     | '/developers'
     | '/drills'
@@ -750,8 +674,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
-    | '/.well-known/oauth-authorization-server'
-    | '/.well-known/oauth-protected-resource'
+    | '/two-minute-drill'
     | '/admin/voices'
     | '/ai-security/assessment'
     | '/ai-security/handout'
@@ -782,22 +705,16 @@ export interface FileRouteTypes {
     | '/lab/mail'
     | '/lab/screens'
     | '/lesson/$lessonId'
-    | '/oauth/authorize'
-    | '/oauth/register'
-    | '/oauth/revoke'
-    | '/oauth/token'
     | '/path/$moduleId'
     | '/week/$shiftId'
     | '/ai-security/'
     | '/drills/'
     | '/path/'
     | '/week/'
-    | '/.well-known/oauth-protected-resource/mcp'
     | '/api/auth/providers'
     | '/api/auth/request'
     | '/api/auth/signout'
     | '/api/auth/verify'
-    | '/api/oauth/consent'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -806,7 +723,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/card'
-    | '/connect'
     | '/coverage'
     | '/developers'
     | '/evidence'
@@ -828,8 +744,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
-    | '/.well-known/oauth-authorization-server'
-    | '/.well-known/oauth-protected-resource'
+    | '/two-minute-drill'
     | '/admin/voices'
     | '/ai-security/assessment'
     | '/ai-security/handout'
@@ -860,22 +775,16 @@ export interface FileRouteTypes {
     | '/lab/mail'
     | '/lab/screens'
     | '/lesson/$lessonId'
-    | '/oauth/authorize'
-    | '/oauth/register'
-    | '/oauth/revoke'
-    | '/oauth/token'
     | '/path/$moduleId'
     | '/week/$shiftId'
     | '/ai-security'
     | '/drills'
     | '/path'
     | '/week'
-    | '/.well-known/oauth-protected-resource/mcp'
     | '/api/auth/providers'
     | '/api/auth/request'
     | '/api/auth/signout'
     | '/api/auth/verify'
-    | '/api/oauth/consent'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -884,7 +793,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/card'
-    | '/connect'
     | '/coverage'
     | '/developers'
     | '/drills'
@@ -908,8 +816,7 @@ export interface FileRouteTypes {
     | '/sample-record'
     | '/shift'
     | '/terms'
-    | '/.well-known/oauth-authorization-server'
-    | '/.well-known/oauth-protected-resource'
+    | '/two-minute-drill'
     | '/admin/voices'
     | '/ai-security/assessment'
     | '/ai-security/handout'
@@ -940,22 +847,16 @@ export interface FileRouteTypes {
     | '/lab/mail'
     | '/lab/screens'
     | '/lesson/$lessonId'
-    | '/oauth/authorize'
-    | '/oauth/register'
-    | '/oauth/revoke'
-    | '/oauth/token'
     | '/path/$moduleId'
     | '/week/$shiftId'
     | '/ai-security/'
     | '/drills/'
     | '/path/'
     | '/week/'
-    | '/.well-known/oauth-protected-resource/mcp'
     | '/api/auth/providers'
     | '/api/auth/request'
     | '/api/auth/signout'
     | '/api/auth/verify'
-    | '/api/oauth/consent'
     | '/api/stripe/webhook'
     | '/api/v1/$'
     | '/api/auth/oauth/callback'
@@ -965,7 +866,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CardRoute: typeof CardRoute
-  ConnectRoute: typeof ConnectRoute
   CoverageRoute: typeof CoverageRoute
   DevelopersRoute: typeof DevelopersRoute
   DrillsRoute: typeof DrillsRouteWithChildren
@@ -989,8 +889,7 @@ export interface RootRouteChildren {
   SampleRecordRoute: typeof SampleRecordRoute
   ShiftRoute: typeof ShiftRoute
   TermsRoute: typeof TermsRoute
-  DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
-  DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  TwoMinuteDrillRoute: typeof TwoMinuteDrillRoute
   AdminVoicesRoute: typeof AdminVoicesRoute
   AiSecurityAssessmentRoute: typeof AiSecurityAssessmentRoute
   AiSecurityHandoutRoute: typeof AiSecurityHandoutRoute
@@ -1020,10 +919,6 @@ export interface RootRouteChildren {
   LabMailRoute: typeof LabMailRoute
   LabScreensRoute: typeof LabScreensRoute
   LessonLessonIdRoute: typeof LessonLessonIdRoute
-  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
-  OauthRegisterRoute: typeof OauthRegisterRoute
-  OauthRevokeRoute: typeof OauthRevokeRoute
-  OauthTokenRoute: typeof OauthTokenRoute
   WeekShiftIdRoute: typeof WeekShiftIdRoute
   AiSecurityIndexRoute: typeof AiSecurityIndexRoute
   WeekIndexRoute: typeof WeekIndexRoute
@@ -1031,7 +926,6 @@ export interface RootRouteChildren {
   ApiAuthRequestRoute: typeof ApiAuthRequestRoute
   ApiAuthSignoutRoute: typeof ApiAuthSignoutRoute
   ApiAuthVerifyRoute: typeof ApiAuthVerifyRoute
-  ApiOauthConsentRoute: typeof ApiOauthConsentRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiAuthOauthCallbackRoute: typeof ApiAuthOauthCallbackRoute
@@ -1052,13 +946,6 @@ declare module '@tanstack/react-router' {
       path: '/card'
       fullPath: '/card'
       preLoaderRoute: typeof CardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/connect': {
-      id: '/connect'
-      path: '/connect'
-      fullPath: '/connect'
-      preLoaderRoute: typeof ConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/coverage': {
@@ -1222,18 +1109,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.well-known/oauth-authorization-server': {
-      id: '/.well-known/oauth-authorization-server'
-      path: '/.well-known/oauth-authorization-server'
-      fullPath: '/.well-known/oauth-authorization-server'
-      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/.well-known/oauth-protected-resource': {
-      id: '/.well-known/oauth-protected-resource'
-      path: '/.well-known/oauth-protected-resource'
-      fullPath: '/.well-known/oauth-protected-resource'
-      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceRouteImport
+    '/two-minute-drill': {
+      id: '/two-minute-drill'
+      path: '/two-minute-drill'
+      fullPath: '/two-minute-drill'
+      preLoaderRoute: typeof TwoMinuteDrillRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/voices': {
@@ -1460,34 +1340,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LessonLessonIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/oauth/authorize': {
-      id: '/oauth/authorize'
-      path: '/oauth/authorize'
-      fullPath: '/oauth/authorize'
-      preLoaderRoute: typeof OauthAuthorizeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/oauth/register': {
-      id: '/oauth/register'
-      path: '/oauth/register'
-      fullPath: '/oauth/register'
-      preLoaderRoute: typeof OauthRegisterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/oauth/revoke': {
-      id: '/oauth/revoke'
-      path: '/oauth/revoke'
-      fullPath: '/oauth/revoke'
-      preLoaderRoute: typeof OauthRevokeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/oauth/token': {
-      id: '/oauth/token'
-      path: '/oauth/token'
-      fullPath: '/oauth/token'
-      preLoaderRoute: typeof OauthTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/path/': {
       id: '/path/'
       path: '/'
@@ -1516,13 +1368,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WeekShiftIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.well-known/oauth-protected-resource/mcp': {
-      id: '/.well-known/oauth-protected-resource/mcp'
-      path: '/mcp'
-      fullPath: '/.well-known/oauth-protected-resource/mcp'
-      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceMcpRouteImport
-      parentRoute: typeof DotwellKnownOauthProtectedResourceRoute
-    }
     '/api/auth/providers': {
       id: '/api/auth/providers'
       path: '/api/auth/providers'
@@ -1549,13 +1394,6 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/verify'
       fullPath: '/api/auth/verify'
       preLoaderRoute: typeof ApiAuthVerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/oauth/consent': {
-      id: '/api/oauth/consent'
-      path: '/api/oauth/consent'
-      fullPath: '/api/oauth/consent'
-      preLoaderRoute: typeof ApiOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/stripe/webhook': {
@@ -1614,25 +1452,9 @@ const PathRouteChildren: PathRouteChildren = {
 
 const PathRouteWithChildren = PathRoute._addFileChildren(PathRouteChildren)
 
-interface DotwellKnownOauthProtectedResourceRouteChildren {
-  DotwellKnownOauthProtectedResourceMcpRoute: typeof DotwellKnownOauthProtectedResourceMcpRoute
-}
-
-const DotwellKnownOauthProtectedResourceRouteChildren: DotwellKnownOauthProtectedResourceRouteChildren =
-  {
-    DotwellKnownOauthProtectedResourceMcpRoute:
-      DotwellKnownOauthProtectedResourceMcpRoute,
-  }
-
-const DotwellKnownOauthProtectedResourceRouteWithChildren =
-  DotwellKnownOauthProtectedResourceRoute._addFileChildren(
-    DotwellKnownOauthProtectedResourceRouteChildren,
-  )
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CardRoute: CardRoute,
-  ConnectRoute: ConnectRoute,
   CoverageRoute: CoverageRoute,
   DevelopersRoute: DevelopersRoute,
   DrillsRoute: DrillsRouteWithChildren,
@@ -1656,10 +1478,7 @@ const rootRouteChildren: RootRouteChildren = {
   SampleRecordRoute: SampleRecordRoute,
   ShiftRoute: ShiftRoute,
   TermsRoute: TermsRoute,
-  DotwellKnownOauthAuthorizationServerRoute:
-    DotwellKnownOauthAuthorizationServerRoute,
-  DotwellKnownOauthProtectedResourceRoute:
-    DotwellKnownOauthProtectedResourceRouteWithChildren,
+  TwoMinuteDrillRoute: TwoMinuteDrillRoute,
   AdminVoicesRoute: AdminVoicesRoute,
   AiSecurityAssessmentRoute: AiSecurityAssessmentRoute,
   AiSecurityHandoutRoute: AiSecurityHandoutRoute,
@@ -1689,10 +1508,6 @@ const rootRouteChildren: RootRouteChildren = {
   LabMailRoute: LabMailRoute,
   LabScreensRoute: LabScreensRoute,
   LessonLessonIdRoute: LessonLessonIdRoute,
-  OauthAuthorizeRoute: OauthAuthorizeRoute,
-  OauthRegisterRoute: OauthRegisterRoute,
-  OauthRevokeRoute: OauthRevokeRoute,
-  OauthTokenRoute: OauthTokenRoute,
   WeekShiftIdRoute: WeekShiftIdRoute,
   AiSecurityIndexRoute: AiSecurityIndexRoute,
   WeekIndexRoute: WeekIndexRoute,
@@ -1700,7 +1515,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthRequestRoute: ApiAuthRequestRoute,
   ApiAuthSignoutRoute: ApiAuthSignoutRoute,
   ApiAuthVerifyRoute: ApiAuthVerifyRoute,
-  ApiOauthConsentRoute: ApiOauthConsentRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiAuthOauthCallbackRoute: ApiAuthOauthCallbackRoute,

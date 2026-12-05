@@ -6,7 +6,8 @@ import type { D1Database } from "@/server/env";
 import type { Access } from "@/server/db";
 import { orgDetail } from "@/server/db";
 import { ensureProgram, fromRow, partnerDefault, type CampaignRow } from "@/server/program";
-import { programDone, programDue, type Program } from "@/content/week/program";
+import { programDone, programDue, programFor, programMinutes, type Program } from "@/content/week/program";
+import { packageDef, type PackageId } from "@/content/week/packages";
 import { shiftName } from "@/content/week/order";
 import type { Principal } from "@/server/api/core";
 
@@ -68,7 +69,16 @@ export type ClientSummary = {
   status: ClientStatus;
   due_at: string | null;
   last_activity_at: string | null;
-  program: { shifts: { id: string; name: string }[]; pace: Program["pace"]; window_days: number; fixed_due_at: string | null };
+  program: {
+    shifts: { id: string; name: string }[];
+    pace: Program["pace"];
+    window_days: number;
+    fixed_due_at: string | null;
+    /** The training package (short | full | week) and the minutes it asks of each person a year. */
+    package: { id: PackageId; name: string; minutes_per_person_per_year: { game: number; course: number } };
+    add_ons: { new_hire_shift: boolean; two_minute_drills: boolean };
+    phishing_and_email_fraud: "covered";
+  };
 };
 
 /** Same rule as the partner dashboard's status pill (src/portal/Partner.tsx clientStatus). */
@@ -98,11 +108,14 @@ export async function clientSummaries(db: D1Database, orgIds: string[], now = Da
   const ids = IN(orgIds.length);
   const [orgs, learners, finished, active, campaigns, starts] = await Promise.all([
     db.prepare(`SELECT id, partner_id, name, domain, created_at FROM orgs WHERE id IN (${ids})`).bind(...orgIds).all<OrgRow>(),
-    db.prepare(`SELECT org_id, user_id FROM memberships WHERE role = 'learner' AND org_id IN (${ids})`).bind(...orgIds).all<{ org_id: string; user_id: string }>(),
+    db
+      .prepare(`SELECT org_id, user_id, created_at FROM memberships WHERE role = 'learner' AND org_id IN (${ids})`)
+      .bind(...orgIds)
+      .all<{ org_id: string; user_id: string; created_at: number }>(),
     db.prepare(`SELECT DISTINCT org_id, user_id, shift FROM events WHERE kind = 'shift_complete' AND org_id IN (${ids})`).bind(...orgIds).all<{ org_id: string; user_id: string; shift: string }>(),
     db.prepare(`SELECT org_id, user_id, MAX(ts) AS last FROM events WHERE org_id IN (${ids}) GROUP BY org_id, user_id`).bind(...orgIds).all<{ org_id: string; user_id: string; last: number }>(),
     db
-      .prepare(`SELECT id, org_id, shifts, due_at, pace, window_days, created_at FROM campaigns WHERE shifts NOT LIKE '%track-%' AND org_id IN (${ids}) ORDER BY created_at DESC`)
+      .prepare(`SELECT id, org_id, shifts, due_at, pace, window_days, package, extras, created_at FROM campaigns WHERE shifts NOT LIKE '%track-%' AND org_id IN (${ids}) ORDER BY created_at DESC`)
       .bind(...orgIds)
       .all<CampaignRow & { org_id: string; created_at: number }>(),
     db
@@ -131,7 +144,9 @@ export async function clientSummaries(db: D1Database, orgIds: string[], now = Da
     .filter((o): o is OrgRow => !!o)
     .map((o) => {
       const program = fromRow(mainBy.get(o.id) ?? null, defaults.get(o.partner_id)!);
-      const people = learners.results.filter((l) => l.org_id === o.id).map((l) => l.user_id);
+      const mine = learners.results.filter((l) => l.org_id === o.id);
+      const people = mine.map((l) => l.user_id);
+      const joined = new Map(mine.map((l) => [l.user_id, l.created_at]));
       let completed = 0;
       let inProgress = 0;
       let last = 0;
@@ -139,7 +154,7 @@ export async function clientSummaries(db: D1Database, orgIds: string[], now = Da
         const k = `${o.id}|${u}`;
         const seen = lastBy.get(k);
         if (seen) last = Math.max(last, seen);
-        if (programDone(program, doneBy.get(k) ?? [])) completed++;
+        if (programDone(programFor(program, joined.get(u) ?? 0), doneBy.get(k) ?? [])) completed++;
         else if (seen) inProgress++;
       }
       const first = firstBy.get(o.id);
@@ -162,6 +177,13 @@ export async function clientSummaries(db: D1Database, orgIds: string[], now = Da
           pace: program.pace,
           window_days: program.windowDays,
           fixed_due_at: iso(program.dueAt ?? null),
+          package: {
+            id: program.package,
+            name: packageDef(program.package).name,
+            minutes_per_person_per_year: { game: programMinutes(program), course: programMinutes(program, "course") },
+          },
+          add_ons: { new_hire_shift: program.extras.newHire, two_minute_drills: program.extras.drills },
+          phishing_and_email_fraud: "covered" as const,
         },
       };
     });
@@ -187,16 +209,18 @@ export type Person = {
 /** The org's learners with their status in every shift, using the portal's org view (permission-checked). */
 export async function peopleOf(db: D1Database, access: Access, orgId: string): Promise<{ people: Person[]; program: Program }> {
   const d = await orgDetail(db, access, orgId);
-  const required = new Set(d.program.shifts);
   const people = d.learners
     .filter((l) => l.role === "learner")
     .map((l) => {
+      // Their own program: with the new-hire shift if they joined since it was switched on.
+      const mine = programFor(d.program, l.start);
+      const required = new Set(mine.shifts);
       const state = (id: string): ShiftState => {
         const v = id === "monday" ? (l.monday === "Complete" ? "Complete" : l.monday === "In progress" ? "In progress" : undefined) : l.week[id];
         return v === "Complete" ? "complete" : v === "In progress" ? "in_progress" : "not_started";
       };
       const extra = Object.keys(l.week).filter((s) => !required.has(s));
-      const shifts = [...d.program.shifts, ...extra].map((id) => ({ id, name: shiftName(id), required: required.has(id), status: state(id) }));
+      const shifts = [...mine.shifts, ...extra].map((id) => ({ id, name: shiftName(id), required: required.has(id), status: state(id) }));
       const req = shifts.filter((s) => s.required);
       const status: Person["status"] = req.length && req.every((s) => s.status === "complete") ? "complete" : shifts.some((s) => s.status !== "not_started") ? "in_progress" : "not_started";
       return {
