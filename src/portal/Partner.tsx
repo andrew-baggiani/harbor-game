@@ -684,7 +684,7 @@ function PartnerSettings({ partnerId }: { partnerId: string }) {
 
 /** Integrations: PSA billing sync, and the API keys and webhooks it (and everything else) builds on. */
 function PartnerIntegrations({ partnerId }: { partnerId: string }) {
-  const [tab, setTab] = useState<"billing" | "api">(() => (typeof window !== "undefined" && window.location.hash === "#api" ? "api" : "billing"));
+  const [tab, setTab] = useState<"billing" | "api">(() => (typeof window !== "undefined" && /^#(api|mcp|ai)$/.test(window.location.hash) ? "api" : "billing"));
   return (
     <div className="space-y-6">
       <PageHead
@@ -694,7 +694,7 @@ function PartnerIntegrations({ partnerId }: { partnerId: string }) {
             <>Keep every client's seat count in your PSA equal to its active learners, every night, and open a ticket when a client falls behind.</>
           ) : (
             <>
-              Read your clients' training status, usage and evidence from your own tools, and get told when something changes.{" "}
+              Read your clients' training status, usage and evidence from your own tools and AI assistants, and get told when something changes.{" "}
               <a href="/developers" target="_blank" rel="noreferrer" className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60">
                 Developer docs
               </a>
@@ -708,7 +708,7 @@ function PartnerIntegrations({ partnerId }: { partnerId: string }) {
         onChange={setTab}
         options={[
           ["billing", "Billing sync"],
-          ["api", "API & webhooks"],
+          ["api", "API, AI assistants & webhooks"],
         ]}
       />
       {tab === "billing" ? <BillingSyncPanel partnerId={partnerId} /> : <IntegrationsPanel scope={{ partnerId }} />}
