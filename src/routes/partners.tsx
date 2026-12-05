@@ -150,7 +150,7 @@ function Partners() {
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               href="#apply"
-              className={`${btn.primary} w-full justify-center !px-6 !py-3.5 text-base sm:w-auto`}
+              className={`${btn.primary} btn-long w-full justify-center !px-6 !py-3.5 text-base sm:w-auto`}
             >
               Start a Founding Partner Pilot <Arrow size={17} />
             </a>
@@ -325,7 +325,7 @@ function Partners() {
                 get asked about: NIST, CIS, HIPAA and CMMC. Built to support their security
                 awareness requirements, and fun enough that people finish it.
               </p>
-              <a href="#apply" className={`${btn.primary} mt-8 !px-6 !py-3.5 text-base`}>
+              <a href="#apply" className={`${btn.primary} btn-long mt-8 !px-6 !py-3.5 text-base`}>
                 Start a Founding Partner Pilot <Arrow size={17} />
               </a>
             </div>
@@ -340,7 +340,7 @@ function Partners() {
             >
               How it works.
             </h2>
-            <ol className="steps mt-12 grid gap-10 lg:grid-cols-3 lg:gap-12">
+            <ol className="p-steps mt-12 grid gap-10 lg:grid-cols-3 lg:gap-12">
               {STEPS.map((s, i) => (
                 <li key={s} className="step text-[16px] leading-relaxed text-site-mist">
                   <span className="step-dot" aria-hidden="true" />

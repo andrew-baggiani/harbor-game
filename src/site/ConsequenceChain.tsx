@@ -83,7 +83,8 @@ function Chain({ r, go, armed }: { r: Consequence; go: boolean; armed: boolean }
       <p className="chain-gap display uppercase text-site-alarm">
         {secs && armed && go ? (
           <>
-            <CountUp to={Number(secs[1])} ms={1150} /> seconds later
+            <CountUp to={Number(secs[1])} ms={1150} />
+            {"\u00a0"}seconds later
           </>
         ) : (
           r.gap
