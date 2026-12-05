@@ -551,7 +551,7 @@ const TOC: [string, string][] = [
   ["verify", "Verifying signatures"],
   ["mcp", "Connect your AI assistant"],
   ["versioning", "Versions and changes"],
-  ["next", "Coming next"],
+  ["next", "Integrations and next"],
 ];
 
 /* ------------------------------------------------------------------ page */
@@ -918,20 +918,26 @@ X-DRC-Signature: t=1733414400,v1=5f8a…c21e
               </p>
             </Section>
 
-            <Section id="next" title="Coming next" kicker="Planned, not available yet">
-              <p>These are being built on this API. They aren't available today; tell us which you need first.</p>
+            <Section id="next" title="Integrations and what's next" kicker="Available and planned">
+              <p>Billing sync is available now in the partner portal. Documentation sync is being built on this API; tell us if you need it.</p>
               <ul className="grid gap-3 sm:grid-cols-2">
-                {[
-                  ["PSA billing sync", "ConnectWise Manage, Autotask and HaloPSA: active learners per client written to agreements each month, and tickets for overdue clients."],
-                  ["Documentation sync", "IT Glue and Hudu: each client's training status and latest evidence pack filed with their documentation."],
-                ].map(([t, d]) => (
+                {(
+                  [
+                    ["PSA billing sync", "ConnectWise PSA, Autotask and HaloPSA: each client's active learners written nightly to the agreement addition, contract service or recurring invoice line you map, with a dry-run preview, a per-client log, and an optional ticket when a client goes overdue. Portal → Integrations → Billing sync.", true],
+                    ["Documentation sync", "IT Glue and Hudu: each client's training status and latest evidence pack filed with their documentation.", false],
+                  ] as const
+                ).map(([t, d, live]) => (
                   <li key={t} className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
-                    <Pill tone="amber">Planned</Pill>
+                    <Pill tone={live ? "mint" : "amber"}>{live ? "Available" : "Planned"}</Pill>
                     <p className="mt-3 font-semibold text-site-paper">{t}</p>
                     <p className="mt-1 text-[14.5px]">{d}</p>
                   </li>
                 ))}
               </ul>
+              <p>
+                Billing sync uses the same count as <C>GET /api/v1/usage</C> (<C>active_learners</C>: learner memberships right now). If you'd rather drive your own PSA automation, poll that endpoint or listen for{" "}
+                <C>learner.enrolled</C> and <C>learner.removed</C>, which carry <C>active_learners</C> too.
+              </p>
               <p>
                 Questions or a request: <a className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60" href="mailto:hello@dryruncyber.com">hello@dryruncyber.com</a>.
               </p>

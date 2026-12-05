@@ -262,7 +262,7 @@ function SideNav({
             <NavItem icon={<Shield />} label="Evidence" current={view.kind === "partner" && view.section === "evidence"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "evidence" })} />
             <NavItem icon={<Calendar />} label="Default program" current={view.kind === "partner" && view.section === "program"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "program" })} />
             <NavItem icon={<Palette />} label="Brand and billing" current={view.kind === "partner" && view.section === "settings"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "settings" })} />
-            <NavItem icon={<Bolt />} label="API & webhooks" current={view.kind === "partner" && view.section === "integrations"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "integrations" })} />
+            <NavItem icon={<Bolt />} label="Integrations" current={view.kind === "partner" && view.section === "integrations"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "integrations" })} />
 
             <div className="mt-7 px-3">
               <h2>

@@ -6,6 +6,7 @@ import { ProgramEditor } from "@/portal/ProgramEditor";
 import { DEFAULT_PROGRAM, type Program } from "@/content/week/program";
 import { BillingCard } from "@/portal/Billing";
 import { IntegrationsPanel } from "@/portal/Integrations";
+import { BillingSyncPanel } from "@/portal/BillingSync";
 import { TRACK_LIST } from "@/game/week";
 import {
   Arrow,
@@ -681,22 +682,36 @@ function PartnerSettings({ partnerId }: { partnerId: string }) {
   );
 }
 
-/** API keys and webhooks: the base the PSA, documentation and MCP integrations build on. */
+/** Integrations: PSA billing sync, and the API keys and webhooks it (and everything else) builds on. */
 function PartnerIntegrations({ partnerId }: { partnerId: string }) {
+  const [tab, setTab] = useState<"billing" | "api">(() => (typeof window !== "undefined" && /^#(api|mcp|ai)$/.test(window.location.hash) ? "api" : "billing"));
   return (
     <div className="space-y-6">
       <PageHead
-        title="API & webhooks"
+        title="Integrations"
         lede={
-          <>
-            Read your clients' training status, usage and evidence from your own tools, and get told when something changes.{" "}
-            <a href="/developers" target="_blank" rel="noreferrer" className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60">
-              Developer docs
-            </a>
-          </>
+          tab === "billing" ? (
+            <>Keep every client's seat count in your PSA equal to its active learners, every night, and open a ticket when a client falls behind.</>
+          ) : (
+            <>
+              Read your clients' training status, usage and evidence from your own tools and AI assistants, and get told when something changes.{" "}
+              <a href="/developers" target="_blank" rel="noreferrer" className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60">
+                Developer docs
+              </a>
+            </>
+          )
         }
       />
-      <IntegrationsPanel scope={{ partnerId }} />
+      <Segmented
+        label="Integration"
+        value={tab}
+        onChange={setTab}
+        options={[
+          ["billing", "Billing sync"],
+          ["api", "API, AI assistants & webhooks"],
+        ]}
+      />
+      {tab === "billing" ? <BillingSyncPanel partnerId={partnerId} /> : <IntegrationsPanel scope={{ partnerId }} />}
     </div>
   );
 }

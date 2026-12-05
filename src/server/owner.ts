@@ -640,20 +640,9 @@ export async function removeMember(db: D1Database, key: string, membershipId: st
     }>();
   const belongs = m && (m.partner_id === k.id || (m.org_id && k.orgIds.includes(m.org_id)));
   if (!m || !belongs) throw new Error("That person isn't on this account.");
-  const stmts = [db.prepare("DELETE FROM memberships WHERE id = ?").bind(m.id)];
-  if (m.role === "learner" && m.org_id)
-    stmts.push(
-      db
-        .prepare("DELETE FROM assignments WHERE org_id = ? AND user_id = ?")
-        .bind(m.org_id, m.user_id),
-    );
-  await db.batch(stmts);
-  // Webhooks (learner.removed, feeds PSA billing counts). Loaded lazily, like in addLearners.
-  if (m.role === "learner" && m.org_id) {
-    const who = await db.prepare("SELECT email FROM users WHERE id = ?").bind(m.user_id).first<{ email: string }>();
-    const { learnerRemoved } = await import("@/server/api/events");
-    await learnerRemoved(db, await getEnv(), m.org_id, { id: m.user_id, email: who?.email ?? null });
-  }
+  // Same steps as the portal's "Remove" (src/server/members.ts): membership, assignments, learner.removed.
+  const { endMembership } = await import("@/server/members");
+  await endMembership(db, await getEnv(), m);
 }
 
 export async function sendSignIn(db: D1Database, env: Env, origin: string, rawEmail: string) {

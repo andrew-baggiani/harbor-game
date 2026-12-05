@@ -61,6 +61,8 @@ import { Route as ApiMembershipsRouteImport } from './routes/api/memberships'
 import { Route as ApiOrgRouteImport } from './routes/api/org'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiPartnerRouteImport } from './routes/api/partner'
+import { Route as ApiPeopleRouteImport } from './routes/api/people'
+import { Route as ApiPsaRouteImport } from './routes/api/psa'
 import { Route as ApiSpotsRouteImport } from './routes/api/spots'
 import { Route as ApiWorldRouteImport } from './routes/api/world'
 import { Route as CourseShiftIdRouteImport } from './routes/course.$shiftId'
@@ -354,6 +356,16 @@ const ApiPartnerRoute = ApiPartnerRouteImport.update({
   path: '/api/partner',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPeopleRoute = ApiPeopleRouteImport.update({
+  id: '/api/people',
+  path: '/api/people',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPsaRoute = ApiPsaRouteImport.update({
+  id: '/api/psa',
+  path: '/api/psa',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSpotsRoute = ApiSpotsRouteImport.update({
   id: '/api/spots',
   path: '/api/spots',
@@ -558,6 +570,8 @@ export interface FileRoutesByFullPath {
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
+  '/api/people': typeof ApiPeopleRoute
+  '/api/psa': typeof ApiPsaRoute
   '/api/spots': typeof ApiSpotsRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
@@ -640,6 +654,8 @@ export interface FileRoutesByTo {
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
+  '/api/people': typeof ApiPeopleRoute
+  '/api/psa': typeof ApiPsaRoute
   '/api/spots': typeof ApiSpotsRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
@@ -725,6 +741,8 @@ export interface FileRoutesById {
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
+  '/api/people': typeof ApiPeopleRoute
+  '/api/psa': typeof ApiPsaRoute
   '/api/spots': typeof ApiSpotsRoute
   '/api/world': typeof ApiWorldRoute
   '/course/$shiftId': typeof CourseShiftIdRoute
@@ -811,6 +829,8 @@ export interface FileRouteTypes {
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
+    | '/api/people'
+    | '/api/psa'
     | '/api/spots'
     | '/api/world'
     | '/course/$shiftId'
@@ -893,6 +913,8 @@ export interface FileRouteTypes {
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
+    | '/api/people'
+    | '/api/psa'
     | '/api/spots'
     | '/api/world'
     | '/course/$shiftId'
@@ -977,6 +999,8 @@ export interface FileRouteTypes {
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
+    | '/api/people'
+    | '/api/psa'
     | '/api/spots'
     | '/api/world'
     | '/course/$shiftId'
@@ -1062,6 +1086,8 @@ export interface RootRouteChildren {
   ApiOrgRoute: typeof ApiOrgRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
   ApiPartnerRoute: typeof ApiPartnerRoute
+  ApiPeopleRoute: typeof ApiPeopleRoute
+  ApiPsaRoute: typeof ApiPsaRoute
   ApiSpotsRoute: typeof ApiSpotsRoute
   ApiWorldRoute: typeof ApiWorldRoute
   CourseShiftIdRoute: typeof CourseShiftIdRoute
@@ -1456,6 +1482,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPartnerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/people': {
+      id: '/api/people'
+      path: '/api/people'
+      fullPath: '/api/people'
+      preLoaderRoute: typeof ApiPeopleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/psa': {
+      id: '/api/psa'
+      path: '/api/psa'
+      fullPath: '/api/psa'
+      preLoaderRoute: typeof ApiPsaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/spots': {
       id: '/api/spots'
       path: '/api/spots'
@@ -1763,6 +1803,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOrgRoute: ApiOrgRoute,
   ApiOwnerRoute: ApiOwnerRoute,
   ApiPartnerRoute: ApiPartnerRoute,
+  ApiPeopleRoute: ApiPeopleRoute,
+  ApiPsaRoute: ApiPsaRoute,
   ApiSpotsRoute: ApiSpotsRoute,
   ApiWorldRoute: ApiWorldRoute,
   CourseShiftIdRoute: CourseShiftIdRoute,

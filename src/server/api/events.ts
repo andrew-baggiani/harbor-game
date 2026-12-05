@@ -110,7 +110,12 @@ export async function shiftCompleted(db: D1Database, env: Env, input: { orgId: s
         client_completion_percent: summary?.completion_percent ?? null,
       });
     }
-    if (summary && summary.status === "complete") await clientCompleted(db, env, summary);
+    if (summary && summary.status === "complete") {
+      await clientCompleted(db, env, summary);
+      // PSA billing sync: note (and close, if chosen) the client's open overdue ticket.
+      const { psaCompleted } = await import("@/server/psa/sync");
+      await psaCompleted(db, env, input.orgId, summary.learners.total).catch((err) => console.error("[psa] completed", err instanceof Error ? err.message : "error"));
+    }
   } catch (err) {
     console.error("[webhooks] shift", err instanceof Error ? err.message : "error");
   }
@@ -167,10 +172,34 @@ export async function scanOverdue(db: D1Database, env: Env, opts: { force?: bool
        ORDER BY o.id LIMIT 2000`,
     )
     .all<{ id: string }>();
+  // PSA overdue tickets (src/server/psa/sync.ts) look at their own set of clients, with their own once-per-due-date record.
+  const { psaCompleted, psaOverdue, ticketOrgIds } = await import("@/server/psa/sync");
+  const hooked = new Set(results.map((r) => r.id));
+  const ticketed = new Set(await ticketOrgIds(db).catch(() => [] as string[]));
+  const ids = [...new Set([...hooked, ...ticketed])].sort();
   let emitted = 0;
-  for (let i = 0; i < results.length; i += 100) {
-    const batch = await clientSummaries(db, results.slice(i, i + 100).map((r) => r.id), now);
+  for (let i = 0; i < ids.length; i += 100) {
+    const batch = await clientSummaries(db, ids.slice(i, i + 100), now);
     for (const s of batch) {
+      if (ticketed.has(s.id)) {
+        try {
+          if (s.status === "complete") await psaCompleted(db, env, s.id, s.learners.total, now);
+          else if (s.status === "overdue" && s.due_at) {
+            const r = await clientReport(db, s.id, now);
+            await psaOverdue(db, env, {
+              orgId: s.id,
+              name: s.name,
+              dueAt: s.due_at,
+              total: s.learners.total,
+              completed: s.learners.completed,
+              people: (r?.overdue ?? []).map((p) => ({ email: p.email, name: p.name, behind: p.behind })),
+            }, now);
+          }
+        } catch (err) {
+          console.error("[psa] overdue", err instanceof Error ? err.message : "error");
+        }
+      }
+      if (!hooked.has(s.id)) continue;
       if (s.status !== "overdue" || !s.due_at) continue;
       if (!(await markOnce(db, "client.overdue", s.id, s.due_at))) continue;
       const report = await clientReport(db, s.id, now);
@@ -187,15 +216,21 @@ export async function scanOverdue(db: D1Database, env: Env, opts: { force?: bool
       emitted++;
     }
   }
-  return { checked: results.length, emitted };
+  return { checked: ids.length, emitted };
 }
 
-/** The five-minute tick: retries, the hourly overdue scan, and housekeeping. */
+/** The five-minute tick: retries, the hourly overdue scan (webhooks and PSA tickets), the nightly PSA sync, housekeeping. */
 export async function webhookTick(db: D1Database, env: Env) {
   const overdue = await scanOverdue(db, env);
   const out = await processOutbox(db, env, { limit: 100 });
   if (Math.random() < 0.02) await pruneDeliveries(db);
-  return { ...out, overdue };
+  // Nightly PSA billing sync (once a day per partner, from PSA_SYNC_HOUR_UTC). Never fails the tick.
+  const { psaNightly } = await import("@/server/psa/sync");
+  const psa = await psaNightly(db, env).catch((err) => {
+    console.error("[psa] nightly", err instanceof Error ? err.message : "error");
+    return 0;
+  });
+  return { ...out, overdue, psa };
 }
 
 /** Called on API traffic: if the cron isn't running (local dev, or before it's deployed), retries still happen. */

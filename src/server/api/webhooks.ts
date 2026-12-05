@@ -29,7 +29,7 @@ export const MAX_ENDPOINTS = 10;
  * are stored as-is ("raw:"), readable only to someone who can already read the database. Both forms keep working
  * if the key is added later.
  */
-async function aesKey(env: Env): Promise<CryptoKey | null> {
+export async function aesKey(env: Env): Promise<CryptoKey | null> {
   const raw = env.WEBHOOK_SECRETS_KEY;
   if (!raw) return null;
   try {
@@ -43,7 +43,7 @@ async function aesKey(env: Env): Promise<CryptoKey | null> {
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-async function seal(env: Env, secret: string): Promise<string> {
+export async function seal(env: Env, secret: string): Promise<string> {
   const key = await aesKey(env);
   if (!key) return `raw:${secret}`;
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -51,7 +51,7 @@ async function seal(env: Env, secret: string): Promise<string> {
   return `enc1:${b64(iv)}:${b64(ct)}`;
 }
 
-async function unseal(env: Env, stored: string): Promise<string | null> {
+export async function unseal(env: Env, stored: string): Promise<string | null> {
   if (stored.startsWith("raw:")) return stored.slice(4);
   if (!stored.startsWith("enc1:")) return null;
   const key = await aesKey(env);
@@ -80,7 +80,7 @@ function isDevLocalUrl(env: Env, url: string): boolean {
  * answers. If DNS can't be asked, the check passes: Workers' outbound fetch can't reach private networks anyway,
  * this is the second line.
  */
-async function resolvesPrivate(host: string): Promise<boolean> {
+export async function resolvesPrivate(host: string): Promise<boolean> {
   for (const type of ["A", "AAAA"]) {
     try {
       const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`, {
