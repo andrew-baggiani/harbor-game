@@ -81,12 +81,12 @@ function usePhone() {
 function Hero({ phone }: { phone: boolean | null }) {
   return (
     <section aria-labelledby="hero-title" className="hero-glow relative">
-      <div className="relative mx-auto grid max-w-[1320px] items-center gap-8 px-6 pb-14 pt-4 sm:pb-24 sm:pt-8 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-14 lg:pb-28 lg:pt-12">
+      <div className="relative mx-auto grid max-w-[1320px] items-center gap-8 px-6 pb-14 pt-4 sm:pb-24 sm:pt-8 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:items-start lg:gap-x-14 lg:gap-y-9 lg:pb-28 lg:pt-12">
+        <p className="hud-chip justify-self-start text-[13px] sm:text-[15px] lg:col-span-2">
+          <kbd>New</kbd>
+          First-person security training
+        </p>
         <div>
-          <p className="hud-chip mb-7 text-[13px] sm:mb-9 sm:text-[15px]">
-            <kbd>New</kbd>
-            First-person security training
-          </p>
           <FitHeadline />
           <p className="mt-5 max-w-[32rem] text-[17px] leading-relaxed text-site-mist sm:mt-7 sm:text-lg">
             <span className="sm:hidden">
