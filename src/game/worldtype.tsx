@@ -162,6 +162,8 @@ type Live = {
   scale: number;
   widths: { kicker: number; title: number; sub: number };
   titleH: number;
+  /** Sideways nudge (screen units) that keeps a world card inside the frame on narrow screens. */
+  shift: number;
 };
 
 /** What each slot is showing, for automated checks (window.__drcType.slots()). */
@@ -294,6 +296,7 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
         facing: "x" in card.at ? null : camera.quaternion.clone(),
         scale,
         widths: { kicker: w(k), title: w(ti), sub: w(su) },
+        shift: 0,
         titleH: ti.textRenderInfo
           ? ti.textRenderInfo.blockBounds[3] - ti.textRenderInfo.blockBounds[1]
           : 1,
@@ -346,18 +349,39 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
     const a = fast ? smooth(0, inDur, t) * (1 - leave) : 1 - leave;
     // Settle: the whole card drifts back from slightly in front of its anchor, and rises a touch on the way out.
     const settle = fast ? 0 : 1 - span(t, 0, 1.1);
+    // Keep the card inside the frame (portrait phones especially): shrink it if it's wider than the screen, and slide
+    // it sideways along the camera's right if it would hang off an edge.
+    const ruleW = Math.max(c.widths.title, c.widths.kicker, c.widths.sub) * 1.08 + 0.2;
+    const cam = camera as THREE.PerspectiveCamera;
+    const dist = Math.max(0.5, c.pos.distanceTo(cam.position));
+    const halfView =
+      dist * Math.tan(THREE.MathUtils.degToRad(cam.fov || 50) / 2) * (cam.aspect || 1);
+    let scale = c.scale;
+    let hw = ((ruleW / 2) * scale) / halfView;
+    if (hw > 0.9) {
+      scale *= 0.9 / hw;
+      hw = 0.9;
+    }
+    tmp.copy(c.pos).project(cam);
+    let nudge = 0;
+    if (tmp.z < 1) {
+      if (tmp.x + hw > 0.94) nudge = 0.94 - hw - tmp.x;
+      else if (tmp.x - hw < -0.94) nudge = -0.94 + hw - tmp.x;
+    }
+    c.shift += (nudge - c.shift) * (c.t < 0.1 ? 1 : 1 - Math.exp(-6 * dt));
     g.position.copy(c.pos);
+    tmp.set(1, 0, 0).applyQuaternion(cam.quaternion);
+    g.position.addScaledVector(tmp, c.shift * halfView);
     camera.getWorldDirection(tmp2);
-    g.position.addScaledVector(tmp2, -settle * 0.5 * c.scale);
-    g.position.y += leave * 0.18 * c.scale;
+    g.position.addScaledVector(tmp2, -settle * 0.5 * scale);
+    g.position.y += leave * 0.18 * scale;
     if (c.facing) g.quaternion.copy(c.facing);
     else g.rotation.set(0, c.yaw, 0);
-    g.scale.setScalar(c.scale);
+    g.scale.setScalar(scale);
 
     const H = 1; // title cap height in local units
     // Rule: sweeps out from the centre.
     const ruleP = fast ? 1 : span(t, 0, 0.55);
-    const ruleW = Math.max(c.widths.title, c.widths.kicker, c.widths.sub) * 1.08 + 0.2;
     ru.scale.set(Math.max(0.0001, ruleW * ruleP), L.rule, 1);
     ru.position.set(0, -0.06, -0.04);
     ruleMat.opacity = 0.9 * a;

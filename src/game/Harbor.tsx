@@ -561,22 +561,23 @@ function Hud({
         <p className="mt-1.5 font-game text-2xl leading-tight font-semibold text-balance text-[#f4f0e6] [text-shadow:0_1px_12px_rgba(0,0,0,0.55)] md:text-[1.8rem]">
           {objective}
         </p>
-        <ol className="mt-3 flex gap-2.5" aria-label="Tonight's decisions">
+        <ol className="mt-3 flex gap-1.5 sm:gap-2.5" aria-label="Tonight's decisions">
           {steps.map(([name, done], i) => {
             const current = !done && steps.findIndex(([, d]) => !d) === i;
             return (
               <li
                 key={name}
-                className={`font-game text-[10px] whitespace-nowrap tracking-[0.12em] uppercase ${
+                className={`flex-1 font-game text-[10px] whitespace-nowrap tracking-[0.12em] uppercase sm:flex-none ${
                   done ? "text-[#c4a574]" : current ? "text-[#f4f0e6]" : "text-[#6e6a62]"
                 }`}
               >
                 <span
-                  className={`mb-1 block h-[2px] w-full ${
+                  className={`block h-[2px] w-full sm:mb-1 ${
                     done ? "bg-[#c4a574]" : current ? "bg-[#f4f0e6]/70" : "bg-white/15"
                   }`}
                 />
-                {name}
+                {/* Narrow screens: just the segments. */}
+                <span className="sr-only sm:not-sr-only">{name}</span>
               </li>
             );
           })}
@@ -708,7 +709,7 @@ function Hud({
       ) : null}
       {report ? (
         <div className="absolute inset-0 z-40 flex items-end justify-start bg-gradient-to-t from-[#07090e]/85 via-[#07090e]/55 to-[#07090e]/10 p-4 md:items-center md:bg-gradient-to-r md:from-[#07090e]/85 md:via-[#07090e]/40 md:to-transparent md:p-10">
-          <div className="drc-rise w-full max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto border border-white/10 bg-[#0c0d0f]/95 shadow-2xl backdrop-blur md:max-h-[calc(100dvh-5rem)]">
+          <div className="drc-rise w-full max-h-[70dvh] max-w-lg overflow-y-auto border border-white/10 bg-[#0c0d0f]/95 shadow-2xl backdrop-blur md:max-h-[calc(100dvh-5rem)]">
             <div className="h-px bg-gradient-to-r from-transparent via-[#c4a574]/80 to-transparent" />
             <div className="p-6 md:p-8">
               <div className="flex items-baseline justify-between gap-3">
