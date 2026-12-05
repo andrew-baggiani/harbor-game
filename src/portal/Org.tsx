@@ -520,6 +520,7 @@ function People({
       <Panel className="!p-0">
         <div className="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center">
           <Segmented
+            wrap
             label="Show"
             value={filter}
             onChange={setFilter}
@@ -596,7 +597,7 @@ function People({
             return (
               <li
                 key={p.userId}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3.5 transition hover:bg-white/[0.02] [grid-template-areas:'who_status''dots_dots''time_act'] sm:px-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_128px_112px] md:px-6 md:[grid-template-areas:'who_dots_status_act''time_dots_status_act']"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3.5 transition hover:bg-white/[0.02] [grid-template-areas:'who_status''dots_act''time_time'] sm:px-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_128px_112px] md:px-6 md:[grid-template-areas:'who_dots_status_act''time_dots_status_act']"
               >
                 <div className="flex min-w-0 items-center gap-3 [grid-area:who]">
                   <Avatar name={name} size={36} />

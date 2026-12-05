@@ -107,7 +107,7 @@ function Overview({ partnerId, name, orgs, openOrg, goSection, onAdd }: Props & 
     : !orgs.length
       ? "Add your first client and you'll see their readiness here as people play."
       : t.learners
-        ? `${t.completed} of ${t.learners} people across ${orgs.length} client${orgs.length === 1 ? "" : "s"} have finished their training.${t.inProgress ? ` ${t.inProgress} ${t.inProgress === 1 ? "is" : "are"} part way through.` : ""}`
+        ? `${t.completed} of ${t.learners} ${t.learners === 1 ? "person" : "people"} across ${orgs.length} client${orgs.length === 1 ? "" : "s"} have finished their training.${t.inProgress ? ` ${t.inProgress} ${t.inProgress === 1 ? "is" : "are"} part way through.` : ""}`
         : `${orgs.length} client${orgs.length === 1 ? "" : "s"} set up. Invite their people to get the week started.`;
 
   return (
@@ -280,7 +280,7 @@ export function ClientTable({ orgs, onOpen }: { orgs: PartnerOrg[]; onOpen: (id:
           <tr className="border-b border-white/[0.06]">
             <th scope="col" className="hud px-5 py-3 !text-[12px] font-semibold text-site-dim">Client</th>
             <th scope="col" className="hud px-3 py-3 !text-[12px] font-semibold text-site-dim">Status</th>
-            <th scope="col" className="hud w-[30%] px-3 py-3 !text-[12px] font-semibold text-site-dim">Progress</th>
+            <th scope="col" className="hud w-[26%] px-3 py-3 !text-[12px] font-semibold text-site-dim">Progress</th>
             <th scope="col" className="hud px-3 py-3 !text-[12px] font-semibold text-site-dim">Due</th>
             <th scope="col" className="w-10 px-3 py-3"><span className="sr-only">Open</span></th>
           </tr>
@@ -301,25 +301,24 @@ export function ClientTable({ orgs, onOpen }: { orgs: PartnerOrg[]; onOpen: (id:
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-3.5">
+                <td className="whitespace-nowrap px-3 py-3.5">
                   <StatusPill tone={s.tone}>{s.label}</StatusPill>
                 </td>
                 <td className="px-3 py-3.5">
                   <ClientMeter o={o} />
-                  <p className="mt-1.5 text-[13px] text-site-mist">
+                  <p className="mt-1.5 whitespace-nowrap text-[13px] text-site-mist" title={o.learners ? `${o.completed} finished, ${o.inProgress} part way, ${o.notStarted} not started` : undefined}>
                     {o.learners ? (
                       <>
                         <b className="num text-site-paper">{o.completed}</b> of <span className="num">{o.learners}</span> finished
-                        {o.notStarted ? <span className="text-site-dim"> · {o.notStarted} not started</span> : null}
                       </>
                     ) : (
                       <span className="text-site-dim">No one invited</span>
                     )}
                   </p>
                 </td>
-                <td className="px-3 py-3.5 text-[14px]">
-                  <span className={clientStatus(o).tone === "alarm" ? "text-site-alarm" : "text-site-mist"}>{dueText(o) ?? <span className="text-site-dim">–</span>}</span>
-                  <span className="block text-[12.5px] text-site-dim">{ago(o.lastActive)}</span>
+                <td className="whitespace-nowrap px-3 py-3.5 text-[14px]">
+                  <span className={s.tone === "alarm" ? "text-site-alarm" : "text-site-mist"}>{o.dueAt ? shortDate(o.dueAt) : <span className="text-site-dim">–</span>}</span>
+                  <span className="block text-[12.5px] text-site-dim">{o.lastActive ? ago(o.lastActive) : "No activity"}</span>
                 </td>
                 <td className="px-3 py-3.5 text-site-dim transition group-hover:translate-x-0.5 group-hover:text-site-paper">
                   <Arrow size={16} />
@@ -565,12 +564,12 @@ export function PageHead({ title, lede, action, eyebrow }: { title: string; lede
 }
 
 /** A small set of mutually exclusive choices (sort, filter). Arrow keys move between them. */
-export function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: readonly (readonly [T, ReactNode])[] }) {
+export function Segmented<T extends string>({ label, value, onChange, options, wrap }: { label: string; value: T; onChange: (v: T) => void; options: readonly (readonly [T, ReactNode])[]; wrap?: boolean }) {
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className="flex max-w-full overflow-x-auto rounded-xl border border-white/10 bg-white/[0.02] p-1"
+      className={`flex max-w-full rounded-xl border border-white/10 bg-white/[0.02] p-1 ${wrap ? "flex-wrap" : "overflow-x-auto"}`}
       onKeyDown={(e) => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
         const i = options.findIndex(([k]) => k === value);
@@ -727,7 +726,7 @@ function BrandCard({ partnerId }: { partnerId: string }) {
       <form onSubmit={save} className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <label className="grid gap-1.5 text-sm">
           <span className="text-site-mist">Company name, as clients know you</span>
-          <input className={field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Copperline Networks" />
+          <input className={field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Copperline Networks" />
         </label>
         <label className="grid gap-1.5 text-sm">
           <span className="text-site-mist">Logo (PNG, JPEG or WebP, under 140 KB)</span>
@@ -793,13 +792,13 @@ function AddClient({ open, onClose, partnerId, onCreated }: { open: boolean; onC
           <label htmlFor="cn" className="block text-sm font-semibold">
             Client name
           </label>
-          <input id="cn" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kittredge Freight" className={`mt-2 ${field}`} />
+          <input id="cn" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kittredge Freight" className={`mt-2 ${field}`} />
         </div>
         <div>
           <label htmlFor="cd" className="block text-sm font-semibold">
             Email domain <span className="font-normal text-site-dim">(needed for free pilots)</span>
           </label>
-          <input id="cd" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="kittredgefreight.com" className={`mt-2 ${field}`} />
+          <input id="cd" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="e.g. kittredgefreight.com" className={`mt-2 ${field}`} />
           <p className="mt-2 text-sm text-site-dim">During a free pilot, invites go only to addresses at this domain.</p>
         </div>
         {err ? (
@@ -874,7 +873,15 @@ export function ReportButton({ path, body }: { path: string; body: Record<string
         setBusy(false);
       }}
     >
-      <Mail /> {busy ? "Sending…" : "Email me the report"}
+      <Mail />{" "}
+      {busy ? (
+        "Sending…"
+      ) : (
+        <>
+          <span className="sm:hidden">Email report</span>
+          <span className="hidden sm:inline">Email me the report</span>
+        </>
+      )}
     </button>
   );
 }

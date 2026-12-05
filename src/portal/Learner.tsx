@@ -30,7 +30,9 @@ function plan(done: string[], lp: Me["program"], allShifts: boolean): Row[] {
         ? "Finished"
         : state === "open"
           ? due && lp?.program.pace !== "monthly"
-            ? `Open now · due ${shortDate(due)}`
+            ? due < Date.now()
+              ? `Open now · was due ${shortDate(due)}`
+              : `Open now · due ${shortDate(due)}`
             : "Open now"
           : state === "later" && "opensAt" in lock
             ? `Opens ${shortDate((lock as { opensAt: number }).opensAt)}`
@@ -93,7 +95,7 @@ export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; m
               <Play /> {cta.label}
             </a>
           </div>
-          <div className="flex items-center gap-5 md:flex-col md:gap-4">
+          <div className={`items-center gap-5 md:flex-col md:gap-4 ${started ? "flex" : "hidden md:flex"}`}>
             <Gauge value={rows.length ? Math.round((finished / rows.length) * 100) : 0} size={148} sub={`${finished} of ${rows.length} shifts`} label="of your training finished" />
             {mine && started && board?.enabled ? (
               <div className="rounded-2xl border border-white/10 bg-black/25 px-5 py-3 text-center backdrop-blur-sm">
@@ -109,7 +111,7 @@ export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; m
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
           <Panel>
-            <PanelHead title="Your shifts" hint={own && me?.program ? "In order. Each one opens when the one before is done." : "Short shifts, each one on its own."} />
+            <PanelHead title="Your shifts" hint={me?.allShifts ? "As an admin, every shift is open to you, in any order." : own && me?.program ? "In order. Each one opens when the one before is done." : "Short shifts, each one on its own."} />
             <ol className="mt-4 space-y-1.5">
               {rows.map((r, i) => (
                 <li key={r.id}>
@@ -255,7 +257,7 @@ export function Setup({ onDone }: { onDone: (v: View) => void }) {
               <label htmlFor="name" className="block text-sm font-semibold">
                 Company name
               </label>
-              <input id="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kittredge Freight" className={`mt-2 ${field}`} />
+              <input id="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kittredge Freight" className={`mt-2 ${field}`} />
             </div>
             <div>
               <label htmlFor="domain" className="block text-sm font-semibold">
