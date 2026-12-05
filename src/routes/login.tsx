@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Arrow, Check, Mail, btn, field } from "@/portal/ui";
 import { api, type Me } from "@/site/portal-api";
 import { NoWidows } from "@/site/NoWidows";
+import { safeNext } from "@/lib/safe-next";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -35,7 +36,7 @@ function LoginPage() {
     else if (err === "sso_state") setError("That sign-in took too long or was opened in another browser. Try again.");
     else if (err?.startsWith("sso")) setError("That sign-in didn't work. Try again, or use the email link below.");
     const n = q.get("next");
-    if (n && n.startsWith("/") && !n.startsWith("//")) setNext(n);
+    if (n) setNext(safeNext(n));
     api<Me>("/api/me").then(setMe).catch(() => setMe({ user: null }));
     fetch("/api/auth/providers")
       .then((r) => r.json())
