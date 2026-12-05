@@ -147,3 +147,6 @@ export const DESK = { x: -5.3, z: -2.75 };
 export const USB = { x: 7.6, z: -8.7 };
 export const MAYA = { x: 3.35, z: -14.55 };
 export const RECEPTION = { x: -4.4, z: -6.4 };
+/** Floor 14: the loaner laptop on hot desk 14-08, and the printer by the hot desks. */
+export const LAPTOP = { x: 4.7, z: -8.8 };
+export const PRINTER = { x: 8.13, z: -15.8 };

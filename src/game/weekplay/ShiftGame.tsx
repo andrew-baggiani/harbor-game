@@ -38,6 +38,7 @@ import { AppScreen } from "@/game/apps/AppScreen";
 import { ChangeCharacter } from "@/game/PlayerPicker";
 import { screenFor } from "@/content/week/screens";
 import { PokeGlow, type GlowSpot } from "@/game/pokeglow";
+import { ShiftType } from "@/game/weekplay/ShiftType";
 import {
   Alarm,
   BeaconProbe,
@@ -752,6 +753,15 @@ export function ShiftGame({
           <ToyDots toys={toysHere} poked={presses.current} player={() => player} />
         )}
         {phase === "play" && <PokeGlow at={glowAt} />}
+        <ShiftType
+          shiftKey={shift.id}
+          day={shift.kind === "track" ? `${shift.day} track` : shift.day}
+          title={shift.title}
+          playing={phase === "play" && !fade}
+          beatIndex={index}
+          beatCount={shift.beats.length}
+          spot={spot}
+        />
         {fx
           .filter((f) => f.set === roomSet)
           .map((f) =>
@@ -808,6 +818,8 @@ export function ShiftGame({
         className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-500 ${fade ? "opacity-100" : "opacity-0"}`}
       />
 
+      {/* Same soft scrim as Monday's HUD: the header stays readable over bright rooms. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#07090e]/70 via-[#07090e]/25 to-transparent" />
       <header className="pointer-events-none absolute left-4 top-4 right-4 flex items-start justify-between gap-4">
         <div>
           <p className="font-game text-xs tracking-[0.22em] text-[#c4a574]">
@@ -1103,7 +1115,7 @@ export function ShiftGame({
 function Overlay({ children }: { children: React.ReactNode }) {
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#07090e]/80 p-5 backdrop-blur-sm">
-      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#10141b] p-6 shadow-2xl">
+      <div className="drc-rise max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#10141b] p-6 shadow-2xl">
         {children}
       </div>
     </div>
@@ -1222,7 +1234,7 @@ function Panel({
     return (
       <>
         <div className="pointer-events-none absolute inset-0 z-20 flex items-end justify-center p-3 sm:items-center sm:justify-end sm:p-6">
-          <div className="pointer-events-auto max-h-[52dvh] w-full overflow-y-auto rounded-2xl border border-white/10 bg-[#10141b]/92 p-5 shadow-2xl backdrop-blur-sm sm:max-h-[88dvh] sm:max-w-md">
+          <div className="drc-rise pointer-events-auto max-h-[52dvh] w-full overflow-y-auto rounded-2xl border border-white/10 bg-[#10141b]/92 p-5 shadow-2xl backdrop-blur-sm sm:max-h-[88dvh] sm:max-w-md">
             {question}
           </div>
         </div>

@@ -70,9 +70,11 @@ export function TalkPanel({ content, onDone }: { content: TalkContent; onDone: (
       onKeyDownCapture={(e) => e.stopPropagation()}
       onKeyUpCapture={(e) => e.stopPropagation()}
     >
-      <div className="pointer-events-auto max-h-[78dvh] w-full max-w-2xl overflow-y-auto border border-white/10 bg-[#0c0d0f]/92 p-5 shadow-2xl backdrop-blur md:p-6">
-        <p className="text-[10px] tracking-[0.24em]" style={{ color: GOLD }}>
-          {who.toUpperCase()} {!last.by && <span className="text-[#a8a59c]">· {content.speaker.role}</span>}
+      <div className="drc-rise pointer-events-auto max-h-[78dvh] w-full max-w-2xl overflow-y-auto border border-white/10 bg-[#0c0d0f]/92 shadow-2xl backdrop-blur">
+        <div className="h-px bg-gradient-to-r from-transparent via-[#c4a574]/70 to-transparent" />
+        <div className="p-5 md:p-6">
+        <p className="font-game text-[11px] tracking-[0.24em] uppercase" style={{ color: GOLD }}>
+          {who} {!last.by && <span className="ml-1 tracking-[0.14em] text-[#a8a59c] normal-case">{content.speaker.role}</span>}
         </p>
         {lastYou && <p className="mt-3 text-sm text-[#a8a59c]">You: “{lastYou.text}”</p>}
         <p className="mt-2 font-display text-xl leading-snug md:text-2xl">{quoted ? `“${last.text}”` : last.text}</p>
@@ -93,9 +95,9 @@ export function TalkPanel({ content, onDone }: { content: TalkContent; onDone: (
             onClick={() => pick(only)}
             className="mt-4 flex min-h-11 w-full items-center gap-3 border-t border-white/10 pt-3 text-left text-sm text-[#d9d4c7] hover:text-[#f4f0e6]"
           >
-            <span className="hidden rounded border border-white/30 px-2 py-0.5 text-[10px] tracking-[0.16em] text-[#f4f0e6] md:inline">SPACE</span>
+            <span className="hidden h-7 min-w-14 items-center justify-center rounded-md border border-white/25 border-b-[3px] border-b-white/35 bg-white/[0.07] px-2 font-game text-xs font-semibold tracking-wide text-[#f4f0e6] md:inline-flex">SPACE</span>
             <span className="italic">“{only.label}”</span>
-            <span className="ml-auto text-[10px] tracking-[0.2em]" style={{ color: GOLD }}>
+            <span className="ml-auto font-game text-[11px] tracking-[0.2em]" style={{ color: GOLD }}>
               CONTINUE ▸
             </span>
           </button>
@@ -106,12 +108,12 @@ export function TalkPanel({ content, onDone }: { content: TalkContent; onDone: (
                 key={o.id}
                 type="button"
                 onClick={() => pick(o)}
-                className={`min-h-11 px-3 py-2 text-left text-sm ${
+                className={`min-h-11 px-3 py-2 text-left text-sm transition-colors ${
                   o.kind === "look"
-                    ? "border border-dashed border-white/25 text-[#d9d4c7]"
+                    ? "border border-dashed border-white/25 text-[#d9d4c7] hover:border-white/45 hover:text-[#f4f0e6]"
                     : o.kind === "act"
-                      ? "border border-[#c4a574]/50 hover:bg-white/5"
-                      : "border border-white/20 hover:bg-white/5"
+                      ? "border border-[#c4a574]/50 hover:border-[#c4a574] hover:bg-[#c4a574]/10"
+                      : "border border-white/20 hover:border-[#c4a574]/70 hover:bg-white/5"
                 }`}
               >
                 {o.kind === "look" ? `👁 ${o.label}` : o.label}
@@ -119,6 +121,7 @@ export function TalkPanel({ content, onDone }: { content: TalkContent; onDone: (
             ))}
           </div>
         ) : null}
+        </div>
       </div>
       {looking && <Closeup scenario={content.id} choice={looking.id} label={looking.label} alt={looking.text} onClose={() => setLooking(null)} />}
     </div>
