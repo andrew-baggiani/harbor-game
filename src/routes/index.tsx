@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatWidget } from "@/site/ChatWidget";
 import { FitType } from "@/site/FitType";
 import { PortalPreview } from "@/site/PortalPreview";
+import { NightSky } from "@/site/night/NightSky";
+import { Reticle, useMagnetic } from "@/site/night/Reticle";
 import { CountUp, prefersReducedMotion, useInView } from "@/site/motion";
 
 const useLayoutEffectSafe = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -79,14 +81,18 @@ function usePhone() {
 }
 
 function Hero({ phone }: { phone: boolean | null }) {
+  const ref = useRef<HTMLElement>(null);
+  useMagnetic(ref);
   return (
-    <section aria-labelledby="hero-title" className="hero-glow relative">
+    <section ref={ref} aria-labelledby="hero-title" className="hero-glow hero-night relative">
+      <NightSky avoid=".tw-avoid" />
+      <Reticle zone={ref} />
       <div className="relative mx-auto grid max-w-[1320px] items-center gap-8 px-6 pb-14 pt-4 sm:pb-24 sm:pt-8 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:items-start lg:gap-x-14 lg:gap-y-9 lg:pb-28 lg:pt-12">
-        <p className="hud-chip justify-self-start text-[13px] sm:text-[15px] lg:col-span-2">
+        <p className="tw-avoid hud-chip justify-self-start text-[13px] sm:text-[15px] lg:col-span-2">
           <kbd>New</kbd>
           First-person security training
         </p>
-        <div>
+        <div className="tw-avoid">
           <FitHeadline />
           <p className="mt-5 max-w-[32rem] text-[17px] leading-relaxed text-site-mist sm:mt-7 sm:text-lg">
             <span className="sm:hidden">
@@ -105,12 +111,14 @@ function Hero({ phone }: { phone: boolean | null }) {
           <div className="mt-7 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
             <a
               href="/pricing#trial"
+              data-magnetic
               className={`${btn.primary} w-full justify-center !px-6 !py-3 text-base sm:w-auto sm:!py-3.5`}
             >
               Start free trial <Arrow size={17} />
             </a>
             <a
               href="#night"
+              data-magnetic
               className={`${btn.ghost} w-full justify-center !px-6 !py-2.5 text-base sm:w-auto sm:!py-3.5`}
             >
               See what's in a shift
@@ -144,7 +152,7 @@ function Hero({ phone }: { phone: boolean | null }) {
             </span>
           </a>
         </div>
-        <div className="hidden sm:block">
+        <div className="tw-avoid hidden sm:block">
           <HeroFigure mode="auto" active={phone === false} />
         </div>
       </div>
@@ -1151,8 +1159,14 @@ function Point({ title, children }: { title: string; children: React.ReactNode }
 /* ---------------------------------------------------------------- close + footer */
 
 function Close() {
+  const ref = useRef<HTMLElement>(null);
+  useMagnetic(ref);
   return (
-    <section aria-labelledby="close-title" className="border-t border-site-rule">
+    <section
+      ref={ref}
+      aria-labelledby="close-title"
+      className="close-night relative overflow-hidden border-t border-site-rule"
+    >
       <div className="mx-auto grid max-w-[1320px] items-end gap-10 px-6 pb-28 pt-20 md:px-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:pb-40 lg:pt-32">
         <FitType
           as="h2"
@@ -1160,7 +1174,7 @@ function Close() {
           label="Run it before it runs you."
           lines={CLOSE_LINES}
           bigFirst
-          animate={false}
+          animate="view"
         />
         <div>
           <p className="max-w-[30rem] text-lg leading-relaxed text-site-mist">
@@ -1170,12 +1184,14 @@ function Close() {
           <div className="mt-8 flex flex-wrap gap-3">
             <a
               href="/partners"
+              data-magnetic
               className={`${btn.primary} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto`}
             >
               Apply for partner access <Arrow size={17} />
             </a>
             <a
               href="/pricing#trial"
+              data-magnetic
               className={`${btn.ghost} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto`}
             >
               Start a free trial
