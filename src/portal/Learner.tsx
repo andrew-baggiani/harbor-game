@@ -8,6 +8,7 @@ import { minutesFor, shiftName } from "@/content/week/order";
 import { programLock, schedule } from "@/content/week/program";
 import { api, type Brand, type Me, type Membership } from "@/site/portal-api";
 import { Podium, useBoard } from "@/portal/Org";
+import { CompanyRulesCard } from "@/portal/Playbook";
 import type { View } from "@/routes/portal";
 import { Building, Check, Gauge, Hud, LiveDot, Lock, Panel, PanelHead, Play, SCENARIOS, Users, btn, field, shortDate, useToast } from "@/portal/ui";
 
@@ -182,6 +183,7 @@ export function LearnerHome({ orgId, membership, brand, me: meAll }: { orgId: st
           </Panel>
         </div>
         <div className="space-y-6">
+          {own ? <CompanyRulesCard /> : null}
           <Panel>
             <PanelHead title="Your name on the board" hint="Leave it blank to stay anonymous as “Teammate N”." />
             <form

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { BillingCard } from "@/portal/Billing";
 import { IntegrationsPanel } from "@/portal/Integrations";
 import { ProgramEditor } from "@/portal/ProgramEditor";
+import { PlaybookEditor, PlaybookSetupCard } from "@/portal/Playbook";
 import { PACES, programDone, programFor } from "@/content/week/program";
 import { packageDef } from "@/content/week/packages";
 import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
@@ -312,6 +313,17 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="fade-up" key={tab}>
         {tab === "people" ? (
+          <div className="mb-6">
+            <PlaybookSetupCard
+              orgId={orgId}
+              onOpen={() => {
+                setTab("settings");
+                window.setTimeout(() => document.getElementById("playbook")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+              }}
+            />
+          </div>
+        ) : null}
+        {tab === "people" ? (
           <People
             orgId={orgId}
             d={d}
@@ -356,6 +368,18 @@ export function OrgView({ orgId, tab, setTab, onPartner, backTo, onChanged }: Pr
           />
         ) : null}
         {tab === "settings" ? <Settings orgId={orgId} d={d} onDone={refresh} /> : null}
+        {tab === "settings" ? (
+          <section id="playbook" aria-labelledby="playbook-h" className="mt-10 scroll-mt-6 space-y-3">
+            <h2 id="playbook-h" className="text-xl font-bold">
+              Playbook
+            </h2>
+            <p className="max-w-2xl text-[15px] text-site-mist">
+              {d.org.name}'s own security procedures, practiced inside the game: on the props, in the inbox and in the feedback after each decision.{" "}
+              {d.org.partnerId ? "Anything set to inherit uses the MSP's default." : "Leave a field blank and the game uses its generic wording."}
+            </p>
+            <PlaybookEditor level="org" id={orgId} />
+          </section>
+        ) : null}
       </div>
 
       <Invite
