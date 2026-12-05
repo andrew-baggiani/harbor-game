@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { mondayScenarios } from "@/game/scenarios";
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
 import { Download, Pill, btn } from "@/portal/ui";
@@ -100,37 +101,38 @@ function SampleRecord() {
       <div className="no-print">
         <SiteNav />
       </div>
-      <main id="main" className="mx-auto max-w-[1040px] px-6 pb-28 pt-10 md:px-10 lg:pt-16">
-        <div className="no-print flex flex-wrap items-end justify-between gap-6">
+      <main id="main" className="mx-auto max-w-[1040px] px-6 pb-14 pt-7 sm:pb-28 sm:pt-10 md:px-10 lg:pt-16">
+        <div className="no-print flex flex-wrap items-end justify-between gap-4 sm:gap-6">
           <div>
-            <h1 className="display text-[40px] sm:text-[56px]">A sample record</h1>
-            <p className="mt-5 max-w-[36rem] text-lg leading-relaxed text-site-mist">
+            <h1 className="display text-[34px] sm:text-[56px]">A sample record</h1>
+            <p className="mt-3 max-w-[36rem] text-[16px] leading-relaxed text-site-mist sm:mt-5 sm:text-lg">
               This is what an admin or auditor gets for one person who finished Monday. The learner and company are made up; the controls are the ones the shift
               really maps to.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" className={btn.primary} onClick={download}>
+          <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
+            <button type="button" className={`${btn.primary} min-h-[44px] whitespace-nowrap !px-3 text-[14px] sm:!px-4 sm:text-base`} onClick={download}>
               <Download size={17} /> Download CSV
             </button>
-            <button type="button" className={btn.ghost} onClick={() => window.print()}>
-              Print or save as PDF
+            <button type="button" className={`${btn.ghost} min-h-[44px] whitespace-nowrap !px-3 text-[14px] sm:!px-4 sm:text-base`} onClick={() => window.print()}>
+              <span className="sm:hidden">Print or PDF</span>
+              <span className="hidden sm:inline">Print or save as PDF</span>
             </button>
           </div>
         </div>
 
-        <article className="record panel mt-10 !p-6 sm:!p-10" aria-label="Training record">
-          <header className="flex flex-wrap items-start justify-between gap-6 border-b border-white/[0.08] pb-6">
+        <article className="record panel mt-6 !p-4 sm:mt-10 sm:!p-10" aria-label="Training record">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4 sm:gap-6 sm:pb-6">
             <div>
               <p className="text-sm text-site-dim">Security awareness training record</p>
               <p className="mt-1 text-2xl font-bold" style={{ fontStretch: "112%" }}>
                 {LEARNER.name}
               </p>
-              <p className="text-site-mist">
+              <p className="break-words text-[14.5px] text-site-mist sm:text-base">
                 {LEARNER.email} · {LEARNER.org}
               </p>
             </div>
-            <dl className="grid grid-cols-2 gap-x-8 gap-y-1 text-[15px]">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 text-[14px] sm:grid-cols-2 sm:gap-x-8 sm:text-[15px]">
               <dt className="text-site-dim">Shift</dt>
               <dd>Monday: First night</dd>
               <dt className="text-site-dim">Completed</dt>
@@ -146,11 +148,11 @@ function SampleRecord() {
 
           <ol className="divide-y divide-white/[0.06]">
             {ROWS.map((r) => (
-              <li key={r.id} className="grid gap-3 py-5 md:grid-cols-[5.5rem_1fr_minmax(0,17rem)] md:gap-6">
-                <span className="num text-[15px] text-site-dim">{time(r.ts)}</span>
+              <li key={r.id} className="grid gap-1.5 py-3.5 sm:gap-3 sm:py-5 md:grid-cols-[5.5rem_1fr_minmax(0,17rem)] md:gap-6">
+                <span className="num text-[13.5px] text-site-dim sm:text-[15px]">{time(r.ts)}</span>
                 <div>
                   <p className="font-semibold">{r.beat}</p>
-                  <p className="mt-1 text-site-mist">
+                  <p className="mt-1 text-[15px] text-site-mist sm:text-base">
                     Chose: {r.choice}{" "}
                     <span className="ml-1 inline-block align-middle">
                       <Pill tone={r.good ? "mint" : "alarm"} dot>
@@ -159,30 +161,50 @@ function SampleRecord() {
                     </span>
                   </p>
                 </div>
-                <ul className="space-y-0.5 text-[13.5px] text-site-mist">
-                  {Object.entries(r.controls)
-                    .filter(([, v]) => v.length)
-                    .map(([k, v]) => (
-                      <li key={k}>
-                        <span className="text-site-dim">{FW[k] ?? k}</span> {v.join(", ")}
-                      </li>
-                    ))}
-                </ul>
+                <Maps controls={r.controls} />
               </li>
             ))}
           </ol>
-          <footer className="border-t border-white/[0.08] pt-5 text-sm leading-relaxed text-site-dim">
+          <footer className="border-t border-white/[0.08] pt-4 text-[13px] sm:pt-5 sm:text-sm leading-relaxed text-site-dim">
             Each line is stored as an xAPI statement with the learner, the choice, the outcome and a timestamp. Records show what the training maps to; they
             don't certify an organization against any framework.
           </footer>
         </article>
-        <p className="no-print mt-8 text-sm text-site-dim">
+        <p className="no-print mt-6 text-sm text-site-dim sm:mt-8">
           Where records are kept and who can see them: <a href="/privacy" className="text-site-paper underline decoration-white/25 underline-offset-4">privacy</a>.
         </p>
       </main>
       <div className="no-print">
         <SiteFooter />
       </div>
+    </div>
+  );
+}
+
+/** A decision's control mappings: always listed from md up and in print; folded behind a toggle on phones. */
+function Maps({ controls }: { controls: Record<string, string[]> }) {
+  const [open, setOpen] = useState(false);
+  const list = Object.entries(controls).filter(([, v]) => v.length);
+  return (
+    <div>
+      <button
+        type="button"
+        className="rec-more no-print md:hidden"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        Maps to {list.length} frameworks
+        <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4">
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <ul className="rec-maps space-y-0.5 text-[13.5px] text-site-mist" data-open={open ? "true" : undefined}>
+        {list.map(([k, v]) => (
+          <li key={k}>
+            <span className="text-site-dim">{FW[k] ?? k}</span> {v.join(", ")}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

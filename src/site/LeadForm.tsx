@@ -112,7 +112,7 @@ export function LeadForm({ kind, roles }: { kind: Kind; roles?: string[] }) {
       </label>
       <label className="block text-sm font-semibold sm:col-span-2" htmlFor={id("message")}>
         {c.messageLabel} <span className="font-normal text-site-dim">(optional)</span>
-        <textarea id={id("message")} name="message" rows={2} maxLength={2000} placeholder={c.messageHint} className={`${field} sm:min-h-[96px]`} />
+        <textarea id={id("message")} name="message" rows={3} maxLength={2000} placeholder={c.messageHint} className={field} />
       </label>
       {/* honeypot: hidden from people, tempting to bots */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />

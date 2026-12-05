@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { FRAMEWORK_LABEL, coverage, type CoverageRow, type Framework } from "@/content/controls";
 import { getLesson } from "@/content/curriculum";
 import { mondayScenarios } from "@/game/scenarios";
@@ -83,37 +85,50 @@ function CoveragePage() {
   const gaps = rows.filter((r) => r.gap).length;
   const program = rows.filter((r) => !r.gap && r.content.length === 0).length;
   const covered = rows.length - gaps - program;
+  // Phones show one framework at a time, picked from the chip bar; bigger screens show them all.
+  const [on, setOn] = useState<Framework>(ORDER[0]!);
+  useEffect(() => {
+    const sync = () => {
+      const fw = location.hash.replace(/^#fw-/, "") as Framework;
+      if (ORDER.includes(fw)) setOn(fw);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
 
   return (
     <div className="site min-h-dvh overflow-x-clip">
       <SkipLink />
       <SiteNav />
-      <main id="main" className="mx-auto max-w-[1320px] px-6 pb-28 pt-10 md:px-10 lg:pt-16">
-        <div className="grid gap-10 lg:grid-cols-[1fr_minmax(0,420px)] lg:items-end lg:gap-16">
+      <main id="main" className="mx-auto max-w-[1320px] px-6 pb-14 pt-7 sm:pb-28 sm:pt-10 md:px-10 lg:pt-16">
+        <div className="grid gap-6 sm:gap-10 lg:grid-cols-[1fr_minmax(0,420px)] lg:items-end lg:gap-16">
           <div>
-            <h1 className="display text-[40px] sm:text-[56px] lg:text-[68px]">Control coverage</h1>
-            <p className="mt-6 max-w-[38rem] text-lg leading-relaxed text-site-mist">
+            <h1 className="display text-[34px] sm:text-[56px] lg:text-[68px]">Control coverage</h1>
+            <p className="mt-4 max-w-[38rem] text-[16px] leading-relaxed text-site-mist sm:mt-6 sm:text-lg">
               Every awareness and training control we track, and what in Dry Run Cyber supports it: a decision in one of the week's shifts, a role
               track, a monthly reminder, a lesson, or a drill. This shows what the training maps to. It does not certify your clients against any
               framework.
             </p>
-            <p className="mt-4 max-w-[38rem] leading-relaxed text-site-dim">
+            <p className="mt-3 max-w-[38rem] text-[14px] leading-relaxed text-site-dim sm:mt-4 sm:text-base">
               Role-based controls are met by short tracks for admins, finance and the help desk, assigned per person in the portal. HIPAA's
               security reminders are met by a one-minute reminder each month. Assigning the tracks and sending the reminders is still on you.
             </p>
           </div>
-          <dl className="panel grid grid-cols-3 gap-4 !py-5 text-center">
+          <dl className="panel grid grid-cols-3 gap-2 !py-4 text-center sm:gap-4 sm:!py-5">
             <Count n={covered} label="Covered by content" tone="text-site-mint" />
             <Count n={program} label="Met by how the program runs" tone="text-site-paper" />
             <Count n={gaps} label="Gaps today" tone="text-site-alarm" />
           </dl>
         </div>
 
-        <nav aria-label="Frameworks" className="mt-14 flex flex-wrap gap-2">
+        <nav aria-label="Frameworks" className="cov-nav mt-14 flex flex-wrap gap-2">
           {ORDER.map((fw) => (
             <a
               key={fw}
               href={`#fw-${fw}`}
+              aria-current={on === fw ? "true" : undefined}
+              onClick={() => flushSync(() => setOn(fw))}
               className="rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[14px] font-semibold text-site-mist transition hover:border-site-violet hover:text-site-paper"
             >
               {FRAMEWORK_LABEL[fw]}
@@ -125,11 +140,11 @@ function CoveragePage() {
           const list = rows.filter((r) => r.control.framework === fw);
           if (!list.length) return null;
           return (
-            <section key={fw} id={`fw-${fw}`} aria-labelledby={`h-${fw}`} className="mt-16">
+            <section key={fw} id={`fw-${fw}`} aria-labelledby={`h-${fw}`} className="cov-sec mt-16 scroll-mt-32" data-on={on === fw ? "true" : undefined}>
               <h2 id={`h-${fw}`} className="text-2xl font-bold sm:text-3xl" style={{ fontStretch: "118%" }}>
                 {FRAMEWORK_LABEL[fw]}
               </h2>
-              <ul className="mt-6 divide-y divide-site-rule border-y border-site-rule">
+              <ul className="mt-3 divide-y divide-site-rule border-y border-site-rule sm:mt-6">
                 {list.map((row) => (
                   <ControlRow key={row.control.id} row={row} />
                 ))}
@@ -138,14 +153,14 @@ function CoveragePage() {
           );
         })}
 
-        <section className="aurora mt-24 p-8 sm:p-10">
-          <h2 className="text-2xl font-bold" style={{ fontStretch: "112%" }}>Need this mapped to a framework that isn't here?</h2>
+        <section className="aurora mt-12 p-6 sm:mt-24 sm:p-10">
+          <h2 className="text-xl font-bold sm:text-2xl" style={{ fontStretch: "112%" }}>Need this mapped to a framework that isn't here?</h2>
           <p className="mt-3 max-w-[40rem] leading-relaxed text-site-mist">
             Tell us what you're audited against. Mappings are added as each night of the week ships.
           </p>
           <a
             href={CONTACT}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-site-violet px-6 py-3.5 font-semibold text-white shadow-[0_8px_30px_-8px_rgba(139,44,245,.7)] transition hover:bg-site-violet-hi"
+            className="mt-5 inline-flex max-w-full items-center gap-2 break-all rounded-xl bg-site-violet px-5 py-3.5 sm:mt-6 sm:px-6 font-semibold text-white shadow-[0_8px_30px_-8px_rgba(139,44,245,.7)] transition hover:bg-site-violet-hi"
           >
             Email hello@dryruncyber.com
           </a>
@@ -175,9 +190,9 @@ function ControlRow({ row }: { row: CoverageRow }) {
   const sources = row.content.map(source).filter((s, i, all) => all.findIndex((x) => x.kind === s.kind && x.label === s.label) === i);
   const monday = sources.filter((s) => s.kind === "Monday");
   return (
-    <li className="grid gap-3 py-6 md:grid-cols-[13rem_1fr_minmax(0,22rem)] md:gap-8">
+    <li className="grid gap-1.5 py-4 sm:gap-3 sm:py-6 md:grid-cols-[13rem_1fr_minmax(0,22rem)] md:gap-8">
       <p className="font-semibold tabular-nums">{row.control.id.replace(/^CIS-/, "")}</p>
-      <p className="leading-relaxed text-site-mist">{row.control.title}</p>
+      <p className="text-[15px] leading-relaxed text-site-mist sm:text-base">{row.control.title}</p>
       <div className="text-[15px]">
         {row.gap ? (
           <p>
@@ -187,7 +202,7 @@ function ControlRow({ row }: { row: CoverageRow }) {
         ) : sources.length === 0 ? (
           <p className="text-site-dim">Met by how the program is run: cadence, records and roles.</p>
         ) : (
-          <div className="space-y-2">
+          <div className="cov-src space-y-2">
             {monday.length > 0 && (
               <p>
                 <span className="text-site-mint">Monday shift: </span>

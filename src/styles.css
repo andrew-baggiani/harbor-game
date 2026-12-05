@@ -1285,30 +1285,30 @@ html.reveal-on .site .section-head {
   .site .plan-dots span { width: 8px; height: 8px; border-radius: 999px; background: rgb(255 255 255 / 0.22); transition: width 0.25s, background-color 0.25s; }
   .site .plan-dots [aria-current="true"] span { width: 22px; background: var(--color-site-violet-hi, #a45cff); }
   /* Calculator: slider and total first, the tier table behind "See all team sizes". */
-  .site .calc { grid-template-areas: "a" "b" "c"; }
-  .site .calc-a { grid-area: a; }
-  .site .calc-b { grid-area: b; padding: 16px; gap: 14px; }
-  .site .calc-c { grid-area: c; margin-top: -4px; }
-  .site .calc-more {
+  .site .tcalc { grid-template-areas: "a" "b" "c"; }
+  .site .tcalc .calc-a { grid-area: a; }
+  .site .tcalc .calc-b { grid-area: b; padding: 16px; gap: 14px; }
+  .site .tcalc .calc-c { grid-area: c; margin-top: -4px; }
+  .site .tcalc .calc-more {
     display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0;
     font-size: 14.5px; font-weight: 600; color: var(--color-site-mist);
   }
-  .site .calc-more svg { transition: transform 0.25s; }
-  .site .calc-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-  .site .calc-tiers { display: none; }
-  .site .calc-tiers[data-open] { display: block; }
-  .site .calc-tiers table { margin-top: 4px; }
-  .site .calc-ctas > a { flex: 1 1 9rem; min-height: 48px; }
+  .site .tcalc .calc-more svg { transition: transform 0.25s; }
+  .site .tcalc .calc-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .tcalc .calc-tiers { display: none; }
+  .site .tcalc .calc-tiers[data-open] { display: block; }
+  .site .tcalc .calc-tiers table { margin-top: 4px; }
+  .site .tcalc .calc-ctas > a { flex: 1 1 9rem; min-height: 48px; }
 }
 @media (min-width: 1024px) {
-  .site .calc { grid-template-areas: "a b" "c b"; }
-  .site .calc-a { grid-area: a; }
-  .site .calc-b { grid-area: b; }
-  .site .calc-c { grid-area: c; }
-  .site .calc-more { display: none; }
+  .site .tcalc { grid-template-areas: "a b" "c b"; }
+  .site .tcalc .calc-a { grid-area: a; }
+  .site .tcalc .calc-b { grid-area: b; }
+  .site .tcalc .calc-c { grid-area: c; }
+  .site .tcalc .calc-more { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site .plan-more svg, .site .calc-more svg, .site .plan-dots span, .site .faq-chev { transition: none; }
+  .site .plan-more svg, .site .tcalc .calc-more svg, .site .plan-dots span, .site .faq-chev { transition: none; }
 }
 
 /* Trial and demo: on phones the two tabs become one segmented switch over a tight form. */
@@ -1391,4 +1391,40 @@ html.reveal-on .site .section-head {
   .site .pp-head > div:first-child { flex: 1 1 auto; }
   .site .pp-head p.mt-2 { font-size: 14px; }
   .site .pp-gauge { zoom: 0.62; flex-shrink: 0; }
+}
+@media (max-width: 639px) { .site .lead-form textarea { height: 70px; } }
+
+/* Coverage on phones: a sticky, swipeable framework bar that shows one framework at a time; sources in one row. */
+@media (max-width: 767px) {
+  .site .cov-nav { position: sticky; top: 64px; z-index: 5; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 28px -1.5rem 0; padding: 8px 1.5rem; background: rgb(16 19 25 / 0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--color-site-rule); }
+  .site .cov-nav::-webkit-scrollbar { display: none; }
+  .site .cov-nav a { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+  .site .cov-nav a[aria-current="true"] { border-color: var(--color-site-violet); background: rgb(139 44 245 / 0.18); color: var(--color-site-paper); }
+  .site .cov-sec { margin-top: 20px; }
+  .site .cov-sec:not([data-on]) { display: none; }
+  .site .cov-src { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 0; }
+  .site .cov-src > * + * { margin-top: 0 !important; }
+  .site .cov-src > p { flex-basis: 100%; margin-bottom: 2px; }
+  .site .cov-src > details[open] { flex-basis: 100%; padding-bottom: 8px; }
+  .site .cov-src summary { display: flex; align-items: center; min-height: 44px; }
+}
+
+/* Sample record on phones: each decision's control mappings fold behind a toggle (always shown in print). */
+.site .rec-more { display: none; }
+@media (max-width: 767px) {
+  .site .rec-more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: -6px; margin-bottom: -6px; font-size: 13.5px; font-weight: 600; color: var(--color-site-dim); }
+  .site .rec-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .rec-maps { display: none; padding-bottom: 4px; }
+  .site .rec-maps[data-open] { display: block; }
+}
+@media print { .site .rec-maps { display: block !important; } }
+
+/* Legal tables on phones: each row becomes a short card instead of a table you scroll sideways. */
+@media (max-width: 639px) {
+  .site .legal-grid table, .site .legal-grid tbody, .site .legal-grid tr, .site .legal-grid td { display: block; }
+  .site .legal-grid thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .site .legal-grid tr { padding: 10px 0; border-bottom: 1px solid rgb(255 255 255 / 0.07); }
+  .site .legal-grid td { border: 0; padding: 1px 0; font-size: 14.5px; }
+  .site .legal-grid td:first-child { font-weight: 600; font-size: 15px; padding-bottom: 3px; }
+  .site .legal-grid td:not(:first-child)::before { content: attr(data-label) ": "; color: var(--color-site-dim); }
 }

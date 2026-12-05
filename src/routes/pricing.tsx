@@ -112,7 +112,7 @@ function TeamCalc() {
   const [tiers, setTiers] = useState(false);
   return (
     <section aria-labelledby="calc-title" className="mx-auto mt-10 max-w-[1320px] px-6 sm:mt-16 md:px-10">
-      <div className="calc grid gap-5 rounded-[22px] border border-white/[0.08] bg-[#121620] p-5 sm:gap-8 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-12 lg:gap-y-0 lg:p-10">
+      <div className="calc tcalc grid gap-5 rounded-[22px] border border-white/[0.08] bg-[#121620] p-5 sm:gap-8 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-12 lg:gap-y-0 lg:p-10">
         <div className="calc-a">
           <h2 id="calc-title" className="text-[22px] font-bold sm:text-2xl" style={{ fontStretch: "112%" }}>
             What your team would pay

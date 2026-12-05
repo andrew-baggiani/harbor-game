@@ -7,9 +7,9 @@ export function LegalPage({ title, lead, updated, children }: { title: string; l
     <div className="site min-h-dvh overflow-x-clip">
       <SkipLink />
       <SiteNav />
-      <main id="main" className="mx-auto max-w-[760px] px-6 pb-28 pt-10 md:px-10 lg:pt-16">
-        <h1 className="display text-[40px] sm:text-[56px]">{title}</h1>
-        <p className="mt-5 text-lg leading-relaxed text-site-mist">{lead}</p>
+      <main id="main" className="mx-auto max-w-[760px] px-6 pb-14 pt-7 sm:pb-28 sm:pt-10 md:px-10 lg:pt-16">
+        <h1 className="display text-[34px] sm:text-[56px]">{title}</h1>
+        <p className="mt-3 text-[16px] leading-relaxed text-site-mist sm:mt-5 sm:text-lg">{lead}</p>
         <p className="mt-3 text-sm text-site-dim">Last updated {updated}</p>
         {children}
       </main>
@@ -20,11 +20,11 @@ export function LegalPage({ title, lead, updated, children }: { title: string; l
 
 export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-12">
-      <h2 className="text-2xl font-bold" style={{ fontStretch: "112%" }}>
+    <section className="mt-8 sm:mt-12">
+      <h2 className="text-xl font-bold sm:text-2xl" style={{ fontStretch: "112%" }}>
         {title}
       </h2>
-      <div className="mt-4 space-y-3 text-[17px] leading-relaxed text-site-mist [&_b]:font-semibold [&_b]:text-site-paper [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_ol_li]:pl-1 [&_ul>li]:relative [&_ul>li]:pl-5 [&_ul>li]:before:absolute [&_ul>li]:before:left-0 [&_ul>li]:before:top-[0.7em] [&_ul>li]:before:h-1.5 [&_ul>li]:before:w-1.5 [&_ul>li]:before:rounded-full [&_ul>li]:before:bg-site-violet-hi [&_ul]:space-y-2">
+      <div className="legal-body mt-3 space-y-3 text-[15.5px] leading-relaxed sm:mt-4 sm:text-[17px] text-site-mist [&_b]:font-semibold [&_b]:text-site-paper [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_ol_li]:pl-1 [&_ul>li]:relative [&_ul>li]:pl-5 [&_ul>li]:before:absolute [&_ul>li]:before:left-0 [&_ul>li]:before:top-[0.7em] [&_ul>li]:before:h-1.5 [&_ul>li]:before:w-1.5 [&_ul>li]:before:rounded-full [&_ul>li]:before:bg-site-violet-hi [&_ul]:space-y-2">
         {children}
       </div>
     </section>
@@ -33,8 +33,8 @@ export function Block({ title, children }: { title: string; children: ReactNode 
 
 export function Grid({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
-    <div className="-mx-6 overflow-x-auto px-6 md:mx-0 md:px-0">
-      <table className="w-full min-w-[560px] border-collapse text-left text-[15.5px]">
+    <div className="legal-grid -mx-6 overflow-x-auto px-6 md:mx-0 md:px-0">
+      <table className="w-full border-collapse text-left text-[15.5px] sm:min-w-[560px]">
         <thead>
           <tr>
             {head.map((h) => (
@@ -48,7 +48,7 @@ export function Grid({ head, rows }: { head: string[]; rows: string[][] }) {
           {rows.map((r) => (
             <tr key={r[0]}>
               {r.map((c, i) => (
-                <td key={i} className={`border-b border-white/[0.07] py-3 pr-4 align-top ${i === 0 ? "text-site-paper" : ""}`}>
+                <td key={i} data-label={head[i]} className={`border-b border-white/[0.07] py-3 pr-4 align-top ${i === 0 ? "text-site-paper" : ""}`}>
                   {c}
                 </td>
               ))}
