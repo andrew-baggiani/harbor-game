@@ -121,6 +121,30 @@ export function tickAudio(dt: number) {
   oscB.stop(ctx.currentTime + 0.46);
 }
 
+/**
+ * The sound of a call landing: two soft rising notes for a good one, two low falling ones for a risky one, three
+ * quick bright ones for a find. Synthesized, quiet, and under any voice line.
+ */
+export function chime(kind: "good" | "risky" | "find") {
+  if (!ctx) return;
+  const notes = kind === "good" ? [587, 880] : kind === "find" ? [784, 988, 1319] : [330, 247];
+  const gap = kind === "find" ? 0.07 : 0.11;
+  notes.forEach((f, i) => {
+    const t = ctx!.currentTime + i * gap;
+    const osc = ctx!.createOscillator();
+    const gain = ctx!.createGain();
+    osc.type = kind === "risky" ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(f, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(kind === "risky" ? 0.07 : 0.055, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + (kind === "risky" ? 0.38 : 0.3));
+    osc.connect(gain);
+    gain.connect(ctx!.destination);
+    osc.start(t);
+    osc.stop(t + 0.42);
+  });
+}
+
 export function blip(freq = 520) {
   if (!ctx) return;
   const osc = ctx.createOscillator();

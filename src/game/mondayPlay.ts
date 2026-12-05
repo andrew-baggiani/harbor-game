@@ -3,6 +3,8 @@ import { CAB_TOY, MONDAY_FINDS, MONDAY_TOYS, findLineId, toyPress, toySfx } from
 import { blip, caption, sayLine } from "@/game/audio";
 import { useHarbor, world } from "@/game/state";
 import { playSfx } from "@/game/sound";
+import { focusActive } from "@/game/focus";
+import { foundCard } from "@/game/reactions";
 
 /**
  * Monday's share of the optional play: the same toys and finds as the week shifts, on floor 14 and in the
@@ -78,8 +80,14 @@ export function mondayUse(action: string) {
     if (!find) return;
     const { found } = useMondayPlay.getState();
     if (!found[find.id]) {
-      useMondayPlay.setState({ found: { ...found, [find.id]: true } });
+      const next = { ...found, [find.id]: true as const };
+      useMondayPlay.setState({ found: next });
       playSfx("sfx-find", 0.6, () => blip(780));
+      const n = MONDAY_FINDS.filter((f) => next[f.id]).length;
+      foundCard(n, MONDAY_FINDS.length, { x: find.x, y: find.y + 0.75, z: find.z }, () => {
+        const s = useHarbor.getState();
+        return !s.talk && !focusActive() && !s.paused && !s.report;
+      });
     }
     const who = found[find.id] ? find.label : `Found · ${find.label}`;
     sayLine(findLineId(find), find.line, "narrator", who, "chatter");

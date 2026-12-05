@@ -1,6 +1,7 @@
 import { clearSave } from "@/game/save";
 import { create } from "zustand";
-import { CAR_SPAWN, DESK, OFFICE_Y, PRINTER, SPAWN, floorMood } from "@/game/layout";
+import { CAR_SPAWN, DESK, DOOR, LAPTOP, MAYA, OFFICE_Y, PRINTER, SPAWN, USB, floorMood } from "@/game/layout";
+import { verdict } from "@/game/reactions";
 import { showCard, slotBusy, type CardAnchor } from "@/game/cards";
 import { focusActive } from "@/game/focus";
 import { applyFlag, barkFor, emptyFlags, nextBeat, objectiveFor, panelFor, scoreOf, talkFor, type Beat, type Flags, type Talk, type VoiceKind } from "@/game/story";
@@ -267,6 +268,21 @@ export const useHarbor = create<HarborStore>((set, get) => ({
     }
     const found = choiceOf(id);
     if (found && !found.choice.ok) floorMood.slips += 1;
+    if (found) {
+      // The call lands in the world where you made it, once the app or conversation has closed.
+      const spot = verdictSpot(get().beat);
+      const near = Math.abs(world.py - spot.y) < 6 && Math.hypot(world.px - spot.x, world.pz - spot.z) < 16;
+      verdict({
+        ok: found.choice.ok,
+        echo: !!fallout,
+        at: near ? spot : { screenX: 0, screenY: 0.34, depth: 6 },
+        minute: Math.floor(world.minutes),
+        clear: () => {
+          const s = get();
+          return !s.talk && !focusActive() && !s.report && !s.paused && !world.ending;
+        },
+      });
+    }
     const flags = applyFlag(get().flags, id);
     recordDecision(id);
     if (found) logDecision(id);
@@ -445,6 +461,27 @@ export const useHarbor = create<HarborStore>((set, get) => ({
     set({ ...initial, flags: emptyFlags() });
   },
 }));
+
+/** Where a beat's decision was made, a little above head height: the verdict stamp stands there. */
+function verdictSpot(beat: Beat): { x: number; y: number; z: number } {
+  const f = OFFICE_Y;
+  switch (beat) {
+    case "tower":
+    case "door":
+      // Over the doors, under the HARBOR sign: centre frame from the street, clear of the caption box.
+      return { x: DOOR.x + 0.3, y: 2.3, z: DOOR.z + 0.4 };
+    case "usb":
+      return { x: USB.x, y: f + 1.95, z: USB.z };
+    case "updates":
+      return { x: LAPTOP.x, y: f + 1.9, z: LAPTOP.z };
+    case "maya":
+      return { x: MAYA.x, y: f + 2.35, z: MAYA.z };
+    case "cleandesk":
+      return { x: PRINTER.x, y: f + 2.05, z: PRINTER.z };
+    default:
+      return { x: DESK.x, y: f + 2.0, z: DESK.z };
+  }
+}
 
 export function resultOf() {
   return scoreOf(useHarbor.getState().flags);

@@ -4,6 +4,7 @@ import { watchAway } from "@/game/save";
 import { walker } from "@/game/layout";
 import { PerfDriver, PerfOverlay, usePerf, useQuality } from "@/game/perf";
 import { CharacterWarmup } from "@/game/genchar";
+import { ambientUrls } from "@/game/floorlife";
 import { MONDAY_CAST_URLS } from "@/game/cast";
 import { readPlayer } from "@/game/players";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -32,7 +33,7 @@ import { Key, TitleScreen } from "@/game/TitleScreen";
 import { blip, caption, say, stopVoices, unlockAudio } from "@/game/audio";
 import { nightPath, reportLines, scoreOf } from "@/game/story";
 import { exportRecord } from "@/game/records";
-import { cameraFollows, markerNow, toggleCameraFollow, useSpot } from "@/game/sim";
+import { cameraFollows, markerNow, skipTarget, skipWalk, toggleCameraFollow, useSpot } from "@/game/sim";
 import { PokeGlow } from "@/game/pokeglow";
 import { MondayType } from "@/game/mondaytype";
 import { slotBusy } from "@/game/cards";
@@ -160,7 +161,7 @@ export function Harbor({
         <Rain />
         <Rig />
         <PerfDriver />
-        <CharacterWarmup urls={[...MONDAY_CAST_URLS, readPlayer()?.url ?? ""]} />
+        <CharacterWarmup urls={[...MONDAY_CAST_URLS, ...ambientUrls(), readPlayer()?.url ?? ""]} />
         <ToneFallback />
         <MondayIdle />
         <MondayKeep />
@@ -641,6 +642,7 @@ function Hud({
         </div>
       ) : null}
       {!boot && !report ? <FindsCount /> : null}
+      {!talk && !report && !paused ? <SkipWalk beat={beat} /> : null}
       {hint && !boot && !talk && !report && !prompt ? <Keys /> : null}
       {talk ? (
         <div className="absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-[#07090e] via-[#07090e]/80 to-transparent px-4 pb-5 pt-16">
@@ -888,6 +890,52 @@ function Hud({
   );
 }
 
+/**
+ * "Skip the walk ▸": after a few seconds on a beat with the next thing still a walk away, a quiet button offers to take
+ * you there (sim.ts skipWalk). For people who'd rather not steer; the walk itself is optional, the decisions aren't.
+ */
+function SkipWalk({ beat }: { beat: string }) {
+  const [show, setShow] = useState(false);
+  const since = useRef({ beat, t: performance.now() });
+  useEffect(() => {
+    since.current = { beat, t: performance.now() };
+    setShow(false);
+  }, [beat]);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const to = skipTarget();
+      const far = to ? Math.hypot(world.px - to.x, (world.py - to.y) * 0.5, world.pz - to.z) > 4.5 : false;
+      const waited = performance.now() - since.current.t > 6000;
+      setShow(!!to && far && waited && !focusActive() && !world.driving);
+    }, 300);
+    return () => window.clearInterval(id);
+  }, []);
+  if (!show) return null;
+  return (
+    <div
+      // Top right, under the finds count: clear of the prompt, the keys row, the thumb pad and the USE button.
+      className="absolute right-4 top-36 z-20 md:right-6 md:top-24"
+    >
+      <button
+        type="button"
+        className="drc-rise group flex min-h-11 flex-col items-end justify-center gap-0.5 border border-white/15 py-1.5 bg-[#0c0d0f]/80 px-4 font-game text-sm tracking-[0.14em] text-[#d9d4c8] uppercase backdrop-blur-sm transition-colors hover:border-[#c4a574]/70 hover:text-[#f4f0e6]"
+        onClick={() => {
+          unlockAudio();
+          if (skipWalk()) setShow(false);
+        }}
+      >
+        <span className="text-[10px] tracking-[0.22em] text-[#8f8b82]">Skip the walk</span>
+        <span className="flex items-center gap-2 text-[#e8c48a]">
+          {pinName(beat)}
+          <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
+            ▸
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
 function Keys() {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-5 hidden justify-center md:flex">
@@ -1088,7 +1136,8 @@ function FindsCount() {
   const n = MONDAY_FINDS.filter((f) => found[f.id]).length;
   return (
     <p
-      className="pointer-events-none absolute right-4 top-16 z-20 font-game text-xs tracking-[0.16em] text-[#8fe0b4]"
+      key={n}
+      className={`pointer-events-none absolute right-4 top-16 z-20 origin-right font-game text-xs tracking-[0.16em] text-[#8fe0b4] md:right-6 ${n ? "drc-bump" : ""}`}
       title="Security slip-ups spotted. Optional."
     >
       FINDS {n}/{MONDAY_FINDS.length}

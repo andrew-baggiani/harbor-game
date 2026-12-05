@@ -34,7 +34,8 @@ const TITLES: Partial<Record<Beat, BeatTitle>> = {
     sub: "SOMEONE WANTS IN BEHIND YOU",
     floor: "ground",
     at: { x: DOOR.x + 1.9, y: G + 2.4, z: DOOR.z + 0.9 },
-    r: 6.5,
+    // You start 4.3 m from here, right under the opening title: the door's own title waits until you walk up to it.
+    r: 3.4,
   },
   desk: {
     title: "THE MAIL",
@@ -90,10 +91,15 @@ const riding = () => world.ride !== "idle" && world.ride !== "board";
 let shown = new Set<string>();
 /** Beat titles wait for the opening title to finish. */
 let beatsFrom = 0;
+/** When a card was last up in either slot: the next beat title leaves a breath after it, so titles never queue nose to
+ *  tail (the opening title used to hand straight over to THE DOOR). */
+let lastBusy = 0;
+const BREATH = 1800;
 
 function resetRun() {
   shown = new Set();
   beatsFrom = 0;
+  lastBusy = 0;
   clearCards();
 }
 
@@ -111,9 +117,11 @@ export function MondayType() {
 
   useFrame(() => {
     const s = useHarbor.getState();
-    if (blocked() || riding() || world.fade > 0.1 || performance.now() < beatsFrom) return;
-    // One card at a time in a place: a consequence that is up finishes before the next title.
-    if (slotBusy.callout) return;
+    const now = performance.now();
+    if (slotBusy.main || slotBusy.callout) lastBusy = now;
+    if (blocked() || riding() || world.fade > 0.1 || now < beatsFrom) return;
+    // One card at a time in a place: a consequence or a verdict that is up finishes (and breathes) before the next title.
+    if (slotBusy.callout || now - lastBusy < BREATH) return;
     // The door beat only becomes "door" once you're talking to the courier; walking up to it is still "tower".
     const key: Beat = s.beat === "tower" ? "door" : s.beat;
     const def = TITLES[key];

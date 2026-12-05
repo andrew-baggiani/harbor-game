@@ -126,6 +126,14 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
   useEffect(() => {
     (window as unknown as { __drcGl?: unknown }).__drcGl = {
       programs: () => gl.info.programs?.length ?? 0,
+      // Which programs: material type and a hash of its cache key, so a test can diff before and after.
+      names: () =>
+        (gl.info.programs ?? []).map((p) => {
+          const k = (p as unknown as { cacheKey: string; name: string }).cacheKey ?? "";
+          let h = 0;
+          for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0;
+          return `${(p as unknown as { name: string }).name}#${(h >>> 0).toString(36)}`;
+        }),
       lights: () => visibleLights(scene),
     };
   }, [gl, scene]);
@@ -365,6 +373,28 @@ function LightBudget() {
     };
   }, [scene]);
   return null;
+}
+
+let warmTarget: THREE.WebGLRenderTarget | null = null;
+
+/**
+ * Compile a scene's shaders the way play will draw them. With the effect chain on, play draws into the composer's
+ * linear half-float buffer, and three keys a program on where it draws (linear vs sRGB output): a warm-up compiled
+ * straight to the canvas built the wrong twin, and floor 14 then compiled again the first time you saw it. So the
+ * warm-up binds a 1x1 target of the same kind while it compiles. (No tone mapping on the renderer = the chain is on.)
+ */
+export function compileForPlay(gl: THREE.WebGLRenderer, scene: THREE.Object3D, camera: THREE.Camera, target?: THREE.Scene) {
+  const composed = gl.toneMapping === THREE.NoToneMapping;
+  const prev = gl.getRenderTarget();
+  if (composed) {
+    warmTarget ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true });
+    gl.setRenderTarget(warmTarget);
+  }
+  try {
+    return gl.compileAsync(scene, camera, target ?? null);
+  } finally {
+    if (composed) gl.setRenderTarget(prev);
+  }
 }
 
 /** Hold the light counts steady before a manual compile, so warm-ups compile the same shaders play will use. */
