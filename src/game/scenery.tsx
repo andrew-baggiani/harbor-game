@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { compileForPlay, keepLights } from "@/game/perf";
+import { StaticMerge } from "@/game/merge";
 import { loadGLTF, useGLTFOnce } from "@/game/models";
 import { applyBakedLighting, hideReplaced } from "@/game/baked";
 import { applyScreenImage, focus, registerScreen } from "@/game/focus";
@@ -18,7 +19,7 @@ export const MODEL_FALLBACK = "https://raw.githubusercontent.com/andrew-baggiani
 export const GLTF_LIGHT_SCALE = 0.000055;
 const SIMPLE_GLASS = true;
 /** Floor 14's baked light, relative to the bake. */
-const F14_EXPOSURE = 0.84;
+const F14_EXPOSURE = 0.76;
 
 const preloadGLTF = [
   "harbor_block.glb",
@@ -244,8 +245,9 @@ function prepare(root: THREE.Object3D, casts = true) {
         }
         if (point.isPointLight) point.decay = 2;
       } else if (lamp.startsWith("F14_")) {
-        light.color.set("#e7eef8");
-        light.intensity = 12;
+        // A night office, not a daytime one: a touch dimmer and warmer than the fixtures' daylight white.
+        light.color.set("#efeae2");
+        light.intensity = 10.5;
         if (point.isPointLight) point.distance = 16;
       } else if (lamp === "Elevator_Cab_Light") {
         light.color.set("#f1f4ff");
@@ -900,7 +902,9 @@ export function HarborWorld() {
       <primitive object={scenes.frontBaked} />
       <primitive object={scenes.f14Baked} />
       <group ref={f14Extra}>
-        <FloorDetail />
+        <StaticMerge>
+          <FloorDetail />
+        </StaticMerge>
         <FloorLife />
         <Haze />
       </group>

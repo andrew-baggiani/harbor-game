@@ -41,12 +41,26 @@ function startLevel(): number {
     const q = new URLSearchParams(window.location.search).get("quality");
     if (q === "low") return 3;
     if (q === "high") return 0;
-    const saved = Number(window.sessionStorage.getItem("drc-quality"));
-    if (saved >= 0 && saved < LEVELS.length) return saved;
+    const saved = window.sessionStorage.getItem("drc-quality");
+    if (saved !== null && Number(saved) >= 0 && Number(saved) < LEVELS.length) return Number(saved);
   } catch {
     /* fine */
   }
+  // Phones start on the lighter path (1x resolution, no real-time shadows, effects kept) instead of finding out the
+  // hard way: stepping down mid-play costs a stall, starting there costs nothing. Dynamic resolution does the rest.
+  if (isPhone()) return 2;
   return 0;
+}
+
+/** A phone-sized touch screen (tablets and touch laptops keep the full path). */
+export function isPhone(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const coarse = window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches;
+    return coarse && Math.min(window.screen.width, window.screen.height) < 600;
+  } catch {
+    return false;
+  }
 }
 
 export const usePerf = create<PerfState>((set) => ({

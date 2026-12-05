@@ -79,13 +79,21 @@ export function RewindOverlay() {
     if (!r) return;
     let id = 0;
     const calm = reduced();
+    // The 3D view itself drains to a warm grey (a CSS filter on the canvas: blend-mode layers can't reach it from
+    // inside the HUD's stacking context). Restored when the flashback ends or unmounts.
+    const canvas = document.querySelector<HTMLCanvasElement>("canvas[data-engine]");
+    const prevFilter = canvas?.style.filter ?? "";
     const tick = () => {
       const el = root.current;
       if (!el) return;
       const t = (performance.now() - r.t0) / r.dur;
       // In fast, hold, out fast: 0..0.12 drain, 0.12..0.82 hold, 0.82..1 snap back.
-      const a = t < 0.12 ? t / 0.12 : t > 0.82 ? Math.max(0, (1 - t) / 0.18) : 1;
-      el.style.opacity = String(Math.max(0, Math.min(1, a)));
+      const a = Math.max(0, Math.min(1, t < 0.12 ? t / 0.12 : t > 0.82 ? (1 - t) / 0.18 : 1));
+      el.style.opacity = String(a);
+      if (canvas) {
+        canvas.style.filter =
+          a > 0.01 ? `saturate(${(1 - 0.85 * a).toFixed(3)}) sepia(${(0.45 * a).toFixed(3)}) brightness(${(1 - 0.22 * a).toFixed(3)}) contrast(${(1 + 0.12 * a).toFixed(3)})` : prevFilter;
+      }
       if (clock.current && r.fromMinute != null && r.toMinute != null) {
         // The timecode winds back over the first half, then sits on the moment of the call.
         const k = Math.min(1, t / 0.5);
@@ -93,17 +101,20 @@ export function RewindOverlay() {
         clock.current.textContent = hhmm(r.fromMinute + (r.toMinute - r.fromMinute) * (calm ? 1 : e));
       }
       if (t < 1) id = requestAnimationFrame(tick);
+      else if (canvas) canvas.style.filter = prevFilter;
     };
     id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
+    return () => {
+      cancelAnimationFrame(id);
+      if (canvas) canvas.style.filter = prevFilter;
+    };
   }, [r]);
   if (!r) return null;
   const calm = reduced();
   return (
     <div ref={root} aria-live="polite" className="pointer-events-none absolute inset-0 z-[35]" style={{ opacity: 0 }}>
-      {/* Drain the colour, then tint it toward the site's gold and violet: a memory, not the present. */}
-      <div className="absolute inset-0 bg-[#808080] mix-blend-saturation" />
-      <div className="absolute inset-0 bg-gradient-to-b from-[#3a2f5c]/40 via-[#c4a574]/18 to-[#3a2f5c]/45 mix-blend-soft-light" />
+      {/* A violet-to-gold wash over the drained view: a memory, not the present. */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#2a2244]/45 via-[#c4a574]/[0.06] to-[#2a2244]/50" />
       <div
         className={`absolute inset-0 opacity-60 ${calm ? "" : "drc-rewind-lines"}`}
         style={{ backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 3px, rgba(244,240,230,0.05) 3px 4px)" }}
