@@ -949,8 +949,9 @@ function SkipWalk({ beat }: { beat: string }) {
   if (!show) return null;
   return (
     <div
-      // Top right, under the finds count: clear of the prompt, the keys row, the thumb pad and the USE button.
-      className="absolute right-4 bottom-44 z-20 sm:bottom-auto sm:top-36 md:right-6 md:top-24"
+      // Top right, under the finds count: clear of the prompt, the keys row, the thumb pad and the USE button. On a
+      // phone it sits above the prompt's row on the right (at bottom-44 the prompt ran over it).
+      className="absolute right-4 bottom-64 z-20 sm:bottom-auto sm:top-36 md:right-6 md:top-24"
     >
       <button
         type="button"

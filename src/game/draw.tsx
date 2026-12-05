@@ -7,7 +7,9 @@ import { RoundedBox, useTexture } from "@react-three/drei";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import * as THREE from "three";
 import { BLOCKS, DOOR, OFFICE_Y, SKYLINE, TOWER, type Block } from "@/game/layout";
-import { markerNow, step, trafficCars, useSpot as spotInReach } from "@/game/sim";
+import { setEngine, setRing, setWalking } from "@/game/audio";
+import { setBed } from "@/game/sound";
+import { insideTower, markerNow, step, trafficCars, useSpot as spotInReach } from "@/game/sim";
 import { Beam } from "@/game/Beam";
 import { facadeMaterial, sidewalkMaterial } from "@/game/shade";
 import { useHarbor, world, fleet } from "@/game/state";
@@ -29,7 +31,11 @@ function BlockMesh({ x, z, w, d, h, seed }: Block) {
     <group position={[x + w / 2, 0, z + d / 2]}>
       {street ? (
         <>
-          <mesh position={[skew, podium + shaft / 2, ((n % 3) - 1) * 0.35]} receiveShadow material={mats}>
+          <mesh
+            position={[skew, podium + shaft / 2, ((n % 3) - 1) * 0.35]}
+            receiveShadow
+            material={mats}
+          >
             <boxGeometry args={[w * (setback ? 0.74 : 0.9), shaft, d * (setback ? 0.76 : 0.9)]} />
           </mesh>
           {n % 4 === 1 ? (
@@ -78,7 +84,9 @@ function BlockMesh({ x, z, w, d, h, seed }: Block) {
         </mesh>
       )}
       <mesh position={[0, h + 0.2, 0]}>
-        <boxGeometry args={[w * (setback ? 0.86 : 1) + 0.35, 0.34, d * (setback ? 0.86 : 1) + 0.35]} />
+        <boxGeometry
+          args={[w * (setback ? 0.86 : 1) + 0.35, 0.34, d * (setback ? 0.86 : 1) + 0.35]}
+        />
         <meshStandardMaterial color="#12161c" metalness={0.62} roughness={0.28} />
       </mesh>
       {h > 36 ? (
@@ -130,7 +138,14 @@ function WindowRow({ w, d, h, seed }: { w: number; d: number; h: number; seed: n
         Array.from({ length: cols }, (_, col) => {
           const lit = (row * 5 + col * 3 + seed) % 4 !== 0;
           return (
-            <mesh key={`${row}-${col}`} position={[(col - (cols - 1) / 2) * (w / (cols + 0.15)), 4.4 + row * ((h - 6) / rows), -d / 2 - 0.08]}>
+            <mesh
+              key={`${row}-${col}`}
+              position={[
+                (col - (cols - 1) / 2) * (w / (cols + 0.15)),
+                4.4 + row * ((h - 6) / rows),
+                -d / 2 - 0.08,
+              ]}
+            >
               <planeGeometry args={[0.62, 0.92]} />
               <meshStandardMaterial
                 color={lit ? "#ffe0bf" : "#070b10"}
@@ -181,7 +196,14 @@ function FireEscape({ w, h }: { w: number; h: number }) {
 
 function ShopFront({ w, d, seed }: { w: number; d: number; seed: number }) {
   const sign = useMemo(() => {
-    const names = ["HARBOR COFFEE", "NIGHT BERTH", "GATE HOUSE", "PIER SUPPLY", "NORTH PIER", "BERTH 4"];
+    const names = [
+      "HARBOR COFFEE",
+      "NIGHT BERTH",
+      "GATE HOUSE",
+      "PIER SUPPLY",
+      "NORTH PIER",
+      "BERTH 4",
+    ];
     const label = names[Math.abs(seed) % names.length] ?? "HARBOR";
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -215,22 +237,66 @@ function ShopFront({ w, d, seed }: { w: number; d: number; seed: number }) {
       </mesh>
       <mesh position={[0, 2.5, front + 1.15]}>
         <sphereGeometry args={[0.09, 12, 12]} />
-        <meshStandardMaterial color="#fff1d2" emissive="#ffc98a" emissiveIntensity={6} toneMapped={false} />
+        <meshStandardMaterial
+          color="#fff1d2"
+          emissive="#ffc98a"
+          emissiveIntensity={6}
+          toneMapped={false}
+        />
       </mesh>
-      {seed % 4 === 1 ? <pointLight position={[0, 2.3, front + 1.2]} color="#ffb27a" intensity={10} distance={8} decay={2} /> : null}
+      {seed % 4 === 1 ? (
+        <pointLight
+          position={[0, 2.3, front + 1.2]}
+          color="#ffb27a"
+          intensity={10}
+          distance={8}
+          decay={2}
+        />
+      ) : null}
       <mesh position={[0, 1.65, front + 0.05]}>
         <planeGeometry args={[Math.max(2.4, w - 1.2), 2.9]} />
-        <meshPhysicalMaterial color="#d5e2f0" transparent opacity={0.12} roughness={0.03} metalness={0.05} envMapIntensity={2.2} side={THREE.DoubleSide} />
+        <meshPhysicalMaterial
+          color="#d5e2f0"
+          transparent
+          opacity={0.12}
+          roughness={0.03}
+          metalness={0.05}
+          envMapIntensity={2.2}
+          side={THREE.DoubleSide}
+        />
       </mesh>
       <mesh position={[0, 3.12, front - 0.02]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[Math.min(w - 1.2, 8.2), 0.7]} />
-        <meshStandardMaterial map={sign} emissive="#ffe6c4" emissiveMap={sign} emissiveIntensity={3} transparent toneMapped={false} />
+        <meshStandardMaterial
+          map={sign}
+          emissive="#ffe6c4"
+          emissiveMap={sign}
+          emissiveIntensity={3}
+          transparent
+          toneMapped={false}
+        />
       </mesh>
     </group>
   );
 }
 
-function Slab({ x, y, z, w, h, d }: { x: number; y: number; z: number; w: number; h: number; d: number; seed: number; face: "x" | "z" }) {
+function Slab({
+  x,
+  y,
+  z,
+  w,
+  h,
+  d,
+}: {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  seed: number;
+  face: "x" | "z";
+}) {
   return (
     <mesh position={[x, y, z]} receiveShadow material={facadeMaterial()}>
       <boxGeometry args={[w, h, d]} />
@@ -251,7 +317,11 @@ function DeskMail() {
       ) : null}
       <mesh position={[0.42, 0.84, 0.16]}>
         <boxGeometry args={[0.16, 0.035, 0.07]} />
-        <meshStandardMaterial color={phone ? "#ffb15a" : "#1c2128"} emissive={phone ? "#ff9a3a" : "#000"} emissiveIntensity={phone ? 2.4 : 0} />
+        <meshStandardMaterial
+          color={phone ? "#ffb15a" : "#1c2128"}
+          emissive={phone ? "#ff9a3a" : "#000"}
+          emissiveIntensity={phone ? 2.4 : 0}
+        />
       </mesh>
     </group>
   );
@@ -279,7 +349,13 @@ function TowerDoors() {
       <group ref={left} position={[24.58, 0, 2.12]}>
         <mesh position={[1.22, 1.45, 0]} castShadow>
           <boxGeometry args={[2.5, 2.75, 0.05]} />
-          <meshPhysicalMaterial color="#c5d4de" transparent opacity={0.34} roughness={0.04} metalness={0.08} />
+          <meshPhysicalMaterial
+            color="#c5d4de"
+            transparent
+            opacity={0.34}
+            roughness={0.04}
+            metalness={0.08}
+          />
         </mesh>
         <mesh position={[1.15, 2.78, 0]}>
           <boxGeometry args={[2.36, 0.08, 0.08]} />
@@ -301,7 +377,13 @@ function TowerDoors() {
       <group ref={right} position={[29.42, 0, 2.12]}>
         <mesh position={[-1.22, 1.45, 0]} castShadow>
           <boxGeometry args={[2.5, 2.75, 0.05]} />
-          <meshPhysicalMaterial color="#c5d4de" transparent opacity={0.34} roughness={0.04} metalness={0.08} />
+          <meshPhysicalMaterial
+            color="#c5d4de"
+            transparent
+            opacity={0.34}
+            roughness={0.04}
+            metalness={0.08}
+          />
         </mesh>
         <mesh position={[-1.15, 2.78, 0]}>
           <boxGeometry args={[2.36, 0.08, 0.08]} />
@@ -322,7 +404,12 @@ function TowerDoors() {
       </group>
       <mesh position={[29.72, 1.25, 1.78]}>
         <boxGeometry args={[0.16, 0.32, 0.08]} />
-        <meshStandardMaterial ref={reader} color="#1a1214" emissive="#2a1010" emissiveIntensity={0.35} />
+        <meshStandardMaterial
+          ref={reader}
+          color="#1a1214"
+          emissive="#2a1010"
+          emissiveIntensity={0.35}
+        />
       </mesh>
       <mesh position={[29.72, 1.55, 1.76]}>
         <boxGeometry args={[0.2, 0.05, 0.04]} />
@@ -381,7 +468,14 @@ function HarborTower() {
       </mesh>
       <mesh position={[midX, 32.2, 1.55]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[12, 2.3]} />
-        <meshStandardMaterial map={sign} emissive="#fff6ea" emissiveMap={sign} emissiveIntensity={4.2} transparent toneMapped={false} />
+        <meshStandardMaterial
+          map={sign}
+          emissive="#fff6ea"
+          emissiveMap={sign}
+          emissiveIntensity={4.2}
+          transparent
+          toneMapped={false}
+        />
       </mesh>
       <mesh position={[DOOR.x, 5.6, 1.42]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[8.2, 1.15]} />
@@ -403,16 +497,33 @@ function HarborTower() {
           toneMapped={false}
         />
       </mesh>
-      <pointLight position={[DOOR.x, 4.2, 0.2]} color="#ffc48a" intensity={18} distance={16} decay={2} />
+      <pointLight
+        position={[DOOR.x, 4.2, 0.2]}
+        color="#ffc48a"
+        intensity={18}
+        distance={16}
+        decay={2}
+      />
       <TowerDoors />
       <mesh position={[midX, 87.2, T.z + T.d / 2]}>
         <sphereGeometry args={[0.55, 16, 16]} />
         <meshBasicMaterial color="#ffb15a" toneMapped={false} />
       </mesh>
-      <pointLight position={[midX, 88, T.z + 4]} color="#ffb15a" intensity={8} distance={40} decay={2} />
+      <pointLight
+        position={[midX, 88, T.z + 4]}
+        color="#ffb15a"
+        intensity={8}
+        distance={40}
+        decay={2}
+      />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[midX, 0.02, 11]} receiveShadow>
         <planeGeometry args={[T.w - 1.5, T.d - 1.6]} />
-        <meshStandardMaterial color="#3a342c" roughness={0.35} metalness={0.32} envMapIntensity={1.4} />
+        <meshStandardMaterial
+          color="#3a342c"
+          roughness={0.35}
+          metalness={0.32}
+          envMapIntensity={1.4}
+        />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[midX, OFFICE_Y, 11]} receiveShadow>
         <planeGeometry args={[T.w - 1.6, T.d - 1.8]} />
@@ -441,10 +552,21 @@ function HarborTower() {
       {[18.5, 23.5, 28.5, 33.5].map((x) => (
         <mesh key={`ceil${x}`} position={[x, 3.55, 10]}>
           <boxGeometry args={[0.7, 0.06, 0.18]} />
-          <meshStandardMaterial color="#fff1d4" emissive="#ffd7a4" emissiveIntensity={1.4} toneMapped={false} />
+          <meshStandardMaterial
+            color="#fff1d4"
+            emissive="#ffd7a4"
+            emissiveIntensity={1.4}
+            toneMapped={false}
+          />
         </mesh>
       ))}
-      <pointLight position={[24, OFFICE_Y + 3.1, 8]} color="#d5e4ff" intensity={12} distance={12} decay={2} />
+      <pointLight
+        position={[24, OFFICE_Y + 3.1, 8]}
+        color="#d5e4ff"
+        intensity={12}
+        distance={12}
+        decay={2}
+      />
     </group>
   );
 }
@@ -458,7 +580,12 @@ function Elevator({ y }: { y: number }) {
       </mesh>
       <mesh position={[0.55, 1.15, 0.08]}>
         <boxGeometry args={[0.08, 0.08, 0.04]} />
-        <meshStandardMaterial color="#ffb15a" emissive="#ffb15a" emissiveIntensity={3} toneMapped={false} />
+        <meshStandardMaterial
+          color="#ffb15a"
+          emissive="#ffb15a"
+          emissiveIntensity={3}
+          toneMapped={false}
+        />
       </mesh>
     </group>
   );
@@ -541,7 +668,13 @@ function BreakCounter() {
       </mesh>
       <mesh position={[-0.35, 1.08, -0.08]} rotation={[-0.55, 0, 0]}>
         <boxGeometry args={[0.4, 0.24, 0.02]} />
-        <meshStandardMaterial ref={screen} color="#0c1016" emissive="#8eb6e8" emissiveIntensity={1.3} toneMapped={false} />
+        <meshStandardMaterial
+          ref={screen}
+          color="#0c1016"
+          emissive="#8eb6e8"
+          emissiveIntensity={1.3}
+          toneMapped={false}
+        />
       </mesh>
       <mesh position={[0.55, 0.99, 0.08]} rotation={[0, 0.4, 0]}>
         <boxGeometry args={[0.22, 0.035, 0.08]} />
@@ -568,12 +701,31 @@ function Lamp({ x, z, live }: { x: number; z: number; live?: boolean }) {
       </mesh>
       <mesh position={[1.15, 6.58, 0]}>
         <boxGeometry args={[0.46, 0.07, 0.2]} />
-        <meshStandardMaterial color="#ffe1c2" emissive="#ffb36b" emissiveIntensity={2.2} toneMapped={false} />
+        <meshStandardMaterial
+          color="#ffe1c2"
+          emissive="#ffb36b"
+          emissiveIntensity={2.2}
+          toneMapped={false}
+        />
       </mesh>
-      {live ? <pointLight position={[1.1, 6.1, 0]} color="#ffb56a" intensity={8} distance={14} decay={2} /> : null}
+      {live ? (
+        <pointLight
+          position={[1.1, 6.1, 0]}
+          color="#ffb56a"
+          intensity={8}
+          distance={14}
+          decay={2}
+        />
+      ) : null}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.3, 0.045, 0]}>
         <circleGeometry args={[3.4, 24]} />
-        <meshBasicMaterial color="#ffb36a" transparent opacity={0.07} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <meshBasicMaterial
+          color="#ffb36a"
+          transparent
+          opacity={0.07}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
       </mesh>
     </group>
   );
@@ -644,10 +796,24 @@ export function Figure({
         <meshStandardMaterial color="#0a0a0c" roughness={0.28} metalness={0.55} />
       </mesh>
       <RoundedBox args={[0.46, 0.36, 0.22]} radius={0.04} position={[0, 0.96, 0]} castShadow>
-        <meshPhysicalMaterial color={color} roughness={0.62} metalness={0.04} sheen={0.45} sheenColor="#9aa4b4" sheenRoughness={0.5} />
+        <meshPhysicalMaterial
+          color={color}
+          roughness={0.62}
+          metalness={0.04}
+          sheen={0.45}
+          sheenColor="#9aa4b4"
+          sheenRoughness={0.5}
+        />
       </RoundedBox>
       <RoundedBox args={[0.4, 0.4, 0.2]} radius={0.06} position={[0, 1.28, 0]} castShadow>
-        <meshPhysicalMaterial color={color} roughness={0.55} metalness={0.06} sheen={0.5} sheenColor="#c5ceda" sheenRoughness={0.4} />
+        <meshPhysicalMaterial
+          color={color}
+          roughness={0.55}
+          metalness={0.06}
+          sheen={0.5}
+          sheenColor="#c5ceda"
+          sheenRoughness={0.4}
+        />
       </RoundedBox>
       <mesh position={[-0.07, 1.34, 0.1]} rotation={[0.15, 0.4, 0.2]}>
         <boxGeometry args={[0.07, 0.16, 0.02]} />
@@ -730,22 +896,50 @@ function Wheel({ spinRef }: { spinRef?: Ref<THREE.Group> }) {
       </mesh>
       <mesh>
         <circleGeometry args={[0.07, 10]} />
-        <meshStandardMaterial color="#c5ccd4" metalness={0.85} roughness={0.22} side={THREE.DoubleSide} />
+        <meshStandardMaterial
+          color="#c5ccd4"
+          metalness={0.85}
+          roughness={0.22}
+          side={THREE.DoubleSide}
+        />
       </mesh>
       <mesh rotation={[0, Math.PI, 0]}>
         <circleGeometry args={[0.07, 10]} />
-        <meshStandardMaterial color="#c5ccd4" metalness={0.85} roughness={0.22} side={THREE.DoubleSide} />
+        <meshStandardMaterial
+          color="#c5ccd4"
+          metalness={0.85}
+          roughness={0.22}
+          side={THREE.DoubleSide}
+        />
       </mesh>
     </group>
   );
 }
 
 function AutoPaint({ color }: { color: string }) {
-  return <meshPhysicalMaterial color={color} metalness={0.78} roughness={0.24} clearcoat={1} clearcoatRoughness={0.1} envMapIntensity={1.5} />;
+  return (
+    <meshPhysicalMaterial
+      color={color}
+      metalness={0.78}
+      roughness={0.24}
+      clearcoat={1}
+      clearcoatRoughness={0.1}
+      envMapIntensity={1.5}
+    />
+  );
 }
 
 function Glass() {
-  return <meshPhysicalMaterial color="#14202a" roughness={0.12} metalness={0.2} transparent opacity={0.72} envMapIntensity={0.8} />;
+  return (
+    <meshPhysicalMaterial
+      color="#14202a"
+      roughness={0.12}
+      metalness={0.2}
+      transparent
+      opacity={0.72}
+      envMapIntensity={0.8}
+    />
+  );
 }
 
 function profileGeo(van: boolean) {
@@ -817,8 +1011,16 @@ function glassGeo(van: boolean) {
   return geo;
 }
 
-const trimMat = new THREE.MeshStandardMaterial({ color: "#111317", metalness: 0.4, roughness: 0.55 });
-const chromeMat = new THREE.MeshStandardMaterial({ color: "#c9ccd1", metalness: 0.95, roughness: 0.22 });
+const trimMat = new THREE.MeshStandardMaterial({
+  color: "#111317",
+  metalness: 0.4,
+  roughness: 0.55,
+});
+const chromeMat = new THREE.MeshStandardMaterial({
+  color: "#c9ccd1",
+  metalness: 0.95,
+  roughness: 0.22,
+});
 const seamMat = new THREE.MeshBasicMaterial({ color: "#07080a" });
 const plateMat = new THREE.MeshStandardMaterial({ color: "#efe9dc", roughness: 0.6 });
 
@@ -838,7 +1040,11 @@ function CarDetails({ van, nose, tail }: { van: boolean; nose: number; tail: num
             </mesh>
           ))}
           {handles.map((x) => (
-            <mesh key={x} position={[x, beltY - 0.04, z + Math.sign(z) * 0.012]} material={chromeMat}>
+            <mesh
+              key={x}
+              position={[x, beltY - 0.04, z + Math.sign(z) * 0.012]}
+              material={chromeMat}
+            >
               <boxGeometry args={[0.16, 0.035, 0.022]} />
             </mesh>
           ))}
@@ -868,7 +1074,15 @@ function CarDetails({ van, nose, tail }: { van: boolean; nose: number; tail: num
   );
 }
 
-function CarBody({ color, live, kind = "sedan" }: { color: string; live?: boolean; kind?: "sedan" | "van" }) {
+function CarBody({
+  color,
+  live,
+  kind = "sedan",
+}: {
+  color: string;
+  live?: boolean;
+  kind?: "sedan" | "van";
+}) {
   const wheels = useRef<(THREE.Group | null)[]>([]);
   const fronts = useRef<(THREE.Group | null)[]>([]);
   const brake = useRef<THREE.MeshStandardMaterial>(null);
@@ -908,13 +1122,24 @@ function CarBody({ color, live, kind = "sedan" }: { color: string; live?: boolea
       {[0.42, -0.42].map((z) => (
         <mesh key={`h${z}`} position={[nose + 0.02, van ? 0.62 : 0.58, z]}>
           <boxGeometry args={[0.04, 0.1, 0.28]} />
-          <meshStandardMaterial color="#fff4dc" emissive="#fff1d0" emissiveIntensity={lamp} toneMapped={false} />
+          <meshStandardMaterial
+            color="#fff4dc"
+            emissive="#fff1d0"
+            emissiveIntensity={lamp}
+            toneMapped={false}
+          />
         </mesh>
       ))}
       {[0.48, -0.48].map((z) => (
         <mesh key={`t${z}`} position={[tail, van ? 0.85 : 0.62, z]}>
           <boxGeometry args={[0.04, van ? 0.18 : 0.09, 0.32]} />
-          <meshStandardMaterial ref={z > 0 ? brake : undefined} color="#ff2a1c" emissive="#ff1a10" emissiveIntensity={0.8} toneMapped={false} />
+          <meshStandardMaterial
+            ref={z > 0 ? brake : undefined}
+            color="#ff2a1c"
+            emissive="#ff1a10"
+            emissiveIntensity={0.8}
+            toneMapped={false}
+          />
         </mesh>
       ))}
       <mesh position={[tail - 0.02, 0.42, 0]}>
@@ -995,7 +1220,13 @@ export function Vehicles() {
     <group>
       <mesh ref={beacon} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[2.1, 2.28, 40]} />
-        <meshBasicMaterial color="#e7c48a" transparent opacity={0.85} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial
+          color="#e7c48a"
+          transparent
+          opacity={0.85}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
       </mesh>
       {fleet.map((car, index) => (
         <group
@@ -1014,7 +1245,10 @@ export function Vehicles() {
             traffic.current[index] = node;
           }}
         >
-          <CarBody color={index % 2 === 0 ? "#2a3038" : "#3a241c"} kind={car.dir > 0 ? "sedan" : "van"} />
+          <CarBody
+            color={index % 2 === 0 ? "#2a3038" : "#3a241c"}
+            kind={car.dir > 0 ? "sedan" : "van"}
+          />
         </group>
       ))}
     </group>
@@ -1047,6 +1281,17 @@ function CourierBadge() {
 }
 
 export function People() {
+  // Leaving Monday (the menu, the portal) unmounts the world but not the audio graph: the room tone and music loops
+  // kept playing on the next page, and a running car engine kept humming. Hush them on the way out.
+  useEffect(
+    () => () => {
+      setBed(null, null);
+      setEngine(0, false);
+      setRing(false);
+      setWalking(false, 0);
+    },
+    [],
+  );
   const player = useRef<THREE.Group>(null);
   const guy = useRef<THREE.Group>(null);
   const bodyYaw = useRef(Math.PI / 2);
@@ -1086,27 +1331,82 @@ export function People() {
           speedOf={() => (world.moving && !world.driving ? world.speed : 0)}
           fallback={<Human gait="hero" tint="#1e3a6e" hair="#8a5a32" scale={1} phase={0.2} />}
         />
-        <pointLight position={[0, 1.55, 0.48]} color="#ffd2b0" intensity={2.2} distance={2.2} decay={2} />
+        <pointLight
+          position={[0, 1.55, 0.48]}
+          color="#ffd2b0"
+          intensity={2.2}
+          distance={2.2}
+          decay={2}
+        />
       </group>
       <group ref={guy}>
         <GenChar
           url="/assets/models/cast/courier.glb"
           height={1.8}
           speedOf={() => guyMotion.current.speed}
-          fallback={<Human gait="idle" tint="#8d3d28" hair="#1a120e" scale={1.12} phase={1.4} speedOf={() => guyMotion.current.speed} />}
+          fallback={
+            <Human
+              gait="idle"
+              tint="#8d3d28"
+              hair="#1a120e"
+              scale={1.12}
+              phase={1.4}
+              speedOf={() => guyMotion.current.speed}
+            />
+          }
         />
         <CourierBadge />
       </group>
       {/* Receptionist stands behind the desk (desk front at z -7.0, chair at -8.9), facing the entrance. */}
       <group position={[-4.4, 0, -8.35]}>
-        <CastActor slot="night-desk" fallback={<Human gait="idle" tint="#2f6a4a" hair="#e0c07a" scale={0.92} phase={0.8} />} />
+        <CastActor
+          slot="night-desk"
+          fallback={<Human gait="idle" tint="#2f6a4a" hair="#e0c07a" scale={0.92} phase={0.8} />}
+        />
       </group>
       <group position={[3.35, OFFICE_Y, -14.55]} rotation={[0, Math.PI, 0]}>
-        <GenChar url="/assets/models/cast/maya.glb" height={1.66} fallback={<Human gait="idle" tint="#6e2438" hair="#2a160e" scale={0.86} phase={2.2} />} />
+        <GenChar
+          url="/assets/models/cast/maya.glb"
+          height={1.66}
+          fallback={<Human gait="idle" tint="#6e2438" hair="#2a160e" scale={0.86} phase={2.2} />}
+        />
       </group>
-      <Walker url="ped-a.glb" height={1.75} origin={-40} span={16} z={2.6} speed={1.05} tint="#4e6a38" hair="#14110e" phase={0.3} scale={1.08} />
-      <Walker url="ped-b.glb" height={1.63} origin={-6} span={8} z={3.1} speed={0.7} tint="#8a6230" hair="#d9d4cc" phase={1.7} scale={0.9} />
-      <Walker url="contractor.glb" height={1.78} origin={28} span={14} z={2.4} speed={0.9} tint="#2a4a55" hair="#6a3a22" phase={2.6} scale={1.05} />
+      <Walker
+        url="ped-a.glb"
+        height={1.75}
+        origin={-40}
+        span={16}
+        z={2.6}
+        speed={1.05}
+        tint="#4e6a38"
+        hair="#14110e"
+        phase={0.3}
+        scale={1.08}
+      />
+      <Walker
+        url="ped-b.glb"
+        height={1.63}
+        origin={-6}
+        span={8}
+        z={3.1}
+        speed={0.7}
+        tint="#8a6230"
+        hair="#d9d4cc"
+        phase={1.7}
+        scale={0.9}
+      />
+      <Walker
+        url="contractor.glb"
+        height={1.78}
+        origin={28}
+        span={14}
+        z={2.4}
+        speed={0.9}
+        tint="#2a4a55"
+        hair="#6a3a22"
+        phase={2.6}
+        scale={1.05}
+      />
     </group>
   );
 }
@@ -1135,11 +1435,22 @@ function Walker({
   scale: number;
 }) {
   const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  const side = useRef(0);
+  useFrame(({ clock }, raw) => {
     if (!ref.current) return;
     const t = (clock.elapsedTime * speed) % (span * 2);
     const along = t < span ? t : span * 2 - t;
-    ref.current.position.set(origin + along, 0, z);
+    const x = origin + along;
+    // Step round the player instead of walking straight through them (they stand on this pavement at the start).
+    const dx = Math.abs(x - world.px);
+    const dz = z - world.pz;
+    let want = 0;
+    if (world.py < 2 && !world.driving && dx < 1.8 && Math.abs(dz) < 1.1) {
+      const near = Math.min(1, (1.8 - dx) / 0.8);
+      want = (dz >= 0 ? 1 : -1) * (1.1 - Math.abs(dz)) * near;
+    }
+    side.current += (want - side.current) * (1 - Math.exp(-4 * Math.min(raw, 0.05)));
+    ref.current.position.set(x, 0, z + side.current);
     ref.current.rotation.y = t < span ? Math.PI / 2 : -Math.PI / 2;
   });
   return (
@@ -1148,7 +1459,9 @@ function Walker({
         url={`/assets/models/cast/${url}`}
         height={height}
         speedOf={() => speed}
-        fallback={<Human gait="walk" speed={speed} tint={tint} hair={hair} phase={phase} scale={scale} />}
+        fallback={
+          <Human gait="walk" speed={speed} tint={tint} hair={hair} phase={phase} scale={scale} />
+        }
       />
     </group>
   );
@@ -1251,7 +1564,13 @@ export function Trail() {
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, count]} renderOrder={3}>
       <planeGeometry args={[0.46, 0.46]} />
-      <meshBasicMaterial map={chevronTexture()} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <meshBasicMaterial
+        map={chevronTexture()}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+      />
     </instancedMesh>
   );
 }
@@ -1301,7 +1620,12 @@ export function Sky() {
     g.fillRect(0, 640, 2048, 260);
     g.fillStyle = "rgba(255, 186, 110, 0.7)";
     for (let i = 0; i < 140; i += 1) {
-      g.fillRect(Math.random() * 2048, 690 + Math.random() * 90, 2 + Math.random() * 10, 2 + Math.random() * 5);
+      g.fillRect(
+        Math.random() * 2048,
+        690 + Math.random() * 90,
+        2 + Math.random() * 10,
+        2 + Math.random() * 5,
+      );
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -1400,8 +1724,16 @@ function HeroLight() {
   const rim = useRef<THREE.PointLight>(null);
   useFrame(() => {
     const yaw = world.face;
-    key.current?.position.set(world.px + Math.cos(yaw) * 1.1, world.py + 2.2, world.pz + Math.sin(yaw) * 1.1);
-    rim.current?.position.set(world.px - Math.cos(yaw) * 0.8, world.py + 1.8, world.pz - Math.sin(yaw) * 0.8);
+    key.current?.position.set(
+      world.px + Math.cos(yaw) * 1.1,
+      world.py + 2.2,
+      world.pz + Math.sin(yaw) * 1.1,
+    );
+    rim.current?.position.set(
+      world.px - Math.cos(yaw) * 0.8,
+      world.py + 1.8,
+      world.pz - Math.sin(yaw) * 0.8,
+    );
   });
   return (
     <>
@@ -1422,10 +1754,20 @@ export function City() {
         <meshStandardMaterial color="#06070a" roughness={1} />
       </mesh>
       <WetRoad />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[10, 0.021, -3.15]} receiveShadow material={sidewalkMaterial()}>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[10, 0.021, -3.15]}
+        receiveShadow
+        material={sidewalkMaterial()}
+      >
         <planeGeometry args={[186, 6.1]} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[10, 0.02, -18.3]} receiveShadow material={sidewalkMaterial()}>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[10, 0.02, -18.3]}
+        receiveShadow
+        material={sidewalkMaterial()}
+      >
         <planeGeometry args={[186, 4]} />
       </mesh>
       <mesh position={[10, 0.07, -6.2]}>
@@ -1531,7 +1873,15 @@ function Quay({ hull }: { hull: THREE.Texture }) {
     g.fillStyle = "rgba(12,10,8,0.28)";
     for (let i = 0; i < 22; i += 1) {
       g.beginPath();
-      g.ellipse(Math.random() * 1024, Math.random() * 512, 18 + Math.random() * 50, 8 + Math.random() * 18, Math.random() * 3, 0, Math.PI * 2);
+      g.ellipse(
+        Math.random() * 1024,
+        Math.random() * 512,
+        18 + Math.random() * 50,
+        8 + Math.random() * 18,
+        Math.random() * 3,
+        0,
+        Math.PI * 2,
+      );
       g.fill();
     }
     const tex = new THREE.CanvasTexture(canvas);
@@ -1626,13 +1976,22 @@ function Quay({ hull }: { hull: THREE.Texture }) {
         {[-8, -2, 4].map((x) => (
           <mesh key={`win${x}`} position={[x, 6.5, 4.06]}>
             <planeGeometry args={[1.4, 0.7]} />
-            <meshStandardMaterial color="#9fd0e8" emissive="#7eb6d4" emissiveIntensity={0.6} toneMapped={false} />
+            <meshStandardMaterial
+              color="#9fd0e8"
+              emissive="#7eb6d4"
+              emissiveIntensity={0.6}
+              toneMapped={false}
+            />
           </mesh>
         ))}
         {[-16, -8, 0, 8, 14].map((x, i) => (
           <mesh key={`box${x}`} position={[x, 5.4, (i % 2) * 0.4]}>
             <boxGeometry args={[2.2, 2.3, 5.4]} />
-            <meshStandardMaterial color={["#8a3a2a", "#1d3c4a", "#c4a574", "#243028", "#3a3a3a"][i]} roughness={0.5} metalness={0.25} />
+            <meshStandardMaterial
+              color={["#8a3a2a", "#1d3c4a", "#c4a574", "#243028", "#3a3a3a"][i]}
+              roughness={0.5}
+              metalness={0.25}
+            />
           </mesh>
         ))}
         <mesh position={[0, 1.05, 5.6]}>
@@ -1787,7 +2146,16 @@ function Crane() {
 }
 
 function Containers() {
-  const colors = ["#8a3a2a", "#1d3c4a", "#c4a574", "#243028", "#3a3a3a", "#6a3030", "#1a2830", "#8a7048"];
+  const colors = [
+    "#8a3a2a",
+    "#1d3c4a",
+    "#c4a574",
+    "#243028",
+    "#3a3a3a",
+    "#6a3030",
+    "#1a2830",
+    "#8a7048",
+  ];
   return (
     <group>
       {Array.from({ length: 14 }, (_, i) => {
@@ -1813,7 +2181,11 @@ function Containers() {
             {stacked ? (
               <mesh position={[0, 3.8, 0]} castShadow>
                 <boxGeometry args={[2.5, 2.5, 6.2]} />
-                <meshStandardMaterial color={colors[(i + 3) % colors.length]} roughness={0.55} metalness={0.28} />
+                <meshStandardMaterial
+                  color={colors[(i + 3) % colors.length]}
+                  roughness={0.55}
+                  metalness={0.28}
+                />
               </mesh>
             ) : null}
           </group>
@@ -1858,7 +2230,12 @@ function Dressing() {
         </mesh>
         <mesh position={[1.5, 2.2, 1.2]}>
           <planeGeometry args={[1.4, 0.65]} />
-          <meshStandardMaterial color="#ffd2a4" emissive="#ffb06a" emissiveIntensity={2.5} toneMapped={false} />
+          <meshStandardMaterial
+            color="#ffd2a4"
+            emissive="#ffb06a"
+            emissiveIntensity={2.5}
+            toneMapped={false}
+          />
         </mesh>
       </group>
     </group>
@@ -1881,7 +2258,8 @@ export function Rain() {
       if (y < 0 || arr[i * 6 + 1] === 0) {
         const x = world.camX + (Math.random() - 0.5) * 30;
         const z = world.camZ + (Math.random() - 0.5) * 30;
-        const top = 12 + Math.random() * 8;
+        // No rain under the tower's roof: drops that fell there streaked through the lobby, past the gates.
+        const top = insideTower(x, z) ? -40 : 12 + Math.random() * 8;
         arr[i * 6] = x;
         arr[i * 6 + 1] = top;
         arr[i * 6 + 2] = z;
@@ -1925,7 +2303,9 @@ const pivot = { x: 0, y: 0, z: 0, init: false };
 export const cine = { k: 0, sx: 0, sy: 0, sz: 0, has: false };
 /** The live vignette effect, if the effect chain is on (Harbor passes a ref). */
 export const cineVignette: { current: { darkness: number } | null } = { current: null };
-const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const reducedMotion = () =>
+  typeof window !== "undefined" &&
+  !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 let calmCache: boolean | null = null;
 const _marker = new THREE.Vector3();
 const _endPos = new THREE.Vector3();
@@ -1941,7 +2321,11 @@ function cabCamWanted() {
   const r = world.ride;
   if (r === "hold" || r === "shut" || r === "ride" || r === "arrive") return true;
   if (r !== "board" && r !== "out") return false;
-  return Math.abs(world.px - 1.5) < 0.75 && world.pz < world.cabZ - 0.35 && Math.abs(world.py - world.cabY) < 1.6;
+  return (
+    Math.abs(world.px - 1.5) < 0.75 &&
+    world.pz < world.cabZ - 0.35 &&
+    Math.abs(world.py - world.cabY) < 1.6
+  );
 }
 
 export function Rig() {
@@ -1978,7 +2362,10 @@ export function Rig() {
       const kxz = 1 - Math.exp(-18 * dt);
       pivot.x += (world.px - pivot.x) * kxz;
       pivot.z += (world.pz - pivot.z) * kxz;
-      pivot.y = world.ride !== "idle" ? world.py : pivot.y + (world.py - pivot.y) * (1 - Math.exp(-12 * dt));
+      pivot.y =
+        world.ride !== "idle"
+          ? world.py
+          : pivot.y + (world.py - pivot.y) * (1 - Math.exp(-12 * dt));
     }
     const focusX = aerial ? 27 : pivot.x;
     const focusY = aerial ? 16 : pivot.y + 1.38;
@@ -2005,7 +2392,10 @@ export function Rig() {
     const shoulder = aerial || world.driving ? 0 : 0.42;
     const tx = focusX - Math.cos(yaw) * horiz + Math.sin(yaw) * shoulder;
     const tz = focusZ - Math.sin(yaw) * horiz - Math.cos(yaw) * shoulder;
-    const ty = Math.max(world.py + 0.55, focusY + 0.4 + lookDown * dist * 0.95 - lookUp * dist * 0.35);
+    const ty = Math.max(
+      world.py + 0.55,
+      focusY + 0.4 + lookDown * dist * 0.95 - lookUp * dist * 0.35,
+    );
     const lookY = focusY + lookUp * dist * 2.6 - lookDown * 1.4;
     // Keep the camera on the player's side of walls. The boom pulls in quickly when something is in the way, holds a
     // moment, then lets out slowly (see camboom.ts), so a ray grazing a corner doesn't zoom the camera in and out.
@@ -2030,7 +2420,11 @@ export function Rig() {
       // Turn a third of the way toward the thing you're deciding about, aiming a little below it so it sits in the
       // upper half of the frame, clear of the decision panel at the bottom.
       const w = 0.34 * ce;
-      camera.lookAt(focusX + (cine.sx - focusX) * w, lookY + (cine.sy - 0.3 - lookY) * w, focusZ + (cine.sz - focusZ) * w);
+      camera.lookAt(
+        focusX + (cine.sx - focusX) * w,
+        lookY + (cine.sy - 0.3 - lookY) * w,
+        focusZ + (cine.sz - focusZ) * w,
+      );
     } else camera.lookAt(focusX, lookY, focusZ);
     // In the elevator the free camera has nothing to do: cut to the cab's corner, like its security camera,
     // framing you, the doors, the floor readout and the button panel. Ease back to following on the way out.
@@ -2061,8 +2455,14 @@ export function Rig() {
       const k = calmCache ? 1 : Math.min(1, world.endT / 3.4);
       const e = k * k * (3 - 2 * k);
       const drift = calmCache ? 0 : Math.sin(world.endT * 0.11);
-      const pose = (window as unknown as { __drcEndPose?: { pos: number[]; look: number[] } }).__drcEndPose ?? END_POSE;
-      _endPos.set(pose.pos[0] + drift * 1.4, pose.pos[1] + (calmCache ? 0 : Math.sin(world.endT * 0.07) * 0.5), pose.pos[2] - drift * 0.6);
+      const pose =
+        (window as unknown as { __drcEndPose?: { pos: number[]; look: number[] } }).__drcEndPose ??
+        END_POSE;
+      _endPos.set(
+        pose.pos[0] + drift * 1.4,
+        pose.pos[1] + (calmCache ? 0 : Math.sin(world.endT * 0.07) * 0.5),
+        pose.pos[2] - drift * 0.6,
+      );
       _followLook.set(focusX, lookY, focusZ);
       camera.position.lerp(_endPos, e);
       camera.position.y += Math.sin(Math.PI * e) * 2.5;

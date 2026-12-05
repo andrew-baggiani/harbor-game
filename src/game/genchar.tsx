@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -44,7 +44,8 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
   const ground = useMemo(() => clipGround(root, gltf.animations), [root, gltf]);
   const mixer = useMemo(() => new THREE.AnimationMixer(root), [root]);
   const acts = useRef<{ idle?: THREE.AnimationAction; walk?: THREE.AnimationAction; run?: THREE.AnimationAction }>({});
-  useEffect(() => {
+  // A layout effect, so the clips are playing before the body can be drawn: never a frame in the bind (T) pose.
+  useLayoutEffect(() => {
     const find = (n: string) => gltf.animations.find((a) => a.name.toLowerCase().includes(n));
     const idle = find("idle");
     const walk = find("walk");
@@ -55,10 +56,11 @@ function Body({ url, speedOf, height }: { url: string; speedOf?: () => number; h
     acts.current.run?.setEffectiveWeight(0);
     // Different people shouldn't breathe in step.
     mixer.setTime(Math.random() * 3);
+    root.position.y = ground.base + ground.idle;
     return () => {
       mixer.stopAllAction();
     };
-  }, [gltf, mixer]);
+  }, [gltf, mixer, root, ground]);
   const arms = useMemo(() => findArms(root), [root]);
   const clavicles = useMemo(() => restClavicles(root, gltf.animations), [root, gltf]);
   const blend = useRef({ walk: 0, run: 0 });
