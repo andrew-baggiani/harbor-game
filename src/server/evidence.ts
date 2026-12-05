@@ -8,6 +8,8 @@ import { minutesFor } from "@/content/week/order";
 import { DRILL_ID, EXPRESS_ID, PHISHING_LINE, packageDef, type PackageId, type PhishKind } from "@/content/week/packages";
 import { programMinutes } from "@/content/week/program";
 import { orgProgram } from "@/server/program";
+import { playbookForOrg, playbookTimeline } from "@/server/playbook";
+import { coveredTopics, practicedStatement, scenarioLine, summaryRows, TOPIC_OF, type Playbook, type PlaybookTopic } from "@/content/playbook";
 
 /** What the package says about phishing, and the controls its phishing decisions map to (from the scenario content). */
 export type PhishingEvidence = {
@@ -62,7 +64,26 @@ export type EvidencePack = {
   people: { email: string; name: string | null; shifts: string[]; shiftDecisions: { shift: string; decisions: number }[]; decisions: number; correct: number; lastActive: number | null; minutes: number }[];
   scenarios: { id: string; label: string; decisions: number; correct: number }[];
   controls: { framework: string; control: string; decisions: number; people: number }[];
+  /** The client's own procedures ("Your playbook") as they stood on the last training date, and what was practiced
+   *  against them. statement is "" when the playbook had no procedures or nobody made a decision it covers. */
+  playbook: PlaybookEvidence;
 };
+
+export type PlaybookEvidence = {
+  asOf: number;
+  companyName: string;
+  rows: { label: string; value: string }[];
+  topics: PlaybookTopic[];
+  /** Decisions made on scenarios the playbook spoke to, while it did. */
+  practiced: number;
+  statement: string;
+  /** True when the playbook today reads differently from the one on the training date. */
+  changedSince: boolean;
+};
+
+function sameRows(a: Playbook, b: Playbook) {
+  return JSON.stringify(summaryRows(a)) === JSON.stringify(summaryRows(b));
+}
 
 const LABELS = new Map<string, string>();
 for (const s of SCENARIOS) LABELS.set(s.id, `Monday: ${s.name}`);
@@ -150,6 +171,23 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
     }
   }
 
+  // The playbook in force on the last training date, and the decisions that practiced it (each against the playbook
+  // as it stood when it was made).
+  const asOf = to ?? Date.now();
+  const [then, now, at] = await Promise.all([playbookForOrg(db, orgId, to ?? undefined), playbookForOrg(db, orgId), playbookTimeline(db, orgId)]);
+  const shown = to === null ? now : then;
+  let practiced = 0;
+  for (const e of events) if (e.kind === "decision" && e.scenario_id && TOPIC_OF[e.scenario_id] && scenarioLine(at(e.ts), e.scenario_id)) practiced++;
+  const playbook: PlaybookEvidence = {
+    asOf,
+    companyName: shown.companyName || org.name,
+    rows: summaryRows(shown),
+    topics: coveredTopics(shown),
+    practiced,
+    statement: practiced ? practicedStatement({ ...shown, companyName: shown.companyName || org.name }) : "",
+    changedSince: to !== null && !sameRows(then, now),
+  };
+
   const list = [...people.values()].map(({ done, ...p }) => ({
     ...p,
     shifts: [...p.shifts],
@@ -184,13 +222,15 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
     controls: [...ctrl.values()]
       .map((c) => ({ framework: c.framework, control: c.control, decisions: c.decisions, people: c.people.size }))
       .sort((x, y) => x.framework.localeCompare(y.framework) || x.control.localeCompare(y.control, undefined, { numeric: true })),
+    playbook,
   };
 }
 
 /**
  * The decision log as CSV, for the portal export and the API. The first ten columns are as they always were; the
  * last three say which package the client is on, the minutes a finished shift took, and whether a decision was one of
- * the package's phishing and email-fraud decisions.
+ * the package's phishing and email-fraud decisions. The last, own_procedure, names the playbook topic (phish,
+ * payment, visitor, mfa, usb, it) when the client's own procedure for that decision was in the game at the time.
  */
 /** Distinct scenarios decided per person and run ("who|run" -> scenario ids). */
 function decisionsPerRun(rows: { who: string; run_id: string; kind: string; scenario_id: string | null }[]) {
@@ -206,6 +246,7 @@ function decisionsPerRun(rows: { who: string; run_id: string; kind: string; scen
 export function decisionLogCsv(
   rows: Awaited<ReturnType<typeof import("@/server/db").exportEvents>>,
   pkg: PackageId,
+  playbookAt?: (ts: number) => Playbook,
 ): string {
   const cell = (v: unknown) => {
     const s = v === null || v === undefined ? "" : String(v);
@@ -215,7 +256,7 @@ export function decisionLogCsv(
   const phish = new Set(packageDef(pkg).phishing.map((p) => p.scenario));
   // For each completion: how many decisions the same run holds, so a completion with none stands out.
   const perRun = decisionsPerRun(rows.map((r) => ({ who: r.email, run_id: r.run_id, kind: r.kind, scenario_id: r.scenario_id })));
-  const head = ["timestamp", "email", "shift", "kind", "scenario", "choice", "good", "points", "controls", "run", "package", "minutes", "phishing", "decisions_in_run"];
+  const head = ["timestamp", "email", "shift", "kind", "scenario", "choice", "good", "points", "controls", "run", "package", "minutes", "phishing", "decisions_in_run", "own_procedure"];
   const lines = rows.map((r) =>
     [
       new Date(r.ts).toISOString(),
@@ -232,6 +273,7 @@ export function decisionLogCsv(
       r.kind === "shift_complete" ? minutesOf(r.shift, r.xapi) : "",
       r.scenario_id && phish.has(r.scenario_id) ? "yes" : "",
       r.kind === "shift_complete" && r.shift !== "sunday" ? (perRun.get(`${r.email}|${r.run_id}`)?.size ?? 0) : "",
+      r.kind === "decision" && r.scenario_id && playbookAt && scenarioLine(playbookAt(r.ts), r.scenario_id) ? TOPIC_OF[r.scenario_id] : "",
     ]
       .map(cell)
       .join(","),

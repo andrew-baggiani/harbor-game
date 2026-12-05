@@ -10,6 +10,8 @@ import { programDone, programDue, programFor, programMinutes, type Program } fro
 import { packageDef, type PackageId } from "@/content/week/packages";
 import { shiftName } from "@/content/week/order";
 import type { Principal } from "@/server/api/core";
+import { playbooksForOrgs } from "@/server/playbook";
+import { EMPTY_PLAYBOOK, coveredTopics, forwardAddress, hasProcedures, type Playbook } from "@/content/playbook";
 
 const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : null);
 const DAY = 86_400_000;
@@ -80,7 +82,38 @@ export type ClientSummary = {
     add_ons?: { new_hire_shift: boolean; two_minute_drills: boolean };
     phishing_and_email_fraud?: "covered";
   };
+  /** The client's own procedures ("Your playbook"), merged from the MSP's defaults and the client's overrides. Read-only. */
+  playbook?: PlaybookJson;
 };
+
+export type PlaybookJson = {
+  configured: boolean;
+  company_name: string | null;
+  has_logo: boolean;
+  helpdesk: { name: string | null; phone: string | null; email: string | null; portal_url: string | null };
+  report_phish: { method: "button" | "forward" | "call" | null; forward_to: string | null };
+  payment_change_rule: string | null;
+  visitor_rule: string | null;
+  after_hours: { name: string | null; phone: string | null };
+  /** Decisions the playbook speaks to in the game: phish, payment, visitor, mfa, usb, it. */
+  covers: string[];
+};
+
+/** The API's shape for a merged playbook. Text values only; the logo itself is never sent. */
+export function playbookJson(pb: Playbook): PlaybookJson {
+  const n = (v: string) => v || null;
+  return {
+    configured: hasProcedures(pb),
+    company_name: n(pb.companyName),
+    has_logo: !!pb.logo,
+    helpdesk: { name: n(pb.helpdeskName), phone: n(pb.helpdeskPhone), email: n(pb.helpdeskEmail), portal_url: n(pb.helpdeskPortal) },
+    report_phish: { method: pb.phishMethod || null, forward_to: pb.phishMethod === "forward" ? n(forwardAddress(pb)) : null },
+    payment_change_rule: n(pb.paymentRule),
+    visitor_rule: n(pb.visitorRule),
+    after_hours: { name: n(pb.afterHoursName), phone: n(pb.afterHoursPhone) },
+    covers: coveredTopics(pb),
+  };
+}
 
 /** Same rule as the partner dashboard's status pill (src/portal/Partner.tsx clientStatus). */
 export function statusOf(o: { learners: number; completion: number; inProgress: number; dueAt: number | null }, now: number): ClientStatus {
@@ -140,6 +173,7 @@ export async function clientSummaries(db: D1Database, orgIds: string[], now = Da
   const lastBy = new Map(active.results.map((a) => [`${a.org_id}|${a.user_id}`, a.last]));
 
   const byId = new Map(orgs.results.map((o) => [o.id, o]));
+  const playbooks = await playbooksForOrgs(db, orgs.results);
   return orgIds
     .map((id) => byId.get(id))
     .filter((o): o is OrgRow => !!o)
@@ -186,6 +220,7 @@ export async function clientSummaries(db: D1Database, orgIds: string[], now = Da
           add_ons: { new_hire_shift: program.extras.newHire, two_minute_drills: program.extras.drills },
           phishing_and_email_fraud: "covered" as const,
         },
+        playbook: playbookJson(playbooks.get(o.id) ?? EMPTY_PLAYBOOK),
       };
     });
 }

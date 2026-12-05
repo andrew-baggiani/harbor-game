@@ -161,6 +161,31 @@ function EvidencePage() {
         </p>
       </Section>
 
+      {pack.playbook?.rows.length ? (
+        <Section title={pack.playbook.statement || `${pack.playbook.companyName}'s own procedure`}>
+          <p className="text-[13px] leading-relaxed text-neutral-700">
+            The game showed people {pack.playbook.companyName}'s own procedures, on the props around them and in the feedback after each decision they cover.
+            {pack.playbook.practiced
+              ? ` ${pack.playbook.practiced} recorded ${pack.playbook.practiced === 1 ? "decision" : "decisions"} practiced these procedures, each against the playbook as it stood that day.`
+              : " No decisions covered by these procedures have been recorded yet."}{" "}
+            The playbook as of {day(pack.playbook.asOf)}:
+          </p>
+          <table className="mt-2 w-full text-left text-[13px]">
+            <tbody>
+              {pack.playbook.rows.map((r) => (
+                <tr key={r.label} className="border-b border-neutral-200 align-top">
+                  <td className="w-[38%] py-1.5 pr-3 font-semibold text-neutral-800">{r.label}</td>
+                  <td className="py-1.5 text-neutral-800">{r.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {pack.playbook.changedSince ? (
+            <p className="mt-2 text-[12px] text-neutral-600">The playbook has been changed since that date. This record shows it as it was during training.</p>
+          ) : null}
+        </Section>
+      ) : null}
+
       <Section title="Controls this training supports">
         {byFw.size === 0 ? (
           <p className="text-sm text-neutral-600">No decisions recorded yet.</p>
