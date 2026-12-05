@@ -408,13 +408,15 @@ check("Halo: completion adds a private note and closes (status 9)", hst.actions.
 
 /* ------------------------------------------------------------------ nightly, audit, secrets, disconnect */
 
+// Each partner already had tonight's run on the first tick after it connected (PSA_SYNC_HOUR_UTC=0). Start a new "day".
+const since = Date.now();
 sql("UPDATE psa_connections SET last_sync_day = NULL");
 await mock(CW, "reset");
 await tick();
-const nightly = sql("SELECT partner_id, COUNT(*) AS n FROM psa_sync_log WHERE trigger = 'nightly' GROUP BY partner_id");
-check("nightly sync runs once per partner from the cron", nightly.length === 3, JSON.stringify(nightly));
+const nightly = sql(`SELECT partner_id, COUNT(DISTINCT run_id) AS runs FROM psa_sync_log WHERE trigger = 'nightly' AND at >= ${since} GROUP BY partner_id`);
+check("nightly sync runs once per partner from the cron", nightly.length === 3 && nightly.every((r) => r.runs === 1), JSON.stringify(nightly));
 await tick();
-check("…and not twice the same day", sql("SELECT COUNT(DISTINCT run_id) AS n FROM psa_sync_log WHERE trigger = 'nightly'")[0].n === 3);
+check("…and not twice the same day", sql(`SELECT COUNT(DISTINCT run_id) AS n FROM psa_sync_log WHERE trigger = 'nightly' AND at >= ${since}`)[0].n === 3);
 const acts = sql("SELECT DISTINCT action FROM audit_log WHERE area = 'psa'").map((r) => r.action);
 check("audit: connect, mapping, settings, preview, manual sync, test", ["psa.connect", "psa.mapping.set", "psa.settings", "psa.preview", "psa.sync", "psa.test"].every((a) => acts.includes(a)), acts.join(","));
 const everything = JSON.stringify([sql("SELECT * FROM audit_log"), sql("SELECT * FROM psa_sync_log"), sql("SELECT * FROM psa_tickets"), sql("SELECT account, creds_last4, base_url FROM psa_connections")]);

@@ -60,6 +60,7 @@ for (const [w, h, tag] of [
     shots.push(`people-selected-${tag}.png`);
     await page.getByRole("button", { name: /^Remove / }).first().click();
     await page.getByTestId("confirm-remove").waitFor();
+    await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}/people-remove-confirm-${tag}.png` });
     shots.push(`people-remove-confirm-${tag}.png`);
   }
