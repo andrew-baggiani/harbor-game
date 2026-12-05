@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { context } from "@/server/auth";
+import { context, sessionCookies } from "@/server/auth";
 import { finishedShifts, homeOrg, skipsOrder } from "@/server/db";
 import { canPlay, isOwner } from "@/server/billing";
-import { json } from "@/server/http";
+import { cookieHeaders, json } from "@/server/http";
 import { brandForOrg } from "@/server/brand";
 import { learnerProgram } from "@/server/program";
 
@@ -14,18 +14,23 @@ export const Route = createFileRoute("/api/me")({
         const ctx = await context(request);
         if (ctx instanceof Response || !ctx.access) return json({ user: null });
         const { user, memberships } = ctx.access;
-        const learnerOrg = memberships.some((m) => m.role === "learner") ? homeOrg(ctx.access) : null;
+        // ?org= picks which of the person's learner orgs the screens (and the decision log) are for.
+        const learnerOrgs = memberships.filter((m) => m.role === "learner" && m.org_id).map((m) => m.org_id as string);
+        const asked = new URL(request.url).searchParams.get("org");
+        const learnerOrg = asked && learnerOrgs.includes(asked) ? asked : learnerOrgs.length ? homeOrg(ctx.access) : null;
         const owner = isOwner(ctx.env, ctx.access);
-        return json({
+        // Signed in under the old cookie name: move the same session to the __Host- cookie and clear the old one.
+        const body = {
           user: { id: user.id, email: user.email },
           canPlay: await canPlay(ctx.db, ctx.env, ctx.access),
           owner,
           // Shifts unlock in order (src/content/week/order.ts): what this person has finished, and whether they skip it.
           done: await finishedShifts(ctx.db, user.id),
-          allShifts: skipsOrder(ctx.access, owner),
+          allShifts: await skipsOrder(ctx.db, ctx.access, owner, learnerOrg),
           // Their org's training program and the day their schedule started.
           program: learnerOrg ? await learnerProgram(ctx.db, user.id, learnerOrg) : null,
           learnerOrg,
+          learnerOrgs,
           // The MSP's own name and logo, for the learner's screens.
           brand: await brandForOrg(ctx.db, learnerOrg),
           memberships: memberships.map((m) => ({
@@ -36,7 +41,12 @@ export const Route = createFileRoute("/api/me")({
             partnerName: m.partner_name,
             displayName: m.display_name,
           })),
-        });
+        };
+        if (ctx.legacy && ctx.token)
+          return new Response(JSON.stringify(body), {
+            headers: cookieHeaders({ "content-type": "application/json", "cache-control": "no-store" }, sessionCookies(request, ctx.token, ctx.legacy.maxAge)),
+          });
+        return json(body);
       },
     },
   },

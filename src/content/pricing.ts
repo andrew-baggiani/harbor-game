@@ -2,6 +2,13 @@
 // Kept free of server imports so the browser can use it.
 
 export const MINIMUM_LEARNERS = 5;
+
+/**
+ * Founding price eligibility closes at this moment (UTC): waitlist and trial sign-ups confirmed by email before it
+ * are flagged for the founding price (src/server/founders.ts). The owner can still flag someone by hand after it.
+ * Set by the business; change the date here to open or close the offer.
+ */
+export const FOUNDING_CUTOFF = Date.parse("2027-06-30T23:59:59Z");
 export const QUOTE_FROM = 500;
 
 /**

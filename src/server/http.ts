@@ -20,8 +20,12 @@ export function isLocal(request: Request): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
-/** Only same-site relative paths are allowed as post-login destinations. */
-export function safeNext(next: string | null | undefined, fallback = "/portal"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return fallback;
-  return next;
+/** Only same-site relative paths are allowed as post-login destinations (see src/lib/safe-next.ts). */
+export { safeNext } from "@/lib/safe-next";
+
+/** Response headers with several Set-Cookie values. */
+export function cookieHeaders(base: Record<string, string>, cookies: string[]): Headers {
+  const h = new Headers(base);
+  for (const c of cookies) h.append("set-cookie", c);
+  return h;
 }

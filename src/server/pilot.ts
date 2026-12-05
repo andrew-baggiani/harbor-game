@@ -4,23 +4,13 @@
 import type { D1Database, Env } from "@/server/env";
 import { PLAN, ownerEmails, partnerPaid } from "@/server/billing";
 import { sendMail } from "@/server/email";
+import { quoteData } from "@/server/rules/text";
 
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
 
-/** Personal and free mailboxes: applications from these wait for a person to review them. */
-const FREE_MAIL = new Set([
-  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "ymail.com",
-  "rocketmail.com", "aol.com", "icloud.com", "me.com", "mac.com", "proton.me", "protonmail.com", "pm.me", "gmx.com",
-  "gmx.net", "mail.com", "zoho.com", "zohomail.com", "yandex.com", "hey.com", "fastmail.com", "tutanota.com",
-  "comcast.net", "att.net", "verizon.net", "sbcglobal.net", "cox.net", "charter.net", "bellsouth.net", "earthlink.net",
-  "mailinator.com", "guerrillamail.com", "10minutemail.com", "tempmail.com", "yopmail.com",
-]);
-
-export function isBusinessEmail(email: string): boolean {
-  const domain = email.split("@")[1]?.toLowerCase() ?? "";
-  return !!domain && domain.includes(".") && !FREE_MAIL.has(domain);
-}
+import { isBusinessEmail } from "@/server/rules/domains";
+export { isBusinessEmail };
 
 let ready = false;
 /** Created on first use, like the leads table (same DDL in migrations-d1/0004_pilot.sql). */
@@ -45,12 +35,24 @@ export async function ensurePilot(db: D1Database) {
 }
 
 /** Unconfirmed instant approvals allowed at once. Past this, applications wait for the owner like personal emails. */
-const MAX_UNCONFIRMED = 10;
+const MAX_UNCONFIRMED = 5;
+/** Instant approvals allowed across everyone in one hour. Past this, applications wait for the owner. */
+export const AUTO_APPROVALS_PER_HOUR = 3;
 
 /** Founding spots go to MSPs the owner has confirmed; an instant approval holds a place until then. */
 export async function foundingSpotsLeft(db: D1Database): Promise<number> {
   await ensurePilot(db);
   const row = await db.prepare("SELECT COUNT(*) AS n FROM founding_partners").first<{ n: number }>();
+  return Math.max(0, PLAN.foundingPartnerSpots - (row?.n ?? 0));
+}
+
+/**
+ * The public counter on the partners page: only places the owner has confirmed (or approved by hand) are taken.
+ * Instant approvals the owner hasn't vetted yet don't move it, so nobody can run it down with made-up applications.
+ */
+export async function publicSpotsLeft(db: D1Database): Promise<number> {
+  await ensurePilot(db);
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM founding_partners WHERE vetted_at IS NOT NULL").first<{ n: number }>();
   return Math.max(0, PLAN.foundingPartnerSpots - (row?.n ?? 0));
 }
 
@@ -178,8 +180,8 @@ async function nextNudge(db: D1Database, f: Founding, pilots: ClientPilot[]): Pr
       if (left >= 0 && left <= 3 && !(await alreadySent(db, f.partner_id, `ending:${p.org_id}`)))
         return {
           step: `ending:${p.org_id}`,
-          subject: `${p.name}'s pilot ends in ${left <= 1 ? "a day" : `${left} days`}`,
-          text: `Hi,\n\n${p.name}'s free pilot ends in ${left <= 1 ? "about a day" : `${left} days`}. ${p.learners} ${p.learners === 1 ? "person is" : "people are"} enrolled so far.\n\nTo keep them training, start your partner plan from the portal: $${PLAN.partnerPerLearnerMonth.toFixed(2)} per active learner per month, locked for two years as a founding partner. You set ${p.name}'s price. If you don't, the pilot pauses and their records are kept.${SIGN}`,
+          subject: `A client pilot ends in ${left <= 1 ? "a day" : `${left} days`}`,
+          text: `Hi,\n\nThe free pilot for ${quoteData(p.name)} ends in ${left <= 1 ? "about a day" : `${left} days`}. ${p.learners} ${p.learners === 1 ? "person is" : "people are"} enrolled so far.\n\nTo keep them training, start your partner plan from the portal: $${PLAN.partnerPerLearnerMonth.toFixed(2)} per active learner per month, locked for two years as a founding partner. You set their price. If you don't, the pilot pauses and their records are kept.${SIGN}`,
         };
     }
   }

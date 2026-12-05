@@ -54,7 +54,7 @@ function Voices() {
     const got: { id: string; blob: Blob }[] = [];
     for (const line of missing) {
       try {
-        const res = await fetch("/api/voices", {
+        const res = await fetch("/api/owner/voices", {
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },

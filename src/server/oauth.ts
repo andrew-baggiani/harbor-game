@@ -1,5 +1,6 @@
 // "Sign in with Microsoft" and "Sign in with Google": OpenID Connect authorization-code flow with PKCE.
 // Both sign people in by work email, the same identity the magic link uses.
+import { googleDomainOk } from "@/server/rules/domains";
 import type { Env } from "@/server/env";
 import { isLocal } from "@/server/http";
 
@@ -127,7 +128,7 @@ function readPending(request: Request): Pending | null {
 export class SignInError extends Error {
   constructor(
     public code:
-      "state" | "denied" | "email" | "config" | "failed" | "unchecked" | "api_off" | "not_admin",
+      "state" | "denied" | "email" | "hd" | "config" | "failed" | "unchecked" | "api_off" | "not_admin",
     /** What the provider said, shown to the admin so a refusal can be fixed. */
     public detail?: string,
   ) {
@@ -332,6 +333,8 @@ export async function finishSignIn(
     if (!okIss || t.aud !== c.id || t.nonce !== pending.n || Number(t.exp) * 1000 < Date.now())
       throw new SignInError("failed");
     if (t.email_verified !== true || typeof t.email !== "string") throw new SignInError("email");
+    // A company address must sign in through that company's Google Workspace (hd claim), not a consumer account.
+    if (!googleDomainOk(t.email.toLowerCase(), t.hd)) throw new SignInError("hd");
     return {
       email: t.email.toLowerCase(),
       name: typeof t.name === "string" ? t.name : null,

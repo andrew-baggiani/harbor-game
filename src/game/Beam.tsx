@@ -134,8 +134,15 @@ export const Beam = forwardRef<THREE.Group, BeamProps>(function Beam({ height = 
         const sd = seeds.at(i)!;
         const k = (t * 0.22 + sd.off) % 1;
         dummy.position.set(Math.cos(sd.a + t * 0.4) * sd.r * radius, k * height * 0.85, Math.sin(sd.a + t * 0.4) * sd.r * radius);
-        const s = 0.6 + Math.sin(k * Math.PI) * 0.8;
-        dummy.scale.setScalar(s);
+        // The motes fade with the column, and any that would pass right by the lens shrink away: with the camera in
+        // the light (standing at the printer, the camera above it) they swelled into big blobs across the frame.
+        const lens = Math.hypot(
+          camera.position.x - here.x - dummy.position.x,
+          camera.position.y - here.y - dummy.position.y,
+          camera.position.z - here.z - dummy.position.z,
+        );
+        const s = (0.6 + Math.sin(k * Math.PI) * 0.8) * near * THREE.MathUtils.smoothstep(lens, 0.5, 1.4);
+        dummy.scale.setScalar(Math.max(1e-4, s));
         dummy.updateMatrix();
         m.setMatrixAt(i, dummy.matrix);
       }

@@ -1,7 +1,8 @@
 // A learner's home, and the first-run setup for someone with no workspace yet.
 import { PackagePicker } from "@/portal/PackagePicker";
 import { NEW_TEAM_PACKAGE, type PackageId } from "@/content/week/packages";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { setPlayOrg } from "@/game/playOrg";
 import { AGENTS_ENTRY, AI_ENTRY, WEEK } from "@/game/week";
 import { minutesFor, shiftName } from "@/content/week/order";
 import { programLock, schedule } from "@/content/week/program";
@@ -52,8 +53,16 @@ function plan(done: string[], lp: Me["program"], allShifts: boolean): Row[] {
   });
 }
 
-export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; membership?: Membership; brand?: Brand | null; me?: Me | null }) {
+export function LearnerHome({ orgId, membership, brand, me: meAll }: { orgId: string; membership?: Membership; brand?: Brand | null; me?: Me | null }) {
   const board = useBoard(orgId);
+  // Training for this org from now on: the game files decisions under it. The program and progress shown are its own.
+  const [meOrg, setMeOrg] = useState<Me | null>(null);
+  useEffect(() => {
+    setPlayOrg(orgId);
+    if (meAll?.learnerOrg === orgId) return;
+    api<Me>(`/api/me?org=${encodeURIComponent(orgId)}`).then(setMeOrg).catch(() => {});
+  }, [orgId, meAll?.learnerOrg]);
+  const me = meAll?.learnerOrg === orgId ? meAll : (meOrg ?? meAll);
   const toast = useToast();
   const [name, setName] = useState(membership?.displayName ?? "");
   const [saving, setSaving] = useState(false);
@@ -208,6 +217,7 @@ export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; m
               ))}
             </ul>
           </Panel>
+          <MyOrgs />
           <Panel>
             <PanelHead title="Stuck or unsure?" />
             <p className="mt-2 text-[14.5px] leading-relaxed text-site-mist">
@@ -248,6 +258,9 @@ export function Setup({ onDone }: { onDone: (v: View) => void }) {
   }
   return (
     <div className="mx-auto max-w-2xl">
+      <div className="mb-6">
+        <MyOrgs />
+      </div>
       <section className="aurora px-6 py-9 sm:px-10">
         <Hud>Welcome</Hud>
         <h1 className="display mt-2 text-[clamp(2rem,4.6vw,3rem)] font-extrabold leading-[1.03]" style={{ fontStretch: "118%" }}>
@@ -314,5 +327,73 @@ export function Setup({ onDone }: { onDone: (v: View) => void }) {
         </button>
       </form>
     </div>
+  );
+}
+
+type MyOrg = { membershipId: string; orgId: string; orgName: string; partnerName: string | null; status: "active" | "pending" };
+
+/**
+ * "Your organizations": every org this person trains with, and invites waiting for them. Someone who already had an
+ * account joins a new org only by accepting here (or by signing in through the invite's link), and can leave any.
+ */
+export function MyOrgs({ onChanged }: { onChanged?: () => void }) {
+  const [orgs, setOrgs] = useState<MyOrg[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = () =>
+    api<{ orgs: MyOrg[] }>("/api/memberships")
+      .then((r) => setOrgs(r.orgs))
+      .catch(() => setOrgs([]));
+  useEffect(() => {
+    void load();
+  }, []);
+  async function act(action: "accept" | "leave", m: MyOrg) {
+    if (action === "leave" && !window.confirm(`Leave ${m.orgName}? Its admins keep the training record you already made there.`)) return;
+    setBusy(m.membershipId);
+    setErr(null);
+    try {
+      await api("/api/memberships", { action, membershipId: m.membershipId });
+      await load();
+      onChanged?.();
+      if (action === "accept" || action === "leave") window.location.reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  if (!orgs || !orgs.length) return null;
+  return (
+    <Panel>
+      <PanelHead title="Your organizations" hint="Where your training is recorded. Accept an invite to join, or leave an organization." />
+      <ul className="mt-3 divide-y divide-site-rule">
+        {orgs.map((m) => (
+          <li key={m.membershipId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-site-paper">{m.orgName}</p>
+              <p className="text-[13px] text-site-mist">
+                {m.status === "pending" ? "Invited: not joined yet" : "Member"}
+                {m.partnerName ? ` · through ${m.partnerName}` : ""}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              {m.status === "pending" ? (
+                <button type="button" disabled={busy === m.membershipId} className={`${btn.primary} !px-4 !py-2 text-sm`} onClick={() => act("accept", m)}>
+                  Accept
+                </button>
+              ) : null}
+              <button type="button" disabled={busy === m.membershipId} className={`${btn.ghost} !px-4 !py-2 text-sm`} onClick={() => act("leave", m)}>
+                {m.status === "pending" ? "Decline" : "Leave"}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {err ? (
+        <p className="mt-2 text-sm text-site-alarm" role="alert">
+          {err}
+        </p>
+      ) : null}
+    </Panel>
   );
 }

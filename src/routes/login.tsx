@@ -4,6 +4,7 @@ import { Arrow, Check, Mail, btn, field } from "@/portal/ui";
 import { api, type Me } from "@/site/portal-api";
 import { NoWidows } from "@/site/NoWidows";
 import { Facade } from "@/site/ClosingBand";
+import { safeNext } from "@/lib/safe-next";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -33,10 +34,11 @@ function LoginPage() {
     if (err === "expired") setError("That link has expired or was already used. Request a new one.");
     else if (err === "sso_denied") setError("Sign-in was canceled. Try again, or use the email link below.");
     else if (err === "sso_email") setError("We couldn't confirm a work email for that account. Use the email link below.");
+    else if (err === "sso_hd") setError("That Google account isn't your company's Google Workspace account for this email. Use the email link below instead.");
     else if (err === "sso_state") setError("That sign-in took too long or was opened in another browser. Try again.");
     else if (err?.startsWith("sso")) setError("That sign-in didn't work. Try again, or use the email link below.");
     const n = q.get("next");
-    if (n && n.startsWith("/") && !n.startsWith("//")) setNext(n);
+    if (n) setNext(safeNext(n));
     api<Me>("/api/me").then(setMe).catch(() => setMe({ user: null }));
     fetch("/api/auth/providers")
       .then((r) => r.json())

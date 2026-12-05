@@ -1,6 +1,7 @@
 // Stripe billing: checkout, the customer portal, webhooks and the MSP seat count.
 // Prices are found by lookup key, so the same code runs against the sandbox and live mode.
 import Stripe from "stripe";
+import { isFounder } from "@/server/founders";
 import type { D1Database, Env } from "@/server/env";
 import { newId } from "@/server/crypto";
 import { Forbidden, assertOrgAdmin, type Access } from "@/server/db";
@@ -57,16 +58,6 @@ async function taxActive(stripe: Stripe): Promise<boolean> {
   return ok;
 }
 
-/** Did this email join the waitlist or start a trial during launch? They get the locked founders price. */
-async function isFounder(db: D1Database, email: string): Promise<boolean> {
-  try {
-    const row = await db.prepare("SELECT 1 AS ok FROM leads WHERE kind IN ('waitlist', 'trial') AND lower(email) = lower(?) LIMIT 1").bind(email).first();
-    return !!row;
-  } catch {
-    return false;
-  }
-}
-
 /** Learners across every client of an MSP: what the MSP plan bills for. */
 export async function partnerLearners(db: D1Database, partnerId: string): Promise<number> {
   const row = await db
@@ -103,6 +94,7 @@ export async function startCheckout(
     const org = await assertOrgAdmin(db, a, input.orgId);
     if (org.partner_id) throw new Forbidden("This workspace is billed through its MSP.");
     owner = { orgId: input.orgId, partnerId: null };
+    // Founding price: an explicit flag set when a waitlist or trial sign-up was confirmed by email before the cutoff.
     plan = (await isFounder(db, a.user.email)) ? "founders" : "teams";
     quantity = Math.max(PLAN.minimumLearners, Math.min(10000, Math.floor(Number(input.seats) || 0)));
     name = org.name;

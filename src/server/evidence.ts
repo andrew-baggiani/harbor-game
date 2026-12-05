@@ -57,7 +57,9 @@ export type EvidencePack = {
   /** The package the client is on, how long it asks of each person a year, and what it covers. */
   program: { package: PackageId; name: string; minutesPerPerson: { game: number; course: number }; shifts: string[]; extras: { newHire: boolean; drills: boolean } };
   phishing: PhishingEvidence;
-  people: { email: string; name: string | null; shifts: string[]; decisions: number; correct: number; lastActive: number | null; minutes: number }[];
+  /** shiftDecisions: for each completed shift, the decisions in the run that completed it (a completion with fewer
+   *  decisions than the shift has beats would stand out here). */
+  people: { email: string; name: string | null; shifts: string[]; shiftDecisions: { shift: string; decisions: number }[]; decisions: number; correct: number; lastActive: number | null; minutes: number }[];
   scenarios: { id: string; label: string; decisions: number; correct: number }[];
   controls: { framework: string; control: string; decisions: number; people: number }[];
 };
@@ -86,16 +88,18 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
     .all<{ id: string; email: string; display_name: string | null }>();
   const { results: events } = await db
     .prepare(
-      "SELECT user_id, ts, shift, kind, scenario_id, good, controls, CASE WHEN kind = 'shift_complete' THEN xapi END AS xapi FROM events WHERE org_id = ? ORDER BY ts",
+      "SELECT user_id, run_id, ts, shift, kind, scenario_id, good, controls, CASE WHEN kind = 'shift_complete' THEN xapi END AS xapi FROM events WHERE org_id = ? ORDER BY ts",
     )
     .bind(orgId)
-    .all<{ user_id: string; ts: number; shift: string; kind: string; scenario_id: string | null; good: number | null; controls: string | null; xapi: string | null }>();
+    .all<{ user_id: string; run_id: string; ts: number; shift: string; kind: string; scenario_id: string | null; good: number | null; controls: string | null; xapi: string | null }>();
+  // Decisions per run, to show how many stood behind each completion.
+  const perRun = decisionsPerRun(events.map((e) => ({ who: e.user_id, run_id: e.run_id, kind: e.kind, scenario_id: e.scenario_id })));
   const program = await orgProgram(db, orgId);
 
   const people = new Map(
     team.map((t) => [
       t.id,
-      { email: t.email, name: t.display_name, shifts: new Set<string>(), decisions: 0, correct: 0, lastActive: null as number | null, minutes: 0, done: new Map<string, number>() },
+      { email: t.email, name: t.display_name, shifts: new Set<string>(), shiftDecisions: new Map<string, number>(), decisions: 0, correct: 0, lastActive: null as number | null, minutes: 0, done: new Map<string, number>() },
     ]),
   );
   let drills = 0;
@@ -109,7 +113,11 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
     const p = people.get(e.user_id);
     if (p) p.lastActive = Math.max(p.lastActive ?? 0, e.ts);
     if (e.kind === "shift_complete") {
-      p?.shifts.add(SHIFT_NAMES.get(e.shift) ?? e.shift);
+      const name = SHIFT_NAMES.get(e.shift) ?? e.shift;
+      p?.shifts.add(name);
+      // Sunday's sort records no decisions: its answers are scored with the completion itself.
+      const n = e.shift === "sunday" ? null : (perRun.get(`${e.user_id}|${e.run_id}`)?.size ?? 0);
+      if (p && n !== null) p.shiftDecisions.set(name, Math.max(p.shiftDecisions.get(name) ?? 0, n));
       // Minutes completed: each finished shift once (the latest completion's time), however many replays.
       p?.done.set(e.shift, minutesOf(e.shift, e.xapi));
       continue;
@@ -142,7 +150,12 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
     }
   }
 
-  const list = [...people.values()].map(({ done, ...p }) => ({ ...p, shifts: [...p.shifts], minutes: [...done.values()].reduce((a, b) => a + b, 0) }));
+  const list = [...people.values()].map(({ done, ...p }) => ({
+    ...p,
+    shifts: [...p.shifts],
+    shiftDecisions: [...p.shiftDecisions].map(([shift, decisions]) => ({ shift, decisions })),
+    minutes: [...done.values()].reduce((a, b) => a + b, 0),
+  }));
   const def = packageDef(program.package);
   return {
     org: { id: org.id, name: org.name },
@@ -179,6 +192,17 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
  * last three say which package the client is on, the minutes a finished shift took, and whether a decision was one of
  * the package's phishing and email-fraud decisions.
  */
+/** Distinct scenarios decided per person and run ("who|run" -> scenario ids). */
+function decisionsPerRun(rows: { who: string; run_id: string; kind: string; scenario_id: string | null }[]) {
+  const perRun = new Map<string, Set<string>>();
+  for (const r of rows)
+    if (r.kind === "decision" && r.scenario_id) {
+      const k = `${r.who}|${r.run_id}`;
+      perRun.set(k, (perRun.get(k) ?? new Set()).add(r.scenario_id));
+    }
+  return perRun;
+}
+
 export function decisionLogCsv(
   rows: Awaited<ReturnType<typeof import("@/server/db").exportEvents>>,
   pkg: PackageId,
@@ -189,7 +213,9 @@ export function decisionLogCsv(
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   const phish = new Set(packageDef(pkg).phishing.map((p) => p.scenario));
-  const head = ["timestamp", "email", "shift", "kind", "scenario", "choice", "good", "points", "controls", "run", "package", "minutes", "phishing"];
+  // For each completion: how many decisions the same run holds, so a completion with none stands out.
+  const perRun = decisionsPerRun(rows.map((r) => ({ who: r.email, run_id: r.run_id, kind: r.kind, scenario_id: r.scenario_id })));
+  const head = ["timestamp", "email", "shift", "kind", "scenario", "choice", "good", "points", "controls", "run", "package", "minutes", "phishing", "decisions_in_run"];
   const lines = rows.map((r) =>
     [
       new Date(r.ts).toISOString(),
@@ -205,6 +231,7 @@ export function decisionLogCsv(
       pkg,
       r.kind === "shift_complete" ? minutesOf(r.shift, r.xapi) : "",
       r.scenario_id && phish.has(r.scenario_id) ? "yes" : "",
+      r.kind === "shift_complete" && r.shift !== "sunday" ? (perRun.get(`${r.email}|${r.run_id}`)?.size ?? 0) : "",
     ]
       .map(cell)
       .join(","),

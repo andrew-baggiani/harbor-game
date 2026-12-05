@@ -55,13 +55,16 @@ export function LeadForm({ kind, roles }: { kind: Kind; roles?: string[] }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind, ...data }),
       });
-      const out = (await res.json().catch(() => ({}))) as { error?: string; existing?: boolean; emailed?: boolean; approved?: boolean };
+      const out = (await res.json().catch(() => ({}))) as { error?: string; confirm?: boolean };
       if (!res.ok) throw new Error(out.error ?? "That didn't go through. Try again, or email hello@dryruncyber.com.");
-      if (kind === "trial" && out.emailed === false)
-        setDone("Your trial is ready, but the sign-in email didn't go out. Sign in at dryruncyber.com/login with the same email to get started.");
-      else if (kind === "partner" && out.approved)
-        setDone("You're approved. Check your email: your sign-in link to the partner portal is on its way, with 25 free seats for your team and your free client pilots.");
-      else if (out.existing) setDone("You already have a Dry Run Cyber team, so we've emailed you a sign-in link to it instead of starting a second trial.");
+      if (out.confirm)
+        setDone(
+          kind === "trial"
+            ? "Check your email. Press the button in it to confirm your address, and your trial workspace opens straight away."
+            : kind === "partner"
+              ? "Check your email. Press the button in it to confirm your address, and your application goes through. Most MSPs get their partner portal right then."
+              : "Check your email. Press the button in it to confirm your place and lock in founding pricing.",
+        );
       setState("done");
     } catch (error) {
       setErr((error as Error).message);

@@ -2,7 +2,7 @@
 // Rows hold ids and action names, never request bodies, so the log itself holds no learner data beyond who acted.
 import { getDb, type D1Database } from "@/server/env";
 import { newId, sha256 } from "@/server/crypto";
-import { readCookie } from "@/server/auth";
+import { readSession } from "@/server/auth";
 
 let ready: Promise<void> | null = null;
 
@@ -93,7 +93,7 @@ export async function auditApiAction(
   if (!b || typeof b.action !== "string") return;
   const db = await getDb();
   if (!db) return;
-  const token = readCookie(request);
+  const { token } = readSession(request);
   const who = token
     ? await db
         .prepare(

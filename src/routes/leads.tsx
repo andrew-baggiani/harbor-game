@@ -10,6 +10,7 @@ export const Route = createFileRoute("/leads")({
 });
 
 type Lead = {
+  founder?: boolean;
   id: string;
   kind: "waitlist" | "demo" | "partner" | "trial";
   name: string | null;
@@ -35,7 +36,7 @@ function Leads() {
   const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const out = await api<{ leads: Lead[] }>("/api/leads");
+    const out = await api<{ leads: Lead[] }>("/api/owner/leads");
     setLeads(out.leads);
   }, []);
 
@@ -48,12 +49,13 @@ function Leads() {
       .catch(() => setMe({ user: null }));
   }, [load]);
 
-  async function act(lead: Lead, action: "approvePartner" | "confirmPartner" | "declinePartner" | "startTrial" | "status", status?: string) {
+  async function act(lead: Lead, action: "approvePartner" | "confirmPartner" | "declinePartner" | "startTrial" | "status" | "founder", status?: string) {
     setBusy(lead.id);
     setNote(null);
     try {
-      const out = await api<{ emailed?: boolean; error?: string }>("/api/leads", { action, leadId: lead.id, status });
-      if (action === "declinePartner") setNote(`${lead.email} is declined. Their own seats stay; client pilots stay locked.`);
+      const out = await api<{ emailed?: boolean; error?: string }>("/api/owner/leads", { action, leadId: lead.id, status, on: action === "founder" ? !lead.founder : undefined });
+      if (action === "founder") setNote(`${lead.email}: founding price ${lead.founder ? "removed" : "on"}.`);
+      else if (action === "declinePartner") setNote(`${lead.email} is declined. Their own seats stay; client pilots stay locked.`);
       else if (action === "confirmPartner")
         setNote(out.emailed ? `Confirmed. ${lead.email} knows their client pilots are on.` : `Confirmed. Client pilots are unlocked for ${lead.email}.`);
       else if (action !== "status")
@@ -176,6 +178,17 @@ function Leads() {
                       className="rounded-lg bg-site-violet px-3.5 py-2 text-sm font-semibold hover:bg-site-violet-hi disabled:opacity-60"
                     >
                       Start 14-day trial
+                    </button>
+                  ) : null}
+                  {l.kind !== "partner" ? (
+                    <button
+                      type="button"
+                      disabled={busy === l.id}
+                      onClick={() => act(l, "founder")}
+                      className="rounded-lg border border-site-rule px-3.5 py-2 text-sm hover:border-white/30"
+                      title="Founding price is an explicit flag: set when a waitlist or trial sign-up confirms its email before the cutoff, or here."
+                    >
+                      {l.founder ? "Founding price: on (remove)" : "Give founding price"}
                     </button>
                   ) : null}
                   {l.status === "new" ? (

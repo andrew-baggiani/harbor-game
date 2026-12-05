@@ -3,16 +3,19 @@
 import { getEnv, type D1Database } from "@/server/env";
 import { newId, newToken, sha256 } from "@/server/crypto";
 import {
+  orgPlan,
   partnerPaid,
   pilotProblem,
   seatProblem,
   startClientPilot,
   startTrial,
 } from "@/server/billing";
-import { choiceOf } from "@/game/scenarios";
-import { SHIFT_IDS, weekChoiceOf } from "@/content/week";
+import { choiceOf, mondayScenarios } from "@/game/scenarios";
+import { SHIFT_IDS, shiftById, weekChoiceOf } from "@/content/week";
+import { SUNDAY_SORT } from "@/content/week/weekend";
+import { missingDecisions, scoreSort } from "@/server/rules/completion";
 import { shiftName } from "@/content/week/order";
-import { DRILL_ID, NEW_TEAM_PACKAGE, isPackage, scenarioInShift, type PackageId } from "@/content/week/packages";
+import { DRILL_ID, EXPRESS_ID, EXPRESS_SCENARIOS, NEW_TEAM_PACKAGE, isPackage, scenarioInShift, type PackageId } from "@/content/week/packages";
 import {
   cleanProgram,
   programFor,
@@ -23,6 +26,7 @@ import {
 } from "@/content/week/program";
 import { learnerProgram, mainCampaign, orgProgram, partnerDefault } from "@/server/program";
 import { ensurePilot, isBusinessEmail } from "@/server/pilot";
+import { domainOf, outsideAdminDomain } from "@/server/rules/domains";
 
 const now = () => Date.now();
 const MAGIC_TTL = 15 * 60 * 1000;
@@ -57,6 +61,10 @@ export function normEmail(email: string): string | null {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254 ? e : null;
 }
 
+export async function findUser(db: D1Database, email: string): Promise<User | null> {
+  return db.prepare("SELECT id, email, name FROM users WHERE email = ?").bind(email).first<User>();
+}
+
 export async function findOrCreateUser(db: D1Database, email: string): Promise<User> {
   const existing = await db
     .prepare("SELECT id, email, name FROM users WHERE email = ?")
@@ -71,42 +79,94 @@ export async function findOrCreateUser(db: D1Database, email: string): Promise<U
   return user;
 }
 
+/** A one-time sign-in link. `membershipId`: the pending invite it accepts when used (invites only). */
 export async function createMagicLink(
   db: D1Database,
   userId: string,
   next: string,
+  membershipId: string | null = null,
 ): Promise<string> {
   const token = newToken();
   await db
     .prepare(
-      "INSERT INTO magic_links (token_hash, user_id, next_path, expires_at) VALUES (?, ?, ?, ?)",
+      "INSERT INTO magic_links (token_hash, user_id, next_path, expires_at, membership_id) VALUES (?, ?, ?, ?, ?)",
     )
-    .bind(await sha256(token), userId, next, now() + MAGIC_TTL)
+    .bind(await sha256(token), userId, next, now() + MAGIC_TTL, membershipId)
     .run();
   return token;
+}
+
+/**
+ * A sign-in link for an email address. An existing user gets an ordinary magic link; an address with no account yet
+ * gets a sign-in request, and its user row is created only when the link is actually used (so requests for random
+ * addresses leave nothing behind). Returns the token and how many links for that address are still live.
+ */
+export async function createSignInLink(db: D1Database, email: string, next: string): Promise<{ token: string } | { tooMany: true }> {
+  const user = await findUser(db, email);
+  const live = user
+    ? await db.prepare("SELECT COUNT(*) AS n FROM magic_links WHERE user_id = ? AND expires_at > ?").bind(user.id, now()).first<{ n: number }>()
+    : await db.prepare("SELECT COUNT(*) AS n FROM signin_requests WHERE email = ? AND expires_at > ?").bind(email, now()).first<{ n: number }>();
+  if ((live?.n ?? 0) >= 5) return { tooMany: true };
+  if (user) return { token: await createMagicLink(db, user.id, next) };
+  const token = newToken();
+  await db
+    .prepare("INSERT INTO signin_requests (token_hash, email, next_path, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(await sha256(token), email, next, now() + MAGIC_TTL, now())
+    .run();
+  if (Math.random() < 0.05) await db.prepare("DELETE FROM signin_requests WHERE expires_at < ?").bind(now() - 86_400_000).run().catch(() => {});
+  return { token };
+}
+
+type RequestRow = { email: string; next_path: string | null; expires_at: number; used_at: number | null };
+
+async function peekSignInRequest(db: D1Database, token: string): Promise<RequestRow | null> {
+  const row = await db
+    .prepare("SELECT email, next_path, expires_at, used_at FROM signin_requests WHERE token_hash = ?")
+    .bind(await sha256(token))
+    .first<RequestRow>();
+  return row && !row.used_at && row.expires_at >= now() ? row : null;
+}
+
+type MagicRow = { user_id: string; next_path: string | null; expires_at: number; used_at: number | null; membership_id: string | null };
+
+/** The sign-in link behind a token, if still usable, without using it up (for the "Sign in as …?" page). */
+export async function peekMagicLink(db: D1Database, token: string): Promise<{ userId: string; email: string; next: string } | null> {
+  const row = await db
+    .prepare(
+      "SELECT l.user_id, l.next_path, l.expires_at, l.used_at, u.email FROM magic_links l JOIN users u ON u.id = l.user_id WHERE l.token_hash = ?",
+    )
+    .bind(await sha256(token))
+    .first<MagicRow & { email: string }>();
+  if (row && !row.used_at && row.expires_at >= now()) return { userId: row.user_id, email: row.email, next: row.next_path ?? "/portal" };
+  const req = await peekSignInRequest(db, token);
+  return req ? { userId: "", email: req.email, next: req.next_path ?? "/portal" } : null;
 }
 
 export async function consumeMagicLink(
   db: D1Database,
   token: string,
-): Promise<{ userId: string; next: string } | null> {
+): Promise<{ userId: string; next: string; membershipId: string | null } | null> {
   const hash = await sha256(token);
   const row = await db
-    .prepare("SELECT user_id, next_path, expires_at, used_at FROM magic_links WHERE token_hash = ?")
+    .prepare("SELECT user_id, next_path, expires_at, used_at, membership_id FROM magic_links WHERE token_hash = ?")
     .bind(hash)
-    .first<{
-      user_id: string;
-      next_path: string | null;
-      expires_at: number;
-      used_at: number | null;
-    }>();
-  if (!row || row.used_at || row.expires_at < now()) return null;
+    .first<MagicRow>();
+  if (!row) {
+    // A first sign-in: the account is created now that the link has been used.
+    const req = await peekSignInRequest(db, token);
+    if (!req) return null;
+    const used = await db.prepare("UPDATE signin_requests SET used_at = ? WHERE token_hash = ? AND used_at IS NULL").bind(now(), hash).run();
+    if (!used.meta?.changes) return null;
+    const user = await findOrCreateUser(db, req.email);
+    return { userId: user.id, next: req.next_path ?? "/portal", membershipId: null };
+  }
+  if (row.used_at || row.expires_at < now()) return null;
   const res = await db
     .prepare("UPDATE magic_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL")
     .bind(now(), hash)
     .run();
   if (!res.meta?.changes) return null;
-  return { userId: row.user_id, next: row.next_path ?? "/portal" };
+  return { userId: row.user_id, next: row.next_path ?? "/portal", membershipId: row.membership_id };
 }
 
 export async function createSession(
@@ -158,7 +218,7 @@ export async function loadAccess(db: D1Database, user: User): Promise<Access> {
          FROM memberships m
          LEFT JOIN orgs o ON o.id = m.org_id
          LEFT JOIN partners p ON p.id = m.partner_id
-        WHERE m.user_id = ?
+        WHERE m.user_id = ? AND m.status = 'active'
         ORDER BY m.created_at`,
     )
     .bind(user.id)
@@ -213,7 +273,7 @@ export function assertPartnerAdmin(a: Access, partnerId: string) {
   if (!partnerIds(a).includes(partnerId)) throw new Forbidden("Not an admin of this partner");
 }
 
-/** The org a learner's decisions are filed under: their first org membership. */
+/** The default org for a learner's screens (their first active learner membership). Events name their org explicitly. */
 export function homeOrg(a: Access): string | null {
   return (
     a.memberships.find((m) => m.org_id && m.role === "learner")?.org_id ??
@@ -240,12 +300,32 @@ export async function createPartner(db: D1Database, a: Access, name: string) {
 }
 
 /** A direct customer (creator becomes its admin), or a client org under a partner the caller administers. */
+/** New workspaces one person may create in a day (self-serve and MSP clients together). */
+export const ORGS_PER_USER_PER_DAY = 5;
+
 export async function createOrg(
   db: D1Database,
   a: Access,
   input: { name: string; domain?: string | null; partnerId?: string | null; package?: PackageId | null },
 ) {
   if (input.partnerId) assertPartnerAdmin(a, input.partnerId);
+  // One self-serve trial per person: someone who already runs an unpaid self-serve workspace uses that one.
+  if (!input.partnerId) {
+    const { results: mine } = await db
+      .prepare(
+        "SELECT m.org_id FROM memberships m JOIN orgs o ON o.id = m.org_id WHERE m.user_id = ? AND m.role = 'org_admin' AND o.partner_id IS NULL",
+      )
+      .bind(a.user.id)
+      .all<{ org_id: string }>();
+    for (const m of mine) {
+      const p = await orgPlan(db, m.org_id);
+      if (p.plan === "trial")
+        throw new Forbidden("You already have a free trial workspace. Choose a plan there to add another, or keep using it.");
+    }
+  }
+  const { take } = await import("@/server/ratelimit");
+  if ((await take(db, [{ key: `org:create:${a.user.id}`, limit: ORGS_PER_USER_PER_DAY, seconds: 86400 }])) !== null)
+    throw new Forbidden(`You can create up to ${ORGS_PER_USER_PER_DAY} workspaces a day. Try again tomorrow, or email hello@dryruncyber.com.`);
   // An MSP that isn't paying yet gets a few free client pilots (the Founding Partner Pilot), then starts its plan.
   const pilot = input.partnerId ? await pilotProblem(db, input.partnerId) : null;
   if (pilot) throw new Forbidden(pilot);
@@ -457,7 +537,7 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
   const org = await assertOrgAdmin(db, a, orgId);
   const { results: people } = await db
     .prepare(
-      `SELECT u.id AS user_id, u.email, m.display_name, m.role, m.created_at
+      `SELECT u.id AS user_id, u.email, m.display_name, m.role, m.created_at, m.status
          FROM memberships m JOIN users u ON u.id = m.user_id
         WHERE m.org_id = ? ORDER BY m.created_at`,
     )
@@ -468,6 +548,7 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
       display_name: string | null;
       role: Role;
       created_at: number;
+      status: string;
     }>();
   const { results: allEvents } = await db
     .prepare("SELECT user_id, run_id, kind, points, ts, shift FROM events WHERE org_id = ?")
@@ -554,6 +635,8 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
       email: p.email,
       displayName: p.display_name,
       role: p.role,
+      /** Invited, but the person (who already had an account) hasn't accepted yet. */
+      pending: p.status === "pending",
       monday: b?.status ?? "Not started",
       score: b?.score ?? 0,
       lastActive: b?.last ?? null,
@@ -636,10 +719,31 @@ async function unpaidPartnerInviteCheck(db: D1Database, orgId: string, emails: s
     );
 }
 
+/**
+ * A self-serve workspace that hasn't paid (a trial, or one whose trial ended) only invites colleagues: addresses at
+ * the inviting admin's own email domain. The same rule unpaid Founding Partner MSPs already follow. Paid workspaces,
+ * and workspaces made before billing (no plan on file), are untouched.
+ */
+async function unpaidDirectInviteCheck(db: D1Database, a: Access, orgId: string, emails: string[]) {
+  const org = await db.prepare("SELECT partner_id FROM orgs WHERE id = ?").bind(orgId).first<{ partner_id: string | null }>();
+  if (!org || org.partner_id) return;
+  const plan = await orgPlan(db, orgId);
+  if (plan.plan === null || (plan.active && plan.plan !== "trial")) return;
+  const outside = outsideAdminDomain(a.user.email, emails);
+  if (!outside.length) return;
+  const own = domainOf(a.user.email);
+  throw new Forbidden(
+    isBusinessEmail(a.user.email)
+      ? `Until you choose a plan, invites go only to @${own} addresses. Not sent: ${outside.slice(0, 3).join(", ")}${outside.length > 3 ? ` and ${outside.length - 3} more` : ""}.`
+      : "You signed up with a personal email, so until you choose a plan you can only add yourself. Sign up with your work email to invite colleagues.",
+  );
+}
+
 /** Adds learners (creating user records as needed). Returns the users that are new to this org. */
 export async function addLearners(db: D1Database, a: Access, orgId: string, emails: string[]) {
   await assertOrgAdmin(db, a, orgId);
   await unpaidPartnerInviteCheck(db, orgId, emails);
+  await unpaidDirectInviteCheck(db, a, orgId, emails);
   let fresh = 0;
   for (const email of emails) {
     const hit = await db
@@ -652,10 +756,14 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
   }
   const problem = await seatProblem(db, orgId, fresh);
   if (problem) throw new Forbidden(problem);
-  const added: User[] = [];
+  // Someone who already has an account joins only with their consent: their membership waits ("pending") until they
+  // sign in through this invite's link or accept it in the portal. A brand-new address has nothing elsewhere to
+  // protect, so it starts active.
+  const added: (User & { membershipId: string; pending: boolean })[] = [];
   const already: string[] = [];
   for (const email of emails) {
-    const user = await findOrCreateUser(db, email);
+    const existed = await findUser(db, email);
+    const user = existed ?? (await findOrCreateUser(db, email));
     const exists = await db
       .prepare("SELECT id FROM memberships WHERE user_id = ? AND org_id = ? AND role = 'learner'")
       .bind(user.id, orgId)
@@ -664,20 +772,23 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
       already.push(email);
       continue;
     }
+    const membershipId = newId("m_");
+    const pending = !!existed;
     await db
       .prepare(
-        "INSERT INTO memberships (id, user_id, org_id, role, created_at) VALUES (?, ?, ?, 'learner', ?)",
+        "INSERT INTO memberships (id, user_id, org_id, role, created_at, status) VALUES (?, ?, ?, 'learner', ?, ?)",
       )
-      .bind(newId("m_"), user.id, orgId, now())
+      .bind(membershipId, user.id, orgId, now(), pending ? "pending" : "active")
       .run();
-    added.push(user);
+    added.push({ ...user, membershipId, pending });
   }
+  const active = added.filter((u) => !u.pending);
   // New people join the org's program straight away (the partner's default if the org hasn't set one), so their
   // schedule starts the day they're invited.
   const campaign =
     (await mainCampaign(db, orgId)) ?? (await writeProgram(db, orgId, await orgProgram(db, orgId)));
   if (campaign) {
-    for (const u of added) {
+    for (const u of active) {
       await db
         .prepare(
           "INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, invited_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -686,12 +797,76 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
         .run();
     }
   }
-  // Webhooks (learner.enrolled, feeds PSA billing counts). Loaded lazily: the API modules import this file.
-  if (added.length) {
+  // Webhooks (learner.enrolled, feeds PSA billing counts) for memberships that are active now; pending ones are
+  // announced when accepted (activateMembership). Loaded lazily: the API modules import this file.
+  if (active.length) {
     const { learnersEnrolled } = await import("@/server/api/events");
-    await learnersEnrolled(db, await getEnv(), orgId, added);
+    await learnersEnrolled(db, await getEnv(), orgId, active.map((u) => ({ id: u.id, email: u.email })));
   }
   return { added, already };
+}
+
+/**
+ * The person accepts a pending invite (by signing in through its link, or in the portal): the membership becomes
+ * active, their program clock starts, and learner.enrolled goes out. Only their own membership, only once.
+ */
+export async function activateMembership(db: D1Database, userId: string, membershipId: string): Promise<boolean> {
+  const m = await db
+    .prepare("SELECT id, org_id, role FROM memberships WHERE id = ? AND user_id = ? AND status = 'pending'")
+    .bind(membershipId, userId)
+    .first<{ id: string; org_id: string | null; role: string }>();
+  if (!m) return false;
+  const res = await db.prepare("UPDATE memberships SET status = 'active' WHERE id = ? AND status = 'pending'").bind(m.id).run();
+  if (!res.meta?.changes || !m.org_id) return !!res.meta?.changes;
+  const campaign = (await mainCampaign(db, m.org_id)) ?? (await writeProgram(db, m.org_id, await orgProgram(db, m.org_id)));
+  if (campaign)
+    await db
+      .prepare("INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, invited_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(newId("as_"), m.org_id, campaign.id, userId, now(), now())
+      .run();
+  const who = await db.prepare("SELECT email FROM users WHERE id = ?").bind(userId).first<{ email: string }>();
+  const { learnersEnrolled } = await import("@/server/api/events");
+  await learnersEnrolled(db, await getEnv(), m.org_id, [{ id: userId, email: who?.email ?? "" }]);
+  return true;
+}
+
+/** A person's own learner memberships (active and pending), for "Your organizations". */
+export async function myOrgs(db: D1Database, userId: string) {
+  const { results } = await db
+    .prepare(
+      `SELECT m.id, m.org_id, m.status, m.created_at, o.name AS org_name, p.name AS partner_name
+         FROM memberships m JOIN orgs o ON o.id = m.org_id LEFT JOIN partners p ON p.id = o.partner_id
+        WHERE m.user_id = ? AND m.role = 'learner' ORDER BY m.created_at`,
+    )
+    .bind(userId)
+    .all<{ id: string; org_id: string; status: string; created_at: number; org_name: string; partner_name: string | null }>();
+  return results.map((r) => ({
+    membershipId: r.id,
+    orgId: r.org_id,
+    orgName: r.org_name,
+    partnerName: r.partner_name,
+    status: r.status === "pending" ? ("pending" as const) : ("active" as const),
+    since: r.created_at,
+  }));
+}
+
+/** Leave an org as a learner (or decline its invite). The decision log it already holds stays with that org. */
+export async function leaveOrg(db: D1Database, userId: string, membershipId: string) {
+  const m = await db
+    .prepare("SELECT id, org_id, status FROM memberships WHERE id = ? AND user_id = ? AND role = 'learner'")
+    .bind(membershipId, userId)
+    .first<{ id: string; org_id: string; status: string }>();
+  if (!m) throw new Forbidden("That membership isn't yours.");
+  await db.batch([
+    db.prepare("DELETE FROM memberships WHERE id = ?").bind(m.id),
+    db.prepare("DELETE FROM assignments WHERE org_id = ? AND user_id = ?").bind(m.org_id, userId),
+  ]);
+  if (m.status === "active") {
+    const who = await db.prepare("SELECT email FROM users WHERE id = ?").bind(userId).first<{ email: string }>();
+    const { learnerRemoved } = await import("@/server/api/events");
+    await learnerRemoved(db, await getEnv(), m.org_id, { id: userId, email: who?.email ?? null });
+  }
+  return { ok: true };
 }
 
 /** Saves an org's program on its main campaign (creating it if needed). */
@@ -898,6 +1073,10 @@ export type EventInput = {
   complete?: boolean;
   shift?: string;
   timing?: unknown;
+  /** Sunday's sort: the answers, scored on the server. */
+  sort?: unknown;
+  /** The org whose shift is being played. */
+  orgId?: string | null;
 };
 
 /** Shifts this person has finished (passed), in either the game or the click-through. */
@@ -909,9 +1088,57 @@ export async function finishedShifts(db: D1Database, userId: string): Promise<st
   return (rows.results ?? []).map((r) => r.shift);
 }
 
-/** Admins, partners and the owner see every shift (to set up and demo); learners take them in order. */
-export function skipsOrder(a: Access, owner: boolean): boolean {
-  return owner || a.memberships.some((m) => m.role === "partner_admin" || m.role === "org_admin");
+/**
+ * Admins of the org being played (directly, or as the MSP that owns it) and the owner see every shift, to set up and
+ * demo; learners take them in order. Only roles over that same org count: an admin of some other workspace (say, a
+ * partner workspace someone set up for themselves) doesn't skip the order in their employer's org.
+ */
+export async function skipsOrder(db: D1Database, a: Access, owner: boolean, orgId: string | null): Promise<boolean> {
+  if (owner) return true;
+  if (!orgId) return false;
+  if (a.memberships.some((m) => m.role === "org_admin" && m.org_id === orgId)) return true;
+  const org = await orgRow(db, orgId);
+  return !!org?.partner_id && partnerIds(a).includes(org.partner_id);
+}
+
+/** Every decision a run must hold before its completion counts: one per beat of that shift. Null: not decision-based. */
+export function requiredScenarios(shift: string): string[] | null {
+  if (shift === "monday") return mondayScenarios.map((s) => s.id);
+  // Monday Express (the Short Shift's cut of Monday): its five beats. The new-hire shift resolves through shiftById.
+  if (shift === EXPRESS_ID) return [...EXPRESS_SCENARIOS];
+  const def = shiftById(shift);
+  return def ? def.beats.map((b) => b.scenario.id) : null;
+}
+
+/**
+ * Is this run's completion backed by the decision log? Every required beat of the shift must have a decision under
+ * the same run, person and org. Returns the number of decisions found (the evidence pack shows it).
+ */
+export async function completionProblem(
+  db: D1Database,
+  userId: string,
+  orgId: string,
+  runId: string,
+  shift: string,
+  sort?: unknown,
+): Promise<{ problem: string | null; decisions: number }> {
+  if (shift === "sunday") {
+    const s = scoreSort(sort, SUNDAY_SORT);
+    return { problem: s.passed ? null : "The sort's answers don't add up to a pass.", decisions: s.answered };
+  }
+  const required = requiredScenarios(shift);
+  if (!required) return { problem: "Unknown shift", decisions: 0 };
+  const { results } = await db
+    .prepare(
+      "SELECT DISTINCT scenario_id FROM events WHERE user_id = ? AND org_id = ? AND run_id = ? AND kind = 'decision' AND scenario_id IS NOT NULL",
+    )
+    .bind(userId, orgId, runId)
+    .all<{ scenario_id: string }>();
+  const missing = missingDecisions(required, results.map((r) => r.scenario_id));
+  return {
+    problem: missing.length ? `This run is missing ${missing.length} of ${required.length} decisions.` : null,
+    decisions: required.length - missing.length,
+  };
 }
 
 /** Client-reported time split for a finished shift. Clamped: it's informational, never scored. */
@@ -938,9 +1165,23 @@ function cleanTiming(
 }
 
 /** Scored on the server from the scenario content: the client only says which choice it made. */
-export async function recordEvent(db: D1Database, a: Access, input: EventInput, staff = false) {
-  const orgId = homeOrg(a);
-  if (!orgId) throw new Forbidden("Not a learner in any org");
+/**
+ * Which org an event is filed under: the one named by the client (the org whose shift is being played), which must be
+ * one of the person's own active learner memberships. Without one, only an unambiguous single membership will do.
+ */
+export function eventOrg(a: Access, requested: string | null | undefined): string {
+  const mine = a.memberships.filter((m) => m.role === "learner" && m.org_id).map((m) => m.org_id as string);
+  if (requested) {
+    if (!mine.includes(requested)) throw new Forbidden("Not a learner in that org");
+    return requested;
+  }
+  if (mine.length === 1) return mine[0];
+  if (!mine.length) throw new Forbidden("Not a learner in any org");
+  throw new Forbidden("Say which org this is for (orgId)");
+}
+
+export async function recordEvent(db: D1Database, a: Access, input: EventInput, owner = false) {
+  const orgId = eventOrg(a, input.orgId);
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.runId)) throw new Forbidden("Bad run id");
   const ts = now();
   const actor = {
@@ -953,8 +1194,11 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
     const timing = cleanTiming(input.timing);
     if (!(SHIFT_IDS as readonly string[]).includes(shift) || shift === "reminder")
       throw new Forbidden("Unknown shift");
+    // A completion only counts when the same run holds a decision for every beat of the shift.
+    const backed = await completionProblem(db, a.user.id, orgId, input.runId, shift, input.sort);
+    if (backed.problem) throw new Forbidden(backed.problem);
     // Shifts unlock in order: a completion for one that isn't open yet doesn't count.
-    if (!staff) {
+    if (!(await skipsOrder(db, a, owner, orgId))) {
       const lp = await learnerProgram(db, a.user.id, orgId);
       const lock = programLock(
         shift,
@@ -978,10 +1222,12 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
       result: {
         completion: true,
         score: { raw: POINTS.complete },
+        extensions: { "https://dryruncyber.com/xapi/decisions": backed.decisions },
         ...(timing
           ? {
               duration: `PT${timing.onTask + timing.exploring}S`,
               extensions: {
+                "https://dryruncyber.com/xapi/decisions": backed.decisions,
                 "https://dryruncyber.com/xapi/on-task-seconds": timing.onTask,
                 "https://dryruncyber.com/xapi/exploring-seconds": timing.exploring,
                 "https://dryruncyber.com/xapi/finds": `${timing.finds}/${timing.findsTotal}`,
