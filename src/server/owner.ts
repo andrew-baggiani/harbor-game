@@ -1,7 +1,7 @@
 // The owner's console: every MSP and direct customer in one list, what each is worth, what needs a look,
 // and a light CRM (stage, follow-up date, notes) on top. Stripe stays the record of money; revenue here is an
 // estimate from list prices and current learner counts, labelled as such.
-import type { D1Database, Env } from "@/server/env";
+import { getEnv, type D1Database, type Env } from "@/server/env";
 import { createMagicLink, findOrCreateUser, normEmail } from "@/server/db";
 import { sendMagicLink } from "@/server/email";
 import { newId } from "@/server/crypto";
@@ -648,6 +648,12 @@ export async function removeMember(db: D1Database, key: string, membershipId: st
         .bind(m.org_id, m.user_id),
     );
   await db.batch(stmts);
+  // Webhooks (learner.removed, feeds PSA billing counts). Loaded lazily, like in addLearners.
+  if (m.role === "learner" && m.org_id) {
+    const who = await db.prepare("SELECT email FROM users WHERE id = ?").bind(m.user_id).first<{ email: string }>();
+    const { learnerRemoved } = await import("@/server/api/events");
+    await learnerRemoved(db, await getEnv(), m.org_id, { id: m.user_id, email: who?.email ?? null });
+  }
 }
 
 export async function sendSignIn(db: D1Database, env: Env, origin: string, rawEmail: string) {

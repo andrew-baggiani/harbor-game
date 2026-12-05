@@ -18,10 +18,10 @@ export async function ensureProgram(db: D1Database) {
 
 const NOT_TRACK = "shifts NOT LIKE '%track-%'";
 
-type CampaignRow = { id: string; shifts: string; due_at: number | null; pace: string | null; window_days: number | null };
+export type CampaignRow = { id: string; shifts: string; due_at: number | null; pace: string | null; window_days: number | null };
 
 /** A campaign row as a program. Campaigns from before programs (Monday only, maybe a due date) read as the default. */
-function fromRow(r: CampaignRow | null, fallback: Program): Program {
+export function fromRow(r: CampaignRow | null, fallback: Program): Program {
   if (!r || !r.pace) return r?.due_at ? cleanProgram({ ...fallback, pace: "sprint", dueAt: r.due_at }) : fallback;
   let shifts: string[] = [];
   try {

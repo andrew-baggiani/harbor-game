@@ -4,7 +4,7 @@ import { api, type Me, type Membership, type PartnerOrg } from "@/site/portal-ap
 import { PartnerHome, type PartnerSection } from "@/portal/Partner";
 import { OrgView, type OrgTab } from "@/portal/Org";
 import { LearnerHome, Setup } from "@/portal/Learner";
-import { Avatar, Building, Home, Hud, MiniRing, Out, Palette, Play, Shield, ToastHost, Menu, btn, Users, Trophy, Calendar, Gear } from "@/portal/ui";
+import { Avatar, Building, Home, Hud, MiniRing, Out, Palette, Play, Shield, ToastHost, Menu, btn, Users, Trophy, Calendar, Gear, Bolt } from "@/portal/ui";
 
 export const Route = createFileRoute("/portal")({
   head: () => ({
@@ -262,6 +262,7 @@ function SideNav({
             <NavItem icon={<Shield />} label="Evidence" current={view.kind === "partner" && view.section === "evidence"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "evidence" })} />
             <NavItem icon={<Calendar />} label="Default program" current={view.kind === "partner" && view.section === "program"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "program" })} />
             <NavItem icon={<Palette />} label="Brand and billing" current={view.kind === "partner" && view.section === "settings"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "settings" })} />
+            <NavItem icon={<Bolt />} label="API & webhooks" current={view.kind === "partner" && view.section === "integrations"} onClick={() => go({ kind: "partner", id: partner.partnerId as string, section: "integrations" })} />
 
             <div className="mt-7 px-3">
               <h2>

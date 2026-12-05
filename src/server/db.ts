@@ -1,6 +1,6 @@
 // All portal data access goes through here. Every tenant-owned read or write takes the caller's
 // access context and checks it against the org or partner before touching the row.
-import type { D1Database } from "@/server/env";
+import { getEnv, type D1Database } from "@/server/env";
 import { newId, newToken, sha256 } from "@/server/crypto";
 import {
   partnerPaid,
@@ -670,6 +670,11 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
         .bind(newId("as_"), orgId, campaign.id, u.id, now(), now())
         .run();
     }
+  }
+  // Webhooks (learner.enrolled, feeds PSA billing counts). Loaded lazily: the API modules import this file.
+  if (added.length) {
+    const { learnersEnrolled } = await import("@/server/api/events");
+    await learnersEnrolled(db, await getEnv(), orgId, added);
   }
   return { added, already };
 }

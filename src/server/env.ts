@@ -30,6 +30,10 @@ export type Env = {
   ELEVENLABS_API_KEY?: string;
   /** "off" turns off instant approval of partner applications from business emails (everyone waits for a hand review). */
   PILOT_AUTO_APPROVE?: string;
+  /** Optional: 32 random bytes, base64. Encrypts webhook signing secrets at rest (src/server/api/webhooks.ts). Worker secret. */
+  WEBHOOK_SECRETS_KEY?: string;
+  /** Local development only ("1"): lets webhooks point at a receiver on 127.0.0.1. Never set in production. */
+  DRC_DEV_LOCAL_WEBHOOKS?: string;
 };
 
 export async function getEnv(): Promise<Env> {

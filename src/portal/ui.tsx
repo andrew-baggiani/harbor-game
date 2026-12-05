@@ -333,7 +333,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
  * A button that asks once before doing something that emails people. First click arms it; the second sends.
  * Escape or a few seconds of nothing puts it back.
  */
-export function ConfirmButton({ children, confirm, onConfirm, className }: { children: ReactNode; confirm: string; onConfirm: () => Promise<void> | void; className: string }) {
+export function ConfirmButton({ children, confirm, onConfirm, className, busyLabel = "Sending…" }: { children: ReactNode; confirm: string; onConfirm: () => Promise<void> | void; className: string; busyLabel?: string }) {
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -369,7 +369,7 @@ export function ConfirmButton({ children, confirm, onConfirm, className }: { chi
           }
         }}
       >
-        <Check size={16} /> {busy ? "Sending…" : confirm}
+        <Check size={16} /> {busy ? busyLabel : confirm}
       </button>
       <button type="button" className={btn.quiet} onClick={() => setArmed(false)}>
         Cancel

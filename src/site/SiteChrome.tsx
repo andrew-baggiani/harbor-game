@@ -137,6 +137,7 @@ const FOOTER: [string, [string, string][]][] = [
     "Resources",
     [
       ["AI security guide", "/ai-security"],
+      ["Developers and API", "/developers"],
       ["Privacy", "/privacy"],
       ["Terms", "/terms"],
     ],
