@@ -415,7 +415,7 @@ export function ActivityFeed({ scope, showOrg, onOpenOrg, limit = 8 }: { scope: 
   }, [items]);
 
   return (
-    <Panel as="aside" className="xl:sticky xl:top-8">
+    <Panel as="aside" className="xl:!sticky xl:top-8">
       <PanelHead title="Live activity" action={<LiveDot label="Live" />} />
       {!items ? (
         <div className="mt-5 space-y-3">

@@ -303,7 +303,7 @@ function SideNav({
               [
                 ["people", "People", <Users key="i" />],
                 ["leaderboard", "Leaderboard", <Trophy key="i" />],
-                ["plan", "Training plan", <Calendar key="i" />],
+                ["plan", "Training program", <Calendar key="i" />],
                 ["settings", "Settings", <Gear key="i" />],
               ] as const
             ).map(([t, label, icon]) => (
