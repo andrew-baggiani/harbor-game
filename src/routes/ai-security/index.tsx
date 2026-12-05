@@ -1,3 +1,4 @@
+import { FitType } from "@/site/FitType";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Arrow, btn } from "@/portal/ui";
@@ -71,7 +72,18 @@ function Guide() {
                 <Stamp />
                 <span className="hud text-[13px] text-site-dim">Free · Vendor-neutral · No sign-up</span>
               </div>
-              <h1 className="display mt-6 max-w-[16ch] text-[clamp(2.6rem,6.2vw,5rem)]">{TITLE}</h1>
+              <div className="mt-6 max-w-[640px]">
+                <FitType
+                  as="h1"
+                  id="guide-title"
+                  label={TITLE}
+                  lines={[
+                    ["The MSP", 5.74],
+                    ["field manual", 9.4923],
+                    ["for AI security", 11.0491],
+                  ]}
+                />
+              </div>
               <p className="mt-6 max-w-[44rem] text-[clamp(1.1rem,1.6vw,1.3rem)] leading-relaxed text-site-mist">
                 Your clients' staff will use AI you didn't pick. This is the practical playbook for what an MSP can still control: the tools and what they
                 do with data, the switches in each console, the threats AI brings, and the extra rules for regulated clients. With working tools, not just

@@ -1,3 +1,4 @@
+import { FitType } from "@/site/FitType";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Back, Check, Copy, Download, MiniRing, Pill, Plus, ToastHost, btn, field, useToast } from "@/portal/ui";
@@ -158,13 +159,15 @@ function Builder() {
             <Back size={16} /> The MSP field guide to securing AI
           </a>
           <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
-            <div className="max-w-[44rem]">
+            <div className="w-full min-w-0 max-w-[44rem]">
               <div className="flex flex-wrap gap-2">
                 <Pill tone="mint">Free</Pill>
                 <Pill tone="dim">No sign-up</Pill>
                 <Pill tone="dim">Nothing leaves your browser</Pill>
               </div>
-              <h1 className="display mt-4 text-[clamp(2.2rem,4.8vw,3.6rem)]">AI usage policy builder</h1>
+              <div className="mt-5 max-w-[560px]">
+                <FitType as="h1" id="builder-title" label="AI usage policy builder" lines={[["AI usage", 6.0531], ["policy builder", 10.5003]]} />
+              </div>
               <p className="mt-4 text-lg leading-relaxed text-site-mist">
                 A branded AI acceptable use policy and a one-page summary for staff, for a client or for your own MSP. It checks your choices as you go,
                 including whether patient data is only allowed in tools that offer a BAA.

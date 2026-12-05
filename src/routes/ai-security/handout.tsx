@@ -60,7 +60,8 @@ function Handout() {
   return (
     <KitPage
       current="/ai-security/handout"
-      title="AI rules for staff, on one page"
+      title="AI rules for staff"
+      fit={[["AI rules", 5.8317], ["for staff", 6.9764]]}
       lede={<p>Fill in the client's approved and blocked tools, print it, and put it on every desk and in the onboarding pack. It fits on one letter or A4 page.</p>}
     >
       <div className="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
