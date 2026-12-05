@@ -366,24 +366,252 @@ html:has(.site) { scroll-behavior: smooth; }
   text-transform: uppercase;
   color: var(--color-site-paper);
 }
-.site .fit-head > span {
+.site .fit-head .fl {
   display: block;
   white-space: nowrap;
   font-size: calc(100cqw / var(--w) * 0.978);
   animation: fit-rise 0.8s cubic-bezier(0.2, 0.75, 0.2, 1) both;
   animation-delay: calc(var(--i) * 85ms + 60ms);
 }
-.site .fit-head > span:last-child { line-height: 0.8; margin-top: 0.02em; }
+.site .fit-head .fl:last-child { line-height: 0.8; margin-top: 0.02em; }
 /* The closing block starts big instead of ending big, and only animates once it's on screen. */
-.site .fit-close > span:last-child { line-height: 0.84; margin-top: 0; }
-.site .fit-close > span:first-child { line-height: 0.8; margin-bottom: 0.03em; }
-.site .fit-still > span { animation: none; }
+.site .fit-close .fl:last-child { line-height: 0.84; margin-top: 0; }
+.site .fit-close .fl:first-child { line-height: 0.8; margin-bottom: 0.03em; }
+.site .fit-still .fl, .site .fit-depth .fl { animation: none; }
 @keyframes fit-rise {
   from { opacity: 0; transform: translateY(0.35em); clip-path: inset(0 0 100% 0); }
   to { opacity: 1; transform: none; clip-path: inset(-20% -20% -20% -20%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site .fit-head > span { animation: none; }
+  .site .fit-head .fl { animation: none; }
+}
+
+/* 3D type: the same lines stacked as thin layers in a preserve-3d rig. Tilting the rig (--rx/--ry, set from the
+   pointer or the phone's tilt) shows a violet extruded side; the face carries a light sheen that follows (--sx). */
+.site .fit-depth { perspective: 1200px; perspective-origin: 40% 45%; }
+.site .fd-rig {
+  display: block;
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  will-change: transform;
+}
+.site .fd-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform: translateZ(calc(var(--z) * -3.4px));
+  color: color-mix(in oklab, #a45cff calc(100% - var(--z) * 10%), #0d0820);
+  user-select: none;
+  pointer-events: none;
+}
+.site .fd-layer:first-child { text-shadow: 0 30px 60px rgb(0 0 0 / 0.55); }
+.site .fd-face {
+  display: block;
+  position: relative;
+  transform: translateZ(0.5px);
+  color: var(--color-site-paper);
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .site .fd-face {
+    background-image: linear-gradient(100deg, #f0eff6 0%, #f0eff6 40%, #ffffff 47.5%, #ffffff 52.5%, #f0eff6 60%, #f0eff6 100%);
+    background-size: 400% 100%;
+    background-position: calc(var(--sx, 0.5) * 100%) 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+/* Letters assemble along Archivo's width axis, narrow to wide, one after another. */
+.site .fit-assemble .ch { animation: ch-in 1.05s cubic-bezier(0.2, 0.75, 0.15, 1) both; animation-delay: calc(var(--c) * 24ms + 60ms); }
+@keyframes ch-in {
+  0% { font-stretch: 62%; opacity: 0; }
+  30% { opacity: 1; }
+  100% { font-stretch: 125%; opacity: 1; }
+}
+html.fit-armed .site .fit-wait:not(.is-in) .ch { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .site .fit-assemble .ch { animation: none; }
+  /* calm static fallback: a fixed, gentle angle so the type still reads as 3D */
+  .site .fd-rig { transform: rotateX(5deg) rotateY(-7deg); will-change: auto; }
+}
+
+/* ---- The hero's night tower (WebGL, see site/night/tower-gl.ts). It sits behind the copy and runs up under the
+   transparent nav; it fades into the page at the bottom. Before it loads (or without WebGL) the CSS glow shows. */
+.site .tw-stage {
+  position: absolute;
+  inset: -96px 0 0 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 74%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 74%, transparent 100%);
+}
+.site .tw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.8s ease; }
+.site .tw-stage.is-ready .tw-canvas { opacity: 1; }
+/* keeps the headline column at full contrast over the lit windows */
+.site .tw-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(16 19 25 / 0.86) 0%, rgb(16 19 25 / 0.7) 30%, rgb(16 19 25 / 0.2) 50%, rgb(16 19 25 / 0) 62%),
+    linear-gradient(180deg, rgb(16 19 25 / 0.35) 0, rgb(16 19 25 / 0) 160px);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.site .tw-stage.is-ready .tw-scrim { opacity: 1; }
+@media (max-width: 1023px) {
+  .site .tw-scrim {
+    background: linear-gradient(180deg, rgb(16 19 25 / 0.2) 0%, rgb(16 19 25 / 0.62) 30%, rgb(16 19 25 / 0.8) 60%, rgb(16 19 25 / 0.9) 100%);
+  }
+}
+.site .tw-tags { position: absolute; inset: 0; }
+.hero-glow::after { transition: opacity 1.2s ease; }
+.hero-night:has(.tw-stage.is-ready)::after { opacity: 0; }
+
+/* Story tags pinned to a window: brackets lock on, a leader runs out, a HUD chip says what happened. */
+.site .tw-tag { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.45s ease; --c: #e8c48a; will-change: transform; }
+.site .tw-tag[data-tone="mint"] { --c: var(--color-site-mint); }
+.site .tw-tag[data-tone="red"] { --c: var(--color-site-alarm); }
+.site .tw-tag.is-on { opacity: 1; }
+.site .tw-lock {
+  position: absolute;
+  left: calc(var(--ww) / -2 - 6px);
+  top: calc(var(--wh) / -2 - 6px);
+  width: calc(var(--ww) + 12px);
+  height: calc(var(--wh) + 12px);
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform: scale(2.2);
+}
+.site .tw-tag.is-on .tw-lock { transform: scale(1); }
+.site .tw-tag.is-hit .tw-lock { animation: tw-hit 0.5s ease; }
+@keyframes tw-hit { 40% { transform: scale(1.45); } }
+.site .tw-lock::before,
+.site .tw-lock::after { content: ""; position: absolute; width: 9px; height: 9px; transition: border-color 0.3s; }
+.site .tw-lock::before { left: 0; top: 0; border-left: 2px solid var(--c); border-top: 2px solid var(--c); }
+.site .tw-lock::after { right: 0; bottom: 0; border-right: 2px solid var(--c); border-bottom: 2px solid var(--c); }
+.site .tw-line {
+  position: absolute;
+  left: calc(var(--ww) / 2 + 6px);
+  top: -1px;
+  width: 26px;
+  height: 1px;
+  background: var(--c);
+  transform-origin: 0 50%;
+  transform: rotate(-42deg) scaleX(0);
+  transition: transform 0.35s ease 0.15s, background-color 0.3s;
+}
+.site .tw-tag.is-on .tw-line { transform: rotate(-42deg) scaleX(1); }
+.site .tw-chip {
+  position: absolute;
+  left: calc(var(--ww) / 2 + 25px);
+  top: -40px;
+  width: max-content;
+  max-width: 250px;
+  padding: 6px 11px 7px 10px;
+  border-left: 3px solid var(--c);
+  background: rgb(9 10 16 / 0.82);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px -10px rgb(0 0 0 / 0.8);
+  font-family: var(--font-game);
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.35s ease 0.3s, transform 0.35s ease 0.3s, border-color 0.3s;
+}
+.site .tw-tag.is-on .tw-chip { opacity: 1; transform: none; }
+.site .tw-k { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: var(--c); }
+.site .tw-t { display: block; margin-top: 1px; font-size: 14px; font-weight: 600; letter-spacing: 0.07em; line-height: 1.2; color: var(--color-site-paper); }
+.site .tw-tag[data-side="l"] .tw-line { left: auto; right: calc(var(--ww) / 2 + 6px); transform-origin: 100% 50%; transform: rotate(42deg) scaleX(0); }
+.site .tw-tag[data-side="l"].is-on .tw-line { transform: rotate(42deg) scaleX(1); }
+.site .tw-tag[data-side="l"] .tw-chip { left: auto; right: calc(var(--ww) / 2 + 25px); border-left: 0; border-right: 3px solid var(--c); text-align: right; transform: translateX(6px); }
+.site .tw-tag[data-side="l"].is-on .tw-chip { transform: none; }
+/* below the window when there's no room above */
+.site .tw-tag[data-v="d"] .tw-chip { top: 12px; }
+.site .tw-tag[data-v="d"] .tw-line { top: 0; transform: rotate(42deg) scaleX(0); }
+.site .tw-tag[data-v="d"].is-on .tw-line { transform: rotate(42deg) scaleX(1); }
+.site .tw-tag[data-v="d"][data-side="l"] .tw-line { transform: rotate(-42deg) scaleX(0); }
+.site .tw-tag[data-v="d"][data-side="l"].is-on .tw-line { transform: rotate(-42deg) scaleX(1); }
+
+/* Hero pointer companion: the logo's brackets trail the cursor and lock onto whatever you can click. */
+.site .reticle {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  --c: rgb(196 165 116 / 0.9);
+}
+.site .reticle.is-on { opacity: 1; }
+.site .reticle.is-locked { --c: var(--color-site-mint); }
+.site .reticle::before,
+.site .reticle::after { content: ""; position: absolute; width: 8px; height: 8px; transition: border-color 0.2s, width 0.25s, height 0.25s; }
+.site .reticle::before { left: 0; top: 0; border-left: 2px solid var(--c); border-top: 2px solid var(--c); }
+.site .reticle::after { right: 0; bottom: 0; border-right: 2px solid var(--c); border-bottom: 2px solid var(--c); }
+.site .reticle.is-locked::before,
+.site .reticle.is-locked::after { width: 14px; height: 14px; }
+
+/* The elevator readout in the header: amber digits that roll with the direction of travel. */
+.site .floor-ind {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 10px 0 8px;
+  border-radius: 9px;
+  background: rgb(6 7 11 / 0.7);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 2px 8px rgb(0 0 0 / 0.6);
+  font-family: var(--font-game);
+  color: #e8c48a;
+}
+.site .floor-arrows { display: grid; gap: 3px; }
+.site .floor-arrows svg { width: 8px; height: 6px; fill: rgb(232 196 138 / 0.18); transition: fill 0.2s; }
+.site .floor-ind[data-dir="up"] .fa-up,
+.site .floor-ind[data-dir="down"] .fa-down { fill: #f0d29b; filter: drop-shadow(0 0 4px rgb(240 210 155 / 0.8)); }
+.site .floor-num { position: relative; display: block; width: 2.1ch; height: 24px; overflow: hidden; text-align: center; font-size: 22px; font-weight: 700; line-height: 24px; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px rgb(240 200 130 / 0.55); }
+.site .floor-digit { display: block; }
+.site .floor-digit[data-dir="down"] { animation: floor-down 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.site .floor-digit[data-dir="up"] { animation: floor-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes floor-down { from { transform: translateY(-100%); opacity: 0.2; } }
+@keyframes floor-up { from { transform: translateY(100%); opacity: 0.2; } }
+@media (max-width: 639px) {
+  .site .floor-ind { height: 30px; padding: 0 8px 0 7px; gap: 5px; }
+  .site .floor-num { font-size: 19px; height: 22px; line-height: 22px; }
+}
+@media (max-width: 359px) { .site .floor-ind { display: none; } }
+
+/* The close: headlights from the street sweep across the ceiling now and then. Transform-only, GPU-cheap. */
+.site .close-night::before {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  z-index: -1;
+  background:
+    linear-gradient(100deg, transparent 45.5%, rgb(232 196 138 / 0.08) 47.5%, rgb(240 214 170 / 0.13) 48.4%, rgb(232 196 138 / 0.05) 49.4%, transparent 51%),
+    linear-gradient(100deg, transparent 53%, rgb(164 92 255 / 0.08) 54.5%, transparent 56.5%);
+  transform: translateX(-45%);
+  animation: headlights 13s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+  pointer-events: none;
+}
+@keyframes headlights {
+  0%, 18% { transform: translateX(-45%) skewX(-8deg); opacity: 0; }
+  24% { opacity: 1; }
+  52% { transform: translateX(45%) skewX(8deg); opacity: 1; }
+  58%, 100% { transform: translateX(45%) skewX(8deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .site .close-night::before { animation: none; opacity: 0; } }
+
+/* Moving between pages is an elevator: the new floor opens from the middle, like the doors. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: 0.38s ease both vt-dim; }
+::view-transition-new(root) { animation: 0.62s cubic-bezier(0.3, 0.7, 0.2, 1) both vt-doors; }
+@keyframes vt-dim { to { filter: brightness(0.35); } }
+@keyframes vt-doors { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 
 /* Reading text never ends on a lone word; short headings balance their lines. */

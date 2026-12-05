@@ -1,4 +1,5 @@
 import { NoWidows } from "@/site/NoWidows";
+import { FloorIndicator } from "@/site/night/FloorIndicator";
 import { useEffect, useState } from "react";
 
 export const CONTACT = "mailto:hello@dryruncyber.com?subject=Dry%20Run%20Cyber%20access";
@@ -35,13 +36,16 @@ export function SiteNav() {
       }`}
     >
       <header className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-6 py-3.5 md:px-10 md:py-5">
-        <a href="/" aria-label="Dry Run Cyber home" className="shrink-0">
-          <img
-            src="/brand/logo-horizontal.svg"
-            alt="Dry Run Cyber"
-            className="h-8 w-auto sm:h-10 md:h-12"
-          />
-        </a>
+        <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+          <a href="/" aria-label="Dry Run Cyber home" className="shrink-0">
+            <img
+              src="/brand/logo-horizontal.svg"
+              alt="Dry Run Cyber"
+              className="h-8 w-auto sm:h-10 md:h-12"
+            />
+          </a>
+          <FloorIndicator />
+        </div>
         <nav
           aria-label="Primary"
           className="flex items-center gap-3 whitespace-nowrap text-[15px] text-site-mist sm:gap-7"
