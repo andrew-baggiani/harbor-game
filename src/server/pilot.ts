@@ -45,12 +45,24 @@ export async function ensurePilot(db: D1Database) {
 }
 
 /** Unconfirmed instant approvals allowed at once. Past this, applications wait for the owner like personal emails. */
-const MAX_UNCONFIRMED = 10;
+const MAX_UNCONFIRMED = 5;
+/** Instant approvals allowed across everyone in one hour. Past this, applications wait for the owner. */
+export const AUTO_APPROVALS_PER_HOUR = 3;
 
 /** Founding spots go to MSPs the owner has confirmed; an instant approval holds a place until then. */
 export async function foundingSpotsLeft(db: D1Database): Promise<number> {
   await ensurePilot(db);
   const row = await db.prepare("SELECT COUNT(*) AS n FROM founding_partners").first<{ n: number }>();
+  return Math.max(0, PLAN.foundingPartnerSpots - (row?.n ?? 0));
+}
+
+/**
+ * The public counter on the partners page: only places the owner has confirmed (or approved by hand) are taken.
+ * Instant approvals the owner hasn't vetted yet don't move it, so nobody can run it down with made-up applications.
+ */
+export async function publicSpotsLeft(db: D1Database): Promise<number> {
+  await ensurePilot(db);
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM founding_partners WHERE vetted_at IS NOT NULL").first<{ n: number }>();
   return Math.max(0, PLAN.foundingPartnerSpots - (row?.n ?? 0));
 }
 

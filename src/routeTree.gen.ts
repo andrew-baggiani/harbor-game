@@ -44,6 +44,7 @@ import { Route as ApiActivityRouteImport } from './routes/api/activity'
 import { Route as ApiBillingRouteImport } from './routes/api/billing'
 import { Route as ApiBrandRouteImport } from './routes/api/brand'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiConfirmRouteImport } from './routes/api/confirm'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiEvidenceRouteImport } from './routes/api/evidence'
 import { Route as ApiExportRouteImport } from './routes/api/export'
@@ -253,6 +254,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiConfirmRoute = ApiConfirmRouteImport.update({
+  id: '/api/confirm',
+  path: '/api/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiEventsRoute = ApiEventsRouteImport.update({
   id: '/api/events',
   path: '/api/events',
@@ -454,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/confirm': typeof ApiConfirmRoute
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
@@ -522,6 +529,7 @@ export interface FileRoutesByTo {
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/confirm': typeof ApiConfirmRoute
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
@@ -593,6 +601,7 @@ export interface FileRoutesById {
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/confirm': typeof ApiConfirmRoute
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
@@ -665,6 +674,7 @@ export interface FileRouteTypes {
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
+    | '/api/confirm'
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
@@ -733,6 +743,7 @@ export interface FileRouteTypes {
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
+    | '/api/confirm'
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
@@ -803,6 +814,7 @@ export interface FileRouteTypes {
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
+    | '/api/confirm'
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
@@ -874,6 +886,7 @@ export interface RootRouteChildren {
   ApiBillingRoute: typeof ApiBillingRoute
   ApiBrandRoute: typeof ApiBrandRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiConfirmRoute: typeof ApiConfirmRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiEvidenceRoute: typeof ApiEvidenceRoute
   ApiExportRoute: typeof ApiExportRoute
@@ -1151,6 +1164,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/confirm': {
+      id: '/api/confirm'
+      path: '/api/confirm'
+      fullPath: '/api/confirm'
+      preLoaderRoute: typeof ApiConfirmRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/events': {
@@ -1447,6 +1467,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBillingRoute: ApiBillingRoute,
   ApiBrandRoute: ApiBrandRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiConfirmRoute: ApiConfirmRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiEvidenceRoute: ApiEvidenceRoute,
   ApiExportRoute: ApiExportRoute,

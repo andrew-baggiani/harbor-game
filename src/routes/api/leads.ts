@@ -10,10 +10,10 @@ import {
   listLeads,
   setLeadStatus,
   startLeadTrial,
-  startSelfTrial,
   type LeadKind,
 } from "@/server/leads";
 import { bad, json, readJson } from "@/server/http";
+import { take } from "@/server/ratelimit";
 
 const KINDS: LeadKind[] = ["waitlist", "demo", "partner", "trial"];
 
@@ -55,14 +55,13 @@ export const Route = createFileRoute("/api/leads")({
           if (!KINDS.includes(kind)) return bad("Pick waitlist, demo or partner.");
           const email = normEmail(String(body.email ?? ""));
           if (!email) return bad("Enter a valid work email.");
+          // Every public sign-up sends at least one email: an overall hourly cap keeps the form from being a mail cannon.
+          const wait = await take(ctx.db, [{ key: "leads:all", limit: 60, seconds: 3600 }]);
+          if (wait !== null) return bad("We're getting a lot of sign-ups right now. Try again in a little while, or email hello@dryruncyber.com.", 429);
           const out = await addLead(ctx.db, ctx.env, request, { ...body, kind, email });
           if ("error" in out) return bad(out.error, out.status);
-          if (kind === "trial" && out.leadId) {
-            const trial = await startSelfTrial(ctx.db, ctx.env, origin, out.leadId, email);
-            if ("error" in trial) return bad(String(trial.error), 500);
-            return json({ ok: true, emailed: trial.emailed, existing: trial.existing });
-          }
-          return json({ ok: true, approved: !!out.approved });
+          // The same answer whether or not the email already has an account: nothing to learn from it.
+          return json({ ok: true, confirm: !!out.confirm });
         }),
     },
   },
