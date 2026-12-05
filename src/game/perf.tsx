@@ -156,6 +156,47 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
           return `${(p as unknown as { name: string }).name}#${(h >>> 0).toString(36)}`;
         }),
       lights: () => visibleLights(scene),
+      // Where named objects are: world bounds, position and rotation, for checking pivots and animations numerically.
+      // Instanced things (paper sheets): each instance's position and up axis, to check they settle and stay still.
+      inst: (re: string) => {
+        const rx = new RegExp(re);
+        const out: number[][][] = [];
+        const m = new THREE.Matrix4();
+        const p = new THREE.Vector3();
+        const q = new THREE.Quaternion();
+        const s = new THREE.Vector3();
+        const n = new THREE.Vector3();
+        scene.traverse((o) => {
+          const im = o as THREE.InstancedMesh;
+          if (!im.isInstancedMesh || !rx.test(o.name)) return;
+          const list: number[][] = [];
+          for (let i = 0; i < im.count; i++) {
+            im.getMatrixAt(i, m);
+            m.decompose(p, q, s);
+            n.set(0, 0, 1).applyQuaternion(q);
+            list.push([...p.toArray(), ...n.toArray()].map((v) => +v.toFixed(4)));
+          }
+          out.push(list);
+        });
+        return out;
+      },
+      box: (re: string) => {
+        const rx = new RegExp(re);
+        const out: unknown[] = [];
+        const b = new THREE.Box3();
+        const p = new THREE.Vector3();
+        const q = new THREE.Quaternion();
+        scene.traverse((o) => {
+          if (!rx.test(o.name)) return;
+          o.updateWorldMatrix(true, true);
+          b.setFromObject(o);
+          o.getWorldPosition(p);
+          o.getWorldQuaternion(q);
+          const r = (v: number) => +v.toFixed(3);
+          out.push({ name: o.name, visible: o.visible, min: b.min.toArray().map(r), max: b.max.toArray().map(r), pos: p.toArray().map(r), quat: q.toArray().map(r) });
+        });
+        return out;
+      },
       // What's under a screen point (normalised -1..1): nearest visible meshes, for tracking down stray geometry.
       pick: (nx: number, ny: number) => {
         const rc = new THREE.Raycaster();

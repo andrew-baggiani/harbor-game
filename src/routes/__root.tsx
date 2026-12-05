@@ -1,5 +1,4 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
-import { AuthProvider } from "@/lib/auth/provider";
 import { Shell } from "@/components/shell";
 import { NotFound } from "@/site/NotFound";
 import appCss from "../styles.css?url";
@@ -36,11 +35,9 @@ export const Route = createRootRoute({
         <HeadContent />
       </head>
       <body>
-        <AuthProvider>
-          <Shell>
-            <Outlet />
-          </Shell>
-        </AuthProvider>
+        <Shell>
+          <Outlet />
+        </Shell>
         <Scripts />
       </body>
     </html>

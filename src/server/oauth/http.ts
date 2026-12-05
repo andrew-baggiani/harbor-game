@@ -8,6 +8,7 @@ import { getDb, getEnv } from "@/server/env";
 import { sha256 } from "@/server/crypto";
 import { audit } from "@/server/audit";
 import { rateLimit } from "@/server/api/store";
+import { take } from "@/server/ratelimit";
 import {
   ACCESS_TTL_SECONDS,
   authorizationServerMetadata,
@@ -58,6 +59,13 @@ export async function register(request: Request): Promise<Response> {
   const ip = await ipKey(request);
   const rl = await rateLimit(db, `oauth_reg:${ip}`, Date.now(), 20);
   if (!rl.allowed) return oauthError("invalid_request", "Too many registrations from here. Try again in a minute.", 429, { "retry-after": "60" });
+  // On top of the per-minute burst: a daily cap per network and an hourly cap overall, so client rows can't be
+  // mass-created (unused ones are pruned after a day, but they still cost writes and storage until then).
+  const wait = await take(db, [
+    { key: `oauth:reg:day:${ip}`, limit: 200, seconds: 86400 },
+    { key: "oauth:reg:all", limit: 2000, seconds: 3600 },
+  ]);
+  if (wait !== null) return oauthError("invalid_request", "Too many client registrations right now. Try again later.", 429, { "retry-after": String(wait) });
   const text = await request.text();
   if (text.length > 16 * 1024) return oauthError("invalid_client_metadata", "Client metadata is too large.");
   let body: unknown;

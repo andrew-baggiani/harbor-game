@@ -650,6 +650,7 @@ function People({
                     <div className="truncate text-[13px] text-site-dim">
                       {p.email}
                       {adminIds.has(p.userId) ? <span className="ml-1.5 rounded bg-white/[0.07] px-1.5 py-px text-[11px] font-semibold text-site-mist">Admin</span> : null}
+                      {p.pending ? <span className="ml-2 text-site-mist">· Invited, hasn't accepted yet</span> : null}
                     </div>
                   </div>
                 </div>

@@ -105,6 +105,61 @@ function byName(root: THREE.Object3D, name: string): THREE.Object3D | undefined 
   return m.get(name) ?? undefined;
 }
 
+type Hinge = { node: THREE.Object3D; restPos: THREE.Vector3; restQuat: THREE.Quaternion; minX: number; maxX: number; minZ: number; maxZ: number; deg: number };
+const _hq = new THREE.Quaternion();
+const _hv = new THREE.Vector3();
+const _hy = new THREE.Vector3(0, 1, 0);
+const _hm = new THREE.Matrix4();
+const _hb = new THREE.Box3();
+
+/**
+ * A swing leaf (door, gate flap) whose node origin sits in the middle of the panel. Rotating the node itself turned
+ * the panel about its centre, so it floated in the middle of the opening. Measure the panel in its own space once, so
+ * it can swing about its hinge edge instead.
+ */
+function hingeOf(node: THREE.Object3D, deg: number): Hinge {
+  node.updateWorldMatrix(true, true);
+  const inv = _hm.copy(node.matrixWorld).invert();
+  const box = new THREE.Box3();
+  node.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const m = new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld);
+    box.union(_hb.copy(mesh.geometry.boundingBox!).applyMatrix4(m));
+  });
+  return { node, restPos: node.position.clone(), restQuat: node.quaternion.clone(), minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z, deg };
+}
+
+/**
+ * Swing a leaf open by t (0..1). The hinge is the leaf's outer edge (min x for a positive open angle, max x for a
+ * negative one, as the models' open_deg says), at the corner on the side it swings toward, so the open leaf folds back
+ * beside its frame instead of cutting into it. dir 1 swings the way the model says (-z), -1 the other way.
+ */
+function swing(h: Hinge, t: number, dir = 1, inset = 0.004) {
+  const node = h.node;
+  const sx = node.scale.x || 1;
+  const sz = node.scale.z || 1;
+  const pad = inset / sx;
+  const hx = h.deg >= 0 ? h.minX + pad : h.maxX - pad;
+  const hz = dir >= 0 ? h.minZ : h.maxZ;
+  const angle = THREE.MathUtils.degToRad(Math.abs(h.deg)) * t * (h.deg >= 0 ? 1 : -1) * (dir >= 0 ? 1 : -1);
+  // Where the hinge is in the parent's space at rest; the leaf turns about it.
+  _hv.set(hx * sx, 0, hz * sz).applyQuaternion(h.restQuat);
+  const px = h.restPos.x + _hv.x;
+  const py = h.restPos.y + _hv.y;
+  const pz = h.restPos.z + _hv.z;
+  _hq.setFromAxisAngle(_hy, angle);
+  node.quaternion.copy(h.restQuat).premultiply(_hq);
+  _hv.set(hx * sx, 0, hz * sz).applyQuaternion(node.quaternion);
+  node.position.set(px - _hv.x, py - _hv.y, pz - _hv.z);
+}
+
+function smoothstep01(t: number) {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+}
+
 export function sceneryReady() {
   return ready;
 }
@@ -189,8 +244,15 @@ export function cameraReach(fx: number, fy: number, fz: number, tx: number, ty: 
       if (hit) best = Math.min(best, _rayO.distanceTo(hit.point.applyMatrix4(entry.mesh.matrixWorld)));
     }
   }
+  // The lobby's street front is glass with no collider, so from deep in the lobby the camera backed out through it
+  // and a mullion filled half the frame. Keep it inside once there's room (near the doors it may still look through).
+  if (fy < 5 && fx > -10.7 && fx < 10.7 && fz < LOBBY_GLASS_Z && fz > -17.6 && _rayD.z > 1e-3) {
+    const toGlass = (LOBBY_GLASS_Z - 0.12 - fz) / _rayD.z;
+    if (toGlass < len && toGlass > 1.6) best = Math.min(best, toGlass);
+  }
   return best;
 }
+const LOBBY_GLASS_Z = -0.8;
 
 /** casts: whether this model's meshes throw moonlight shadows. Interiors don't need to: the street only sees people, cars and props. */
 function prepare(root: THREE.Object3D, casts = true) {
@@ -566,17 +628,12 @@ export function HarborWorld() {
   const f14Baked = useGLTFOnce(`${MODEL_BASE}harbor_f14_baked.glb`);
   const cabBaked = useGLTFOnce(`${MODEL_BASE}harbor_cab_baked.glb`);
   const beat = useHarbor((s) => s.beat);
-  const doors = useRef<{ left: THREE.Object3D | null; right: THREE.Object3D | null; openL: number; openR: number }>({
-    left: null,
-    right: null,
-    openL: 0,
-    openR: 0,
-  });
+  const doors = useRef<{ left: Hinge | null; right: Hinge | null }>({ left: null, right: null });
   const elev = useRef<THREE.Object3D[]>([]);
   const carRoot = useRef<THREE.Object3D | null>(null);
   const wheels = useRef<{ steer: boolean; bone: THREE.Object3D; rest: THREE.Quaternion }[]>([]);
   const spin = useRef(0);
-  const flaps = useRef<{ node: THREE.Object3D; lane: number; deg: number }[]>([]);
+  const flaps = useRef<{ hinge: Hinge; lane: number }[]>([]);
   const cabRoot = useRef<THREE.Object3D | null>(null);
   const f14Extra = useRef<THREE.Group>(null);
   // Only draw the floor you can see: floor 14's offices are behind solid walls from the street, and the
@@ -718,8 +775,8 @@ export function HarborWorld() {
     setWorldLive(true);
     const left = byName(block.scene, "Lobby_Door_L");
     const right = byName(block.scene, "Lobby_Door_R");
-    doors.current.left = left ?? null;
-    doors.current.right = right ?? null;
+    doors.current.left = left ? hingeOf(left, Number(left.userData.open_deg ?? 90)) : null;
+    doors.current.right = right ? hingeOf(right, Number(right.userData.open_deg ?? -90)) : null;
     elev.current = [
       "Elevator_Lobby_A_Door_L",
       "Elevator_Lobby_A_Door_R",
@@ -738,11 +795,9 @@ export function HarborWorld() {
     lobbyDetail.scene.traverse((obj) => {
       const data = obj.userData as { role?: string; lane?: number; open_deg?: number };
       if (data.role !== "turnstile") return;
-      flaps.current.push({ node: obj, lane: Number(data.lane ?? 1), deg: Number(data.open_deg ?? 90) });
+      flaps.current.push({ hinge: hingeOf(obj, Number(data.open_deg ?? 90)), lane: Number(data.lane ?? 1) });
     });
     cabRoot.current = byName(cab.scene, "Elevator_Cab") ?? cab.scene;
-    if (left && !left.userData.restQuat) left.userData.restQuat = left.quaternion.clone();
-    if (right && !right.userData.restQuat) right.userData.restQuat = right.quaternion.clone();
     showLed(block.scene, "off");
     const root = byName(car.scene, "Company_Sedan_Navy") ?? car.scene;
     carRoot.current = root;
@@ -762,7 +817,7 @@ export function HarborWorld() {
         left,
         right,
         ...elev.current,
-        ...flaps.current.map((f) => f.node),
+        ...flaps.current.map((f) => f.hinge.node),
         cabRoot.current,
         byName(props.scene, "Courier_BlankCard"),
         byName(props.scene, "Maya_Phone"),
@@ -803,20 +858,10 @@ export function HarborWorld() {
       fog.near = indoors ? 45 : 16;
       fog.far = indoors ? 160 : 92;
     }
-    const left = doors.current.left;
-    const right = doors.current.right;
-    if (left) {
-      const rest = left.userData.restQuat as THREE.Quaternion | undefined;
-      if (rest) left.quaternion.copy(rest);
-      const deg = Number(left.userData.open_deg ?? 90);
-      left.rotateY(THREE.MathUtils.degToRad(deg) * world.doorOpen);
-    }
-    if (right) {
-      const rest = right.userData.restQuat as THREE.Quaternion | undefined;
-      if (rest) right.quaternion.copy(rest);
-      const deg = Number(right.userData.open_deg ?? -90);
-      right.rotateY(THREE.MathUtils.degToRad(deg) * world.doorOpen);
-    }
+    // The doors swing on their hinges, eased in and out like a closer arm, away from whoever opened them.
+    const doorEase = smoothstep01(world.doorT);
+    if (doors.current.left) swing(doors.current.left, doorEase, world.doorDir, 0);
+    if (doors.current.right) swing(doors.current.right, doorEase, world.doorDir, 0);
     showLed(block.scene, world.reader);
 
     const at14 = world.cabY > 10;
@@ -827,11 +872,12 @@ export function HarborWorld() {
       const open = isCab || (is14 ? at14 : !at14) ? world.elevDoor : 0;
       const base = Number(door.userData.baseX ?? door.position.x);
       const slide = Number(door.userData.slide_dist ?? (door.name.endsWith("_L") ? -0.72 : 0.72));
-      door.position.x = base + slide * open;
+      // Eased like a real door operator: slow off the jamb, slow into the pocket (it moved at a constant speed and stopped dead).
+      door.position.x = base + slide * smoothstep01(open);
     }
     for (const flap of flaps.current) {
       const t = world.laneT[flap.lane - 1] ?? 0;
-      flap.node.rotation.y = THREE.MathUtils.degToRad(flap.deg) * t;
+      swing(flap.hinge, smoothstep01(t), world.laneDir[flap.lane - 1] ?? 1);
       const readerOn = t > 0.15 ? "Green" : "Off";
       for (const state of ["Off", "Red", "Green"]) {
         const led = byName(lobbyDetail.scene, `Turnstile_L${flap.lane}_Reader_LED_${state}`);

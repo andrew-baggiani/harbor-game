@@ -12,6 +12,17 @@ import http from "node:http";
 import { execFileSync } from "node:child_process";
 import { verifySignature } from "../src/server/api/core.ts";
 
+// A keep-alive connection the local Worker closed while a slow `wrangler d1 execute` ran: retry once on a fresh one.
+const rawFetch = globalThis.fetch;
+globalThis.fetch = async (...args) => {
+  try {
+    return await rawFetch(...args);
+  } catch (err) {
+    if (err?.cause?.code === "UND_ERR_SOCKET") return rawFetch(...args);
+    throw err;
+  }
+};
+
 const BASE = process.env.BASE ?? "http://127.0.0.1:8844";
 const PERSIST = process.env.PERSIST ?? "/tmp/wst-api";
 const HOOK_PORT = 9911;
@@ -25,7 +36,7 @@ function check(name, ok, detail = "") {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function sql(command) {
-  const out = execFileSync("npx", ["wrangler", "d1", "execute", "dryrun-portal", "--local", "--persist-to", PERSIST, "-c", ".output/server/wrangler.json", "--json", "--command", command], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const out = execFileSync(process.env.WRANGLER_BIN ?? "npx", [...(process.env.WRANGLER_BIN ? [] : ["wrangler"]), "d1", "execute", "dryrun-portal", "--local", "--persist-to", PERSIST, "-c", process.env.WRANGLER_CONFIG ?? ".output/server/wrangler.json", "--json", "--command", command], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   return JSON.parse(out)[0].results;
 }
 
@@ -49,9 +60,29 @@ await new Promise((r) => server.listen(HOOK_PORT, "127.0.0.1", r));
 async function signIn(email) {
   const r = await fetch(`${BASE}/api/auth/request`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
   const { devLink } = await r.json();
-  const v = await fetch(devLink.replace(/^http:\/\/localhost:8844/, BASE), { redirect: "manual" });
-  const cookie = v.headers.get("set-cookie").split(";")[0];
+  // The link's GET only shows "Sign in as …?"; the page's button POSTs the token.
+  const token = new URL(devLink).searchParams.get("token");
+  const v = await fetch(`${BASE}/api/auth/verify`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE }, body: new URLSearchParams({ token }) });
+  const cookie = v.headers.getSetCookie().find((c) => c.includes("drc_session=") && !/Max-Age=0/.test(c)).split(";")[0];
   return cookie;
+}
+
+// A completion only counts when the same run holds a decision for every beat of the shift, so play them first.
+// The shift content is TypeScript with path aliases; jiti (already in node_modules) loads it the way Vite would.
+const { createJiti } = await import("jiti");
+const jiti = createJiti(import.meta.url, { alias: { "@": new URL("../src", import.meta.url).pathname } });
+const { mondayScenarios } = await jiti.import("../src/game/scenarios.ts");
+const { shiftById } = await jiti.import("../src/content/week/index.ts");
+function choicesFor(shift) {
+  const scenarios = shift === "monday" ? mondayScenarios : shiftById(shift).beats.map((b) => b.scenario);
+  return scenarios.map((sc) => (sc.choices.find((c) => c.ok) ?? sc.choices[0]).id);
+}
+async function playShift(cookie, shift, runId) {
+  for (const choiceId of choicesFor(shift)) {
+    const d = await portal(cookie, "/api/events", { runId, choiceId });
+    if (d.status !== 200) return d;
+  }
+  return portal(cookie, "/api/events", { runId, complete: true, shift });
 }
 async function portal(cookie, path, body, extra = {}) {
   const r = await fetch(`${BASE}${path}`, {
@@ -173,7 +204,7 @@ check("event envelope: id, type, created (ISO), data", /^evt_/.test(ev.id) && ev
 const priya = await signIn("priya.nair@summitortho-qa.com");
 received.length = 0;
 for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) {
-  const r = await portal(priya, "/api/events", { runId: `run-${shift}-00001`, complete: true, shift });
+  const r = await playShift(priya, shift, `run-${shift}-00001`);
   if (r.status !== 200) check(`complete ${shift}`, false, r.text);
 }
 await sleep(2000);
@@ -183,7 +214,9 @@ check("client.completed once", types.filter((t) => t === "client.completed").len
 check("evidence.ready on completion", types.filter((t) => t === "evidence.ready").length === 1, types.join(","));
 // A Kittredge learner does Monday only.
 const dana = await signIn("dana.ruiz@kittredgefreight-qa.com");
-await portal(dana, "/api/events", { runId: "run-dana-mon-001", complete: true, shift: "monday" });
+await playShift(dana, "monday", "run-dana-mon-001");
+// A bare completion (no decisions) is refused and emits nothing.
+check("bare completion refused", (await portal(dana, "/api/events", { runId: "run-dana-bare-01", complete: true, shift: "tuesday" })).status === 403);
 
 /* ------------------------------------------------------------------ the API */
 

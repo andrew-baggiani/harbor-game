@@ -105,7 +105,7 @@ function EvidencePage() {
           <thead className="text-[11px] uppercase tracking-[0.1em] text-neutral-500">
             <tr className="border-b border-neutral-300">
               <th className="py-2 pr-3 font-semibold">Person</th>
-              <th className="py-2 pr-3 font-semibold">Shifts completed</th>
+              <th className="py-2 pr-3 font-semibold">Shifts completed (decisions in that run)</th>
               <th className="py-2 pr-3 text-right font-semibold">Minutes</th>
               <th className="py-2 pr-3 text-right font-semibold">Decisions</th>
               <th className="py-2 pr-3 text-right font-semibold">Right calls</th>
@@ -119,7 +119,18 @@ function EvidencePage() {
                   <span className="font-semibold text-neutral-900">{p.name ?? p.email}</span>
                   {p.name ? <span className="block text-neutral-500">{p.email}</span> : null}
                 </td>
-                <td className="py-2 pr-3 text-neutral-700">{p.shifts.length ? p.shifts.join(", ") : <span className="text-[#b4231a]">Not started</span>}</td>
+                <td className="py-2 pr-3 text-neutral-700">
+                  {p.shifts.length ? (
+                    p.shifts
+                      .map((name) => {
+                        const n = p.shiftDecisions?.find((d) => d.shift === name)?.decisions;
+                        return n === undefined ? name : `${name} (${n} ${n === 1 ? "decision" : "decisions"})`;
+                      })
+                      .join(", ")
+                  ) : (
+                    <span className="text-[#b4231a]">Not started</span>
+                  )}
+                </td>
                 <td className="py-2 pr-3 text-right tabular-nums">{p.minutes}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{p.decisions}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{pct(p.correct, p.decisions)}</td>
