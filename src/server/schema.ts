@@ -3,6 +3,7 @@
 //   memberships.status        'active' (default: every existing membership) or 'pending' (an invite not yet accepted)
 //   magic_links.membership_id the invite a sign-in link accepts when it's used
 //   signin_requests           sign-in links for addresses with no account yet: the user row is made only when one is used
+//   orgs.after_hours_enabled  the After Hours bonus offer, 1 (default: every existing org) or 0 (hidden by an admin)
 import type { D1Database } from "@/server/env";
 
 let ready: Promise<void> | null = null;
@@ -22,6 +23,8 @@ export function ensureSchema(db: D1Database): Promise<void> {
   ready ??= (async () => {
     await addColumn(db, "memberships", "status", "status TEXT NOT NULL DEFAULT 'active'");
     await addColumn(db, "magic_links", "membership_id", "membership_id TEXT");
+    // After Hours, the bonus missions after Monday (src/server/afterhours.ts): on unless an admin hides it.
+    await addColumn(db, "orgs", "after_hours_enabled", "after_hours_enabled INTEGER NOT NULL DEFAULT 1");
     await db
       .prepare(
         `CREATE TABLE IF NOT EXISTS signin_requests (

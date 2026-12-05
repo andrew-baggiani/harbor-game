@@ -8,7 +8,7 @@ export type Membership = {
   displayName: string | null;
 };
 export type Brand = { name: string; logo: string | null };
-export type Me = { user: { id: string; email: string } | null; learnerOrg?: string | null; learnerOrgs?: string[]; memberships?: Membership[]; canPlay?: boolean; owner?: boolean; done?: string[]; allShifts?: boolean; program?: { program: import("@/content/week/program").Program; start: number } | null; brand?: Brand | null };
+export type Me = { user: { id: string; email: string } | null; learnerOrg?: string | null; learnerOrgs?: string[]; memberships?: Membership[]; canPlay?: boolean; owner?: boolean; done?: string[]; allShifts?: boolean; program?: { program: import("@/content/week/program").Program; start: number } | null; brand?: Brand | null; nightShift?: { tier: "bronze" | "silver" | "gold" | null; missions: number; files: number } | null };
 export type Learner = {
   userId: string;
   email: string;
@@ -26,9 +26,11 @@ export type Learner = {
   time?: { onTask: number; exploring: number } | null;
   /** When their program schedule started. */
   start?: number;
+  /** After Hours bonus: the cosmetic "Night shift" tier. Never part of status, score or evidence. */
+  nightShift?: "bronze" | "silver" | "gold" | null;
 };
 export type OrgDetail = {
-  org: { id: string; name: string; domain: string | null; partnerId: string | null; leaderboardEnabled: boolean };
+  org: { id: string; name: string; domain: string | null; partnerId: string | null; leaderboardEnabled: boolean; afterHoursEnabled?: boolean };
   learners: Learner[];
   campaign: { id: string; name: string; shifts: string[]; dueAt: number | null } | null;
   scenarios: { id: string; good: number; total: number }[];

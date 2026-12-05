@@ -37,8 +37,9 @@ export function loadPlaybook(timeoutMs = 2500): Promise<Playbook> {
   }
   loading ??= Promise.race([
     fetch("/api/playbook", { credentials: "same-origin" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ playbook?: Playbook }>) : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ playbook?: Playbook; afterHours?: boolean }>) : null))
       .then((body) => {
+        if (body && body.afterHours === false) afterHours = false;
         if (body?.playbook && typeof body.playbook === "object") current = { ...EMPTY_PLAYBOOK, ...body.playbook, sources: { ...EMPTY_PLAYBOOK.sources, ...body.playbook.sources } };
         return current;
       })
@@ -51,4 +52,13 @@ export function loadPlaybook(timeoutMs = 2500): Promise<Playbook> {
 /** Test hook: set the playbook directly (before the world mounts). */
 export function setPlaybookForTest(pb: Playbook) {
   current = pb;
+}
+
+/** The client's "After Hours" bonus switch (on unless an admin turned it off). Comes with the playbook, before a
+ *  shift mounts. Anonymous play and a failed fetch leave it on. */
+let afterHours = true;
+
+export function afterHoursEnabled(): boolean {
+  if (typeof window !== "undefined" && (window as unknown as { __afterHoursOff?: boolean }).__afterHoursOff) return false;
+  return afterHours;
 }

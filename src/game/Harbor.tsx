@@ -44,6 +44,9 @@ import { ShareButton } from "@/components/share-button";
 import { OrgBoard } from "@/game/OrgBoard";
 import { checkLearner } from "@/game/telemetry";
 import { beatInCut, isExpress, setCut, type Cut } from "@/game/cut";
+import { AfterHoursWorld } from "@/game/afterhours/World";
+import { AfterHoursHud, AfterHoursOffer } from "@/game/afterhours/Hud";
+import { afterHoursActive, closePanel, openMenu, panelKeys, resetAfterHours, useAfterHours } from "@/game/afterhours/store";
 
 function LoadBar() {
   const { active, progress } = useProgress();
@@ -78,6 +81,7 @@ export function Harbor({
   useEffect(() => {
     useHarbor.getState().reset();
     useMondayPlay.getState().reset();
+    resetAfterHours();
     const down = (event: KeyboardEvent) => {
       if (event.repeat && (event.code.startsWith("Digit") || event.code.startsWith("Numpad")))
         return;
@@ -164,6 +168,7 @@ export function Harbor({
         <PokeGlow at={useSpot} />
         <MondayType />
         <MondayFinds />
+        <AfterHoursWorld />
         <Trail />
         <Rain />
         <Rig />
@@ -238,6 +243,25 @@ function press(code: string, down: boolean) {
   else heldKeys.delete(code);
   syncKeys();
   if (!down) return;
+  // After Hours (bonus): Esc opens or closes its menu and panels; number keys pick a panel's options.
+  if (afterHoursActive()) {
+    const ah = useAfterHours.getState();
+    if (code === "Escape") {
+      if (ah.panel) closePanel();
+      else openMenu();
+      return;
+    }
+    const digit = /^(Digit|Numpad)([1-9])$/.exec(code);
+    if (digit && ah.panel) {
+      panelKeys.pick?.(Number(digit[2]));
+      return;
+    }
+    if (ah.panel && (code === "Space" || code === "Enter" || code === "NumpadEnter" || code === "KeyE")) {
+      // One-button panels (a file, a done card) close with Space too; a choice is never made by Space.
+      if (panelKeys.single) panelKeys.pick?.(1);
+      return;
+    }
+  }
   const store = useHarbor.getState();
   if (store.talk && !code.startsWith("Shift")) {
     const count = store.talk.choices.length;
@@ -438,6 +462,8 @@ function Hud({
   const report = useHarbor((s) => s.report);
   const flags = useHarbor((s) => s.flags);
   const driving = useHarbor((s) => s.driving);
+  const ah = useAfterHours((s) => s.active);
+  const ahPanel = useAfterHours((s) => !!s.panel);
   const coarse = useCoarse();
   const [speed, setSpeed] = useState(0);
   const [spoken, setSpoken] = useState({ who: "", text: "", note: "" });
@@ -649,7 +675,7 @@ function Hud({
           <span className="ml-1 text-sm tracking-normal text-[#a8a59c]">km/h</span>
         </p>
       ) : null}
-      {prompt && !talk && !boot ? (
+      {prompt && !talk && !boot && !ah ? (
         <div
           className={
             coarse
@@ -744,14 +770,14 @@ function Hud({
           </div>
         </div>
       ) : null}
-      {report ? (
+      {report && !ah ? (
         // Letterbox bars for the end shot (the camera cranes out to the tower behind the report).
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
           <div className="drc-bar-top absolute inset-x-0 top-0 h-[7dvh] bg-[#05060a]" />
           <div className="drc-bar-bottom absolute inset-x-0 bottom-0 h-[7dvh] bg-[#05060a]" />
         </div>
       ) : null}
-      {report ? (
+      {report && !ah ? (
         <div className="absolute inset-0 z-40 flex items-end justify-start bg-gradient-to-t from-[#07090e]/85 via-[#07090e]/55 to-[#07090e]/10 p-4 md:items-center md:bg-gradient-to-r md:from-[#07090e]/85 md:via-[#07090e]/40 md:to-transparent md:p-10">
           <div className="drc-rise w-full max-h-[70dvh] max-w-lg overflow-y-auto border border-white/10 bg-[#0c0d0f]/95 shadow-2xl backdrop-blur md:max-h-[calc(100dvh-5rem)]">
             <div className="h-px bg-gradient-to-r from-transparent via-[#c4a574]/80 to-transparent" />
@@ -853,6 +879,7 @@ function Hud({
               <PlaybookRecap className="mt-6" />
               <SharpEye />
               <OrgBoard />
+              <AfterHoursOffer />
               <div className="mt-7 flex flex-wrap items-start gap-3 border-t border-white/10 pt-5">
                 <ShareButton
                   label="Share the night"
@@ -874,6 +901,7 @@ function Hud({
                     filed.current = false;
                     useHarbor.getState().reset();
                     useMondayPlay.getState().reset();
+                    resetAfterHours();
                     useHarbor.getState().setBoot(false);
                   }}
                 >
@@ -919,7 +947,8 @@ function Hud({
           </div>
         </div>
       ) : null}
-      {!talk && !report ? <Touch driving={driving} /> : null}
+      {!talk && (!report || (ah && !ahPanel)) ? <Touch driving={driving} /> : null}
+      {ah ? <AfterHoursHud coarse={coarse} /> : null}
       {!boot && !report ? (
         <button
           type="button"
@@ -1228,7 +1257,8 @@ function ToneFallback() {
 
 /** Monday draws at 30 fps on the title screen, in conversations and on the report. */
 function MondayIdle() {
-  const idle = useHarbor((s) => s.boot || !!s.talk || !!s.report);
+  const ah = useAfterHours((s) => s.active);
+  const idle = useHarbor((s) => s.boot || !!s.talk || !!s.report) && !ah;
   useEffect(() => {
     usePerf.getState().setIdle(idle);
     return () => usePerf.getState().setIdle(false);

@@ -7,6 +7,7 @@ import { blip, caption, say, setEngine, setRing, setWalking, tickAudio, voiceBus
 import { objectiveFor } from "@/game/story";
 import { MONDAY_FINDS, MONDAY_TOYS } from "@/content/week/play";
 import { keys, useHarbor, world, fleet } from "@/game/state";
+import { afterHoursActive, afterHoursLocked, afterHoursNearby, afterHoursSpot, afterHoursUse } from "@/game/afterhours/store";
 
 const traffic = [
   { x: -50, z: -9.3, dir: 1, speed: 7.5 },
@@ -140,7 +141,7 @@ export function step(dt: number) {
   world.minutes += dt * 0.35;
   store.setMinute(Math.floor(world.minutes));
 
-  const locked = store.talk != null || world.entering >= 0;
+  const locked = store.talk != null || world.entering >= 0 || afterHoursLocked();
   let mx = 0;
   let mz = 0;
   let pace = 0;
@@ -876,6 +877,10 @@ function takeCar(index: number) {
 function tryInteract() {
   const store = useHarbor.getState();
   const action = world.use;
+  if (action.startsWith("ah:")) {
+    afterHoursUse(action);
+    return;
+  }
   if (action.startsWith("toy:") || action.startsWith("find:")) {
     mondayUse(action);
     return;
@@ -1056,6 +1061,14 @@ function tryInteract() {
 function computePrompt(): string | null {
   const store = useHarbor.getState();
   world.use = "";
+  // After Hours (bonus, after the report): only its own things are in reach. Monday's beats and finds stay sealed.
+  if (afterHoursActive()) {
+    if (store.paused || afterHoursLocked()) return null;
+    const near = afterHoursNearby();
+    if (!near) return null;
+    world.use = near.use;
+    return near.prompt;
+  }
   if (store.talk || store.paused || store.boot || store.report) return null;
   if (world.driving) {
     if (Math.abs(world.carSpeed) < 1.6) {
@@ -1162,6 +1175,7 @@ export function useSpot(): { x: number; y: number; z: number; s: number } | null
   const use = world.use;
   if (!use || use === "out") return null;
   const base = world.py > 10 ? OFFICE_Y : 0;
+  if (use.startsWith("ah:")) return afterHoursSpot(use);
   if (use.startsWith("toy:") || use.startsWith("find:")) {
     const id = use.slice(use.indexOf(":") + 1);
     const t = use.startsWith("toy:") ? MONDAY_TOYS.find((x) => x.id === id) : MONDAY_FINDS.find((x) => x.id === id);

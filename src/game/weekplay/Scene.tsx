@@ -665,6 +665,8 @@ const FIND_SIZE: Record<Find["kind"], [number, number, string, string]> = {
   tablet: [0.24, 0.17, "#0f1824", "#d8e6f5"],
   flyer: [0.21, 0.297, "#ffe14a", "#151515"],
   board: [0.42, 0.2, "#fbfbf8", "#1f4fa8"],
+  // After Hours' Dry Run files: a manila folder, same material as every other find.
+  folder: [0.23, 0.3, "#d6b072", "#2b2012"],
 };
 
 /** A small security slip-up placed in the room. Glints now and then until it's found. */

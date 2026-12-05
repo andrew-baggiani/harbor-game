@@ -700,6 +700,11 @@ function People({
                       On task {mins(p.time.onTask)} · Exploring {mins(p.time.exploring)}
                     </span>
                   ) : null}
+                  {p.nightShift && d.org.afterHoursEnabled !== false ? (
+                    <span className="ml-2" title="After Hours bonus missions. Optional; never part of the score, completion or evidence.">
+                      {p.time ? "· " : ""}Night shift: {p.nightShift}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="flex items-center justify-end gap-1 [grid-area:act]">
                   {st !== "Complete" ? (
@@ -1027,6 +1032,8 @@ function Settings({ orgId, d, onDone }: { orgId: string; d: OrgDetail; onDone: (
   const toast = useToast();
   const [on, setOn] = useState(d.org.leaderboardEnabled);
   useEffect(() => setOn(d.org.leaderboardEnabled), [d.org.leaderboardEnabled]);
+  const [night, setNight] = useState(d.org.afterHoursEnabled !== false);
+  useEffect(() => setNight(d.org.afterHoursEnabled !== false), [d.org.afterHoursEnabled]);
   return (
     <div className="max-w-2xl space-y-6">
       <Panel>
@@ -1042,6 +1049,24 @@ function Settings({ orgId, d, onDone }: { orgId: string; d: OrgDetail; onDone: (
               onDone();
             } catch (e) {
               setOn(!v);
+              toast((e as Error).message, "err");
+            }
+          }}
+        />
+      </Panel>
+      <Panel>
+        <Switch
+          checked={night}
+          label="Offer After Hours bonus missions"
+          hint="After Monday is filed, people can stay late for four optional missions on a dark floor 14 and earn a Night shift badge. Bonus only: it never changes scores, completion, compliance status, the evidence pack or billing."
+          onChange={async (v) => {
+            setNight(v);
+            try {
+              await api("/api/org", { action: "settings", orgId, afterHoursEnabled: v });
+              toast(v ? "After Hours is offered." : "After Hours is hidden.");
+              onDone();
+            } catch (e) {
+              setNight(!v);
               toast((e as Error).message, "err");
             }
           }}

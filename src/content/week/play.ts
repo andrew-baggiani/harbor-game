@@ -45,7 +45,7 @@ export type Toy = {
   sfx?: string | string[];
 };
 
-export type FindKind = "sticky" | "badge" | "paper" | "usb" | "tablet" | "flyer" | "board";
+export type FindKind = "sticky" | "badge" | "paper" | "usb" | "tablet" | "flyer" | "board" | "folder";
 
 export type Find = {
   id: string;

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { afterHoursEnabled, nightShiftsForOrg, setAfterHoursEnabled } from "@/server/afterhours";
 import { guard, requireAccess } from "@/server/auth";
 import { addLearners, assertOrgAdmin, createMagicLink, createOrg, normEmail, orgDetail, setCampaign, setDisplayName, setLeaderboardEnabled, setTrack, type TrackId } from "@/server/db";
 import { sendMagicLink } from "@/server/email";
@@ -41,6 +42,8 @@ type Body = {
   package?: string;
   extras?: { newHire?: boolean; drills?: boolean };
   leaderboardEnabled?: boolean;
+  /** The After Hours bonus offer after Monday (src/server/afterhours.ts). */
+  afterHoursEnabled?: boolean;
   displayName?: string | null;
 };
 
@@ -69,7 +72,11 @@ export const Route = createFileRoute("/api/org")({
           // ?import=<id>: the people a directory import found, for the admin to choose from.
           const imp = q.get("import");
           if (imp) return json((await readImport(ctx.db, ctx.access, orgId, imp)) ?? { provider: null, people: [] });
-          return json(await orgDetail(ctx.db, ctx.access, orgId));
+          const d = await orgDetail(ctx.db, ctx.access, orgId);
+          // After Hours (bonus): the client's switch, and each person's cosmetic "Night shift" tier. Kept out of
+          // orgDetail, so the API, reports and evidence never see it.
+          const [afterHoursOn, nights] = await Promise.all([afterHoursEnabled(ctx.db, orgId), nightShiftsForOrg(ctx.db, orgId).catch(() => new Map())]);
+          return json({ ...d, org: { ...d.org, afterHoursEnabled: afterHoursOn }, learners: d.learners.map((l) => ({ ...l, nightShift: nights.get(l.userId) ?? null })) });
         }),
       POST: async ({ request }) =>
         guard(async () => {
@@ -165,7 +172,9 @@ export const Route = createFileRoute("/api/org")({
             return json(await setCampaign(db, access, body.orgId, program));
           }
           if (body.action === "settings") {
-            await setLeaderboardEnabled(db, access, body.orgId, !!body.leaderboardEnabled);
+            // Each switch only when it's sent: turning one on or off leaves the other alone.
+            if (typeof body.leaderboardEnabled === "boolean") await setLeaderboardEnabled(db, access, body.orgId, body.leaderboardEnabled);
+            if (typeof body.afterHoursEnabled === "boolean") await setAfterHoursEnabled(db, access, body.orgId, body.afterHoursEnabled);
             return json({ ok: true });
           }
           if (body.action === "displayName") {
