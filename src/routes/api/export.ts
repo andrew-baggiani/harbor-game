@@ -20,9 +20,16 @@ export const Route = createFileRoute("/api/export")({
           const orgId = new URL(request.url).searchParams.get("org");
           if (!orgId) return bad("org required");
           const rows = await exportEvents(ctx.db, ctx.access, orgId);
-          const head = ["timestamp", "email", "shift", "kind", "scenario", "choice", "good", "points", "controls", "run"];
+          // For each completion: how many decisions the same run holds, so a completion with none stands out.
+          const perRun = new Map<string, Set<string>>();
+          for (const r of rows)
+            if (r.kind === "decision" && r.scenario_id) {
+              const k = `${r.email}|${r.run_id}`;
+              perRun.set(k, (perRun.get(k) ?? new Set()).add(r.scenario_id));
+            }
+          const head = ["timestamp", "email", "shift", "kind", "scenario", "choice", "good", "points", "controls", "run", "decisions_in_run"];
           const lines = rows.map((r) =>
-            [new Date(r.ts).toISOString(), r.email, r.shift, r.kind, r.scenario_id, r.choice_id, r.good === null ? "" : r.good ? "yes" : "no", r.points, r.controls, r.run_id]
+            [new Date(r.ts).toISOString(), r.email, r.shift, r.kind, r.scenario_id, r.choice_id, r.good === null ? "" : r.good ? "yes" : "no", r.points, r.controls, r.run_id, r.kind === "shift_complete" && r.shift !== "sunday" ? (perRun.get(`${r.email}|${r.run_id}`)?.size ?? 0) : ""]
               .map(cell)
               .join(","),
           );

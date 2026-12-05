@@ -38,8 +38,8 @@ export function SundaySort({ onExit }: { onExit: () => void }) {
     filed.current = true;
     const passed = score >= 80;
     saveWeek("sunday", score, passed);
-    if (passed) logShiftComplete("sunday");
-  }, [phase, score]);
+    if (passed) logShiftComplete("sunday", undefined, answers.map((a) => ({ id: a.item.id, risky: a.risky })));
+  }, [answers, phase, score]);
 
   const sort = (risky: boolean) => {
     if (phase !== "play" || at >= deck.length) return;

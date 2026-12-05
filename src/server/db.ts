@@ -9,8 +9,10 @@ import {
   startClientPilot,
   startTrial,
 } from "@/server/billing";
-import { choiceOf } from "@/game/scenarios";
-import { SHIFT_IDS, weekChoiceOf } from "@/content/week";
+import { choiceOf, mondayScenarios } from "@/game/scenarios";
+import { SHIFT_IDS, shiftById, weekChoiceOf } from "@/content/week";
+import { SUNDAY_SORT } from "@/content/week/weekend";
+import { missingDecisions, scoreSort } from "@/server/rules/completion";
 import { shiftName } from "@/content/week/order";
 import {
   cleanProgram,
@@ -865,6 +867,8 @@ export type EventInput = {
   complete?: boolean;
   shift?: string;
   timing?: unknown;
+  /** Sunday's sort: the answers, scored on the server. */
+  sort?: unknown;
 };
 
 /** Shifts this person has finished (passed), in either the game or the click-through. */
@@ -876,9 +880,55 @@ export async function finishedShifts(db: D1Database, userId: string): Promise<st
   return (rows.results ?? []).map((r) => r.shift);
 }
 
-/** Admins, partners and the owner see every shift (to set up and demo); learners take them in order. */
-export function skipsOrder(a: Access, owner: boolean): boolean {
-  return owner || a.memberships.some((m) => m.role === "partner_admin" || m.role === "org_admin");
+/**
+ * Admins of the org being played (directly, or as the MSP that owns it) and the owner see every shift, to set up and
+ * demo; learners take them in order. Only roles over that same org count: an admin of some other workspace (say, a
+ * partner workspace someone set up for themselves) doesn't skip the order in their employer's org.
+ */
+export async function skipsOrder(db: D1Database, a: Access, owner: boolean, orgId: string | null): Promise<boolean> {
+  if (owner) return true;
+  if (!orgId) return false;
+  if (a.memberships.some((m) => m.role === "org_admin" && m.org_id === orgId)) return true;
+  const org = await orgRow(db, orgId);
+  return !!org?.partner_id && partnerIds(a).includes(org.partner_id);
+}
+
+/** Every decision a run must hold before its completion counts: one per beat of that shift. Null: not decision-based. */
+export function requiredScenarios(shift: string): string[] | null {
+  if (shift === "monday") return mondayScenarios.map((s) => s.id);
+  const def = shiftById(shift);
+  return def ? def.beats.map((b) => b.scenario.id) : null;
+}
+
+/**
+ * Is this run's completion backed by the decision log? Every required beat of the shift must have a decision under
+ * the same run, person and org. Returns the number of decisions found (the evidence pack shows it).
+ */
+export async function completionProblem(
+  db: D1Database,
+  userId: string,
+  orgId: string,
+  runId: string,
+  shift: string,
+  sort?: unknown,
+): Promise<{ problem: string | null; decisions: number }> {
+  if (shift === "sunday") {
+    const s = scoreSort(sort, SUNDAY_SORT);
+    return { problem: s.passed ? null : "The sort's answers don't add up to a pass.", decisions: s.answered };
+  }
+  const required = requiredScenarios(shift);
+  if (!required) return { problem: "Unknown shift", decisions: 0 };
+  const { results } = await db
+    .prepare(
+      "SELECT DISTINCT scenario_id FROM events WHERE user_id = ? AND org_id = ? AND run_id = ? AND kind = 'decision' AND scenario_id IS NOT NULL",
+    )
+    .bind(userId, orgId, runId)
+    .all<{ scenario_id: string }>();
+  const missing = missingDecisions(required, results.map((r) => r.scenario_id));
+  return {
+    problem: missing.length ? `This run is missing ${missing.length} of ${required.length} decisions.` : null,
+    decisions: required.length - missing.length,
+  };
 }
 
 /** Client-reported time split for a finished shift. Clamped: it's informational, never scored. */
@@ -905,7 +955,7 @@ function cleanTiming(
 }
 
 /** Scored on the server from the scenario content: the client only says which choice it made. */
-export async function recordEvent(db: D1Database, a: Access, input: EventInput, staff = false) {
+export async function recordEvent(db: D1Database, a: Access, input: EventInput, owner = false) {
   const orgId = homeOrg(a);
   if (!orgId) throw new Forbidden("Not a learner in any org");
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.runId)) throw new Forbidden("Bad run id");
@@ -920,8 +970,11 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
     const timing = cleanTiming(input.timing);
     if (!(SHIFT_IDS as readonly string[]).includes(shift) || shift === "reminder")
       throw new Forbidden("Unknown shift");
+    // A completion only counts when the same run holds a decision for every beat of the shift.
+    const backed = await completionProblem(db, a.user.id, orgId, input.runId, shift, input.sort);
+    if (backed.problem) throw new Forbidden(backed.problem);
     // Shifts unlock in order: a completion for one that isn't open yet doesn't count.
-    if (!staff) {
+    if (!(await skipsOrder(db, a, owner, orgId))) {
       const lp = await learnerProgram(db, a.user.id, orgId);
       const lock = programLock(
         shift,
@@ -945,10 +998,12 @@ export async function recordEvent(db: D1Database, a: Access, input: EventInput, 
       result: {
         completion: true,
         score: { raw: POINTS.complete },
+        extensions: { "https://dryruncyber.com/xapi/decisions": backed.decisions },
         ...(timing
           ? {
               duration: `PT${timing.onTask + timing.exploring}S`,
               extensions: {
+                "https://dryruncyber.com/xapi/decisions": backed.decisions,
                 "https://dryruncyber.com/xapi/on-task-seconds": timing.onTask,
                 "https://dryruncyber.com/xapi/exploring-seconds": timing.exploring,
                 "https://dryruncyber.com/xapi/finds": `${timing.finds}/${timing.findsTotal}`,

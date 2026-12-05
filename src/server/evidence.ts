@@ -12,7 +12,9 @@ export type EvidencePack = {
   generatedAt: number;
   period: { from: number | null; to: number | null };
   totals: { people: number; trained: number; decisions: number; correct: number; shiftsCompleted: number };
-  people: { email: string; name: string | null; shifts: string[]; decisions: number; correct: number; lastActive: number | null }[];
+  /** shifts: completed shift names. shiftDecisions: for each, the decisions in the run that completed it (a completion
+   *  with fewer decisions than the shift has beats would stand out here). */
+  people: { email: string; name: string | null; shifts: string[]; shiftDecisions: { shift: string; decisions: number }[]; decisions: number; correct: number; lastActive: number | null }[];
   scenarios: { id: string; label: string; decisions: number; correct: number }[];
   controls: { framework: string; control: string; decisions: number; people: number }[];
 };
@@ -34,11 +36,18 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
     .bind(orgId)
     .all<{ id: string; email: string; display_name: string | null }>();
   const { results: events } = await db
-    .prepare("SELECT user_id, ts, shift, kind, scenario_id, good, controls FROM events WHERE org_id = ? ORDER BY ts")
+    .prepare("SELECT user_id, run_id, ts, shift, kind, scenario_id, good, controls FROM events WHERE org_id = ? ORDER BY ts")
     .bind(orgId)
-    .all<{ user_id: string; ts: number; shift: string; kind: string; scenario_id: string | null; good: number | null; controls: string | null }>();
+    .all<{ user_id: string; run_id: string; ts: number; shift: string; kind: string; scenario_id: string | null; good: number | null; controls: string | null }>();
+  // Decisions per run, to show how many stood behind each completion.
+  const perRun = new Map<string, Set<string>>();
+  for (const e of events)
+    if (e.kind === "decision" && e.scenario_id) {
+      const k = `${e.user_id}|${e.run_id}`;
+      perRun.set(k, (perRun.get(k) ?? new Set()).add(e.scenario_id));
+    }
 
-  const people = new Map(team.map((t) => [t.id, { email: t.email, name: t.display_name, shifts: new Set<string>(), decisions: 0, correct: 0, lastActive: null as number | null }]));
+  const people = new Map(team.map((t) => [t.id, { email: t.email, name: t.display_name, shifts: new Set<string>(), shiftDecisions: new Map<string, number>(), decisions: 0, correct: 0, lastActive: null as number | null }]));
   const scen = new Map<string, { decisions: number; correct: number }>();
   const ctrl = new Map<string, { framework: string; control: string; decisions: number; people: Set<string> }>();
   let from: number | null = null;
@@ -49,7 +58,11 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
     const p = people.get(e.user_id);
     if (p) p.lastActive = Math.max(p.lastActive ?? 0, e.ts);
     if (e.kind === "shift_complete") {
-      p?.shifts.add(SHIFT_NAMES.get(e.shift) ?? e.shift);
+      const name = SHIFT_NAMES.get(e.shift) ?? e.shift;
+      p?.shifts.add(name);
+      // Sunday's sort records no decisions: its answers are scored with the completion itself.
+      const n = e.shift === "sunday" ? null : (perRun.get(`${e.user_id}|${e.run_id}`)?.size ?? 0);
+      if (p && n !== null) p.shiftDecisions.set(name, Math.max(p.shiftDecisions.get(name) ?? 0, n));
       continue;
     }
     if (!e.scenario_id) continue;
@@ -79,7 +92,11 @@ export async function evidencePack(db: D1Database, a: Access, orgId: string): Pr
     }
   }
 
-  const list = [...people.values()].map((p) => ({ ...p, shifts: [...p.shifts] }));
+  const list = [...people.values()].map((p) => ({
+    ...p,
+    shifts: [...p.shifts],
+    shiftDecisions: [...p.shiftDecisions].map(([shift, decisions]) => ({ shift, decisions })),
+  }));
   return {
     org: { id: org.id, name: org.name },
     partner: { name: partner?.name ?? null, brand },
