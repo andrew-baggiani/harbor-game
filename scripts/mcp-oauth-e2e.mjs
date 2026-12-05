@@ -221,7 +221,6 @@ check(
   t0.text,
 );
 const at0 = t0.json.access_token;
-const rt0 = t0.json.refresh_token;
 const reused = await exchange(clientId, code0, CLAUDE_CB, p0.verifier);
 check("reused code -> invalid_grant", reused.status === 400 && reused.json.error === "invalid_grant", reused.text);
 check("reused code revokes what the first exchange issued", (await mcp(at0, "tools/list")).status === 401);

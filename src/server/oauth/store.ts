@@ -71,6 +71,11 @@ export function ensureOAuth(db: D1Database): Promise<void> {
   return ready;
 }
 
+/** Tests only: forget that the tables exist (each test uses a fresh in-memory database). */
+export function forgetTablesForTests() {
+  ready = null;
+}
+
 /** Drop expired rows now and then (requests, codes, tokens; grants stay for the record). */
 async function prune(db: D1Database, now: number) {
   if (Math.random() > 0.05) return;
