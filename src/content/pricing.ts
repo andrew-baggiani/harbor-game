@@ -9,8 +9,6 @@ export const MINIMUM_LEARNERS = 5;
  * Set by the business; change the date here to open or close the offer.
  */
 export const FOUNDING_CUTOFF = Date.parse("2027-06-30T23:59:59Z");
-/** Waitlist and trial sign-ups made before email confirmation existed keep the founding price they were promised. */
-export const LEGACY_FOUNDER_BEFORE = Date.parse("2026-12-06T00:00:00Z");
 export const QUOTE_FROM = 500;
 
 /**

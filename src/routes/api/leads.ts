@@ -8,6 +8,7 @@ import {
   confirmPartnerLead,
   declinePartnerLead,
   listLeads,
+  setFounder,
   setLeadStatus,
   startLeadTrial,
   type LeadKind,
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/api/leads")({
             if (body.action === "confirmPartner") return json(await confirmPartnerLead(ctx.db, ctx.env, id));
             if (body.action === "declinePartner") return json(await declinePartnerLead(ctx.db, id));
             if (body.action === "startTrial") return json(await startLeadTrial(ctx.db, ctx.env, origin, id));
+            if (body.action === "founder") return json(await setFounder(ctx.db, id, body.on === true));
             if (body.action === "status" && typeof body.status === "string") {
               await setLeadStatus(ctx.db, id, body.status);
               return json({ ok: true });

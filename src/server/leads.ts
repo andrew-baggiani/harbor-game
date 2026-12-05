@@ -8,7 +8,7 @@ import { AUTO_APPROVALS_PER_HOUR, addFoundingPartner, canAutoApprove, confirmFou
 import { createConfirmation, type ConfirmKind } from "@/server/confirm";
 import { take } from "@/server/ratelimit";
 import { cleanName, quoteData } from "@/server/rules/text";
-import { markFounder } from "@/server/founders";
+import { founderEmails, markFounder, unmarkFounder } from "@/server/founders";
 
 export type LeadKind = "waitlist" | "demo" | "partner" | "trial";
 export type Lead = {
@@ -117,12 +117,22 @@ export async function addLead(
   return { ok: true };
 }
 
-export async function listLeads(db: D1Database): Promise<Lead[]> {
+export async function listLeads(db: D1Database): Promise<(Lead & { founder: boolean })[]> {
   await ensureLeads(db);
   const { results } = await db
     .prepare("SELECT id, kind, name, email, company, role, seats, message, status, created_at FROM leads ORDER BY created_at DESC LIMIT 500")
     .all<Lead>();
-  return results ?? [];
+  const founders = await founderEmails(db);
+  return (results ?? []).map((l) => ({ ...l, founder: founders.has(l.email.toLowerCase()) }));
+}
+
+/** Owner sets or clears the founding-price flag for a lead's email (works after the cutoff too). */
+export async function setFounder(db: D1Database, leadId: string, on: boolean) {
+  const lead = await getLead(db, leadId);
+  if (!lead) return { error: "No such lead." };
+  if (on) await markFounder(db, lead.email, "owner");
+  else await unmarkFounder(db, lead.email);
+  return { ok: true, founder: on };
 }
 
 async function getLead(db: D1Database, id: string) {
