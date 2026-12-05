@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChatWidget } from "@/site/ChatWidget";
 import { FitType } from "@/site/FitType";
 import { PortalPreview } from "@/site/PortalPreview";
+import { ShiftScrubber } from "@/site/ShiftScrubber";
+import { ConsequenceChain } from "@/site/ConsequenceChain";
 import { NightSky } from "@/site/night/NightSky";
 import { Reticle, useMagnetic } from "@/site/night/Reticle";
 import { CountUp, prefersReducedMotion, useInView } from "@/site/motion";
 
-const useLayoutEffectSafe = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
 import { AGENTS_ENTRY, AI_ENTRY, WEEK } from "@/game/week";
 import { minutesFor, weekMinutes } from "@/content/week/order";
@@ -507,8 +508,8 @@ function TryOne() {
 
   return (
     <section aria-labelledby="try-title" className="border-t border-white/[0.06]">
-      <div className="mx-auto grid max-w-[1320px] items-center gap-14 px-6 py-14 sm:py-24 md:px-10 lg:grid-cols-[1fr_minmax(0,500px)] lg:gap-16 lg:py-28 xl:gap-24">
-        <div>
+      <div className="mx-auto grid max-w-[1320px] items-start gap-14 px-6 py-14 sm:py-24 md:px-10 lg:grid-cols-[1fr_minmax(0,500px)] lg:gap-16 lg:py-28 xl:gap-24">
+        <div className="lg:sticky lg:top-28">
           <h2
             id="try-title"
             className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
@@ -519,6 +520,16 @@ function TryOne() {
             In the game this lands on your desk while finance is waiting on you and the clock says
             4:52. Here it's just the email. What do you do?
           </p>
+          <div
+            className={`try-clock mt-10 lg:mt-16 ${pick ? "is-stopped" : left < 120 ? "is-late" : ""}`}
+          >
+            <p className="hud text-[13px] tracking-[0.2em]">
+              {pick ? "Clock stopped" : "Payment run closes in"}
+            </p>
+            <p className="try-clock-n display tabular-nums" aria-hidden={!pick ? "true" : undefined}>
+              {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+            </p>
+          </div>
         </div>
         <div className="relative">
           <p
@@ -528,16 +539,7 @@ function TryOne() {
             <span>
               {pick ? "Here's what was hiding in it." : "Landed in your inbox at 4:52 PM."}
             </span>
-            {!pick ? (
-              <span
-                className={`font-game text-[12px] tracking-[0.18em] ${left < 120 ? "text-site-alarm" : "text-[#c4a574]"}`}
-              >
-                PAYMENT RUN CLOSES IN{" "}
-                <span className="tabular-nums">
-                  {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
-                </span>
-              </span>
-            ) : null}
+
           </p>
           <div
             className="brackets"
@@ -576,7 +578,7 @@ function TryOne() {
               </div>
               <div className="space-y-3 px-5 py-5 leading-relaxed text-site-mist">
                 <p>
-                  Quick one before I walk into the board meeting. Northgate Freight moved banks.
+                  Quick one before I walk into the board meeting. Tollbrook Freight moved banks.
                 </p>
                 <p>
                   Please update their details and release{" "}
@@ -596,7 +598,7 @@ function TryOne() {
                   <div className="rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-[14px]">
                     <p className="text-site-dim">New account</p>
                     <p className="num mt-0.5 font-semibold text-site-paper">
-                      Northgate Freight · account ending 7731
+                      Tollbrook Freight · account ending 7731
                     </p>
                   </div>
                 </div>
@@ -699,7 +701,7 @@ function DemoButton({ onClick, children }: { onClick: () => void; children: Reac
 
 /* ---------------------------------------------------------------- the night */
 
-const BEATS = [
+const BEATS: [string, string][] = [
   ["The door", "Someone with full hands needs it held. They don't have a badge on."],
   ["The inbox", "A password reset that looks exactly like the real one."],
   ["The call", "IT is on the line and needs the code that just hit your phone."],
@@ -727,49 +729,9 @@ function Night() {
             and decide. About twenty minutes a night.
           </p>
         </div>
-        <NightLog />
+        <ShiftScrubber beats={BEATS} label="Monday's nine decisions" />
       </div>
     </section>
-  );
-}
-
-/** The night as a shift log: nine entries along a gold line that lights up, in order, as it scrolls into view. */
-function NightLog() {
-  const ref = useRef<HTMLOListElement>(null);
-  const seen = useInView(ref, { margin: "0px 0px -20% 0px" });
-  const [armed, setArmed] = useState(false);
-  useLayoutEffectSafe(() => {
-    if (!prefersReducedMotion()) setArmed(true);
-  }, []);
-  return (
-    <ol
-      ref={ref}
-      aria-label="Monday's nine decisions"
-      className={`night-log grid gap-x-10 gap-y-10 sm:grid-cols-2 xl:grid-cols-3 ${armed ? "is-armed" : ""} ${seen ? "is-on" : ""}`}
-    >
-      {BEATS.map(([t, d], i) => (
-        <li
-          key={t}
-          className="night-entry relative pt-6"
-          style={{ "--i": i } as React.CSSProperties}
-        >
-          <span className="night-tick" aria-hidden="true" />
-          <div className="flex items-baseline gap-4">
-            <span
-              className="display night-num text-[40px] !leading-none tabular-nums sm:text-[48px]"
-              aria-hidden="true"
-            >
-              {String(i + 1).padStart(2, "0")}
-            </span>
-            <p className="text-[21px] font-bold !leading-tight" style={{ fontStretch: "118%" }}>
-              <span className="sr-only">{i + 1}. </span>
-              {t}
-            </p>
-          </div>
-          <p className="mt-3 max-w-[30ch] text-[16px] leading-relaxed text-site-mist">{d}</p>
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -815,48 +777,11 @@ function Later() {
           Nobody gets a red X and a lecture. The night carries on, and what you did shows up later,
           the way it would at work.
         </p>
-        <ol className="mt-10 border-b border-site-rule lg:mt-14">
-          {LATER.map((r) => (
-            <LaterRow key={r.now} r={r} />
-          ))}
-        </ol>
+        <div className="mt-10 lg:mt-14">
+          <ConsequenceChain items={LATER} />
+        </div>
       </div>
     </section>
-  );
-}
-
-/** One consequence: when the row scrolls in, the delay runs (seconds count up), then what happened lands. */
-function LaterRow({ r }: { r: (typeof LATER)[number] }) {
-  const ref = useRef<HTMLLIElement>(null);
-  const seen = useInView(ref, { margin: "0px 0px -25% 0px" });
-  const [armed, setArmed] = useState(false);
-  const [landed, setLanded] = useState(false);
-  useLayoutEffectSafe(() => {
-    if (!prefersReducedMotion()) setArmed(true);
-  }, []);
-  const secs = /^(\d+) seconds later$/i.exec(r.gap);
-  useEffect(() => {
-    if (!armed || !seen) return;
-    const t = window.setTimeout(() => setLanded(true), secs ? 1300 : 700);
-    return () => window.clearTimeout(t);
-  }, [armed, seen, secs]);
-  return (
-    <li
-      ref={ref}
-      className={`later-row grid gap-3 border-t border-site-rule py-7 lg:grid-cols-[minmax(0,1fr)_21rem_minmax(0,1.15fr)] lg:items-baseline lg:gap-10 lg:py-9 ${armed ? "is-armed" : ""} ${landed ? "is-landed" : ""}`}
-    >
-      <p className="text-lg font-semibold leading-snug md:text-xl">{r.now}</p>
-      <p className="later-gap display whitespace-nowrap text-[22px] uppercase !leading-none text-site-alarm lg:text-[26px]">
-        {secs && armed ? (
-          <>{seen ? <CountUp to={Number(secs[1])} ms={1200} /> : "0"} seconds later</>
-        ) : (
-          r.gap
-        )}
-      </p>
-      <p className="later-out max-w-[34rem] text-[17px] leading-relaxed text-site-mist">
-        {r.later}
-      </p>
-    </li>
   );
 }
 
@@ -972,9 +897,10 @@ function HowItWorks() {
           Every shift opens with a short briefing so people know the rules before they start. Here
           is the same thing for the admins who assign it.
         </p>
-        <div className="mt-12 grid gap-12 lg:grid-cols-3 lg:gap-14">
-          <div>
-            <h3 className="text-xl font-semibold text-site-paper">Scored and recorded</h3>
+        <div className="mt-12 grid gap-5 lg:grid-cols-3 lg:gap-6">
+          <div className="rules-card rules-gold">
+            <p className="hud text-[12.5px] tracking-[0.18em] text-[#e8c48a]">Under the gold light</p>
+            <h3 className="mt-2 text-xl font-semibold text-site-paper">Scored and recorded</h3>
             <ul className="mt-4 space-y-3 text-[15.5px] leading-relaxed text-site-mist">
               <li>
                 The decisions under the gold light. Each one is a real situation with a right call.
@@ -993,8 +919,9 @@ function HowItWorks() {
               </li>
             </ul>
           </div>
-          <div>
-            <h3 className="text-xl font-semibold text-site-paper">Optional, never scored</h3>
+          <div className="rules-card rules-dark">
+            <p className="hud text-[12.5px] tracking-[0.18em] text-site-dim">Just for fun</p>
+            <h3 className="mt-2 text-xl font-semibold text-site-paper">Optional, never scored</h3>
             <ul className="mt-4 space-y-3 text-[15.5px] leading-relaxed text-site-mist">
               <li>
                 Things to poke in every room: printers, plants, the coffee machine. None of it
@@ -1010,16 +937,24 @@ function HowItWorks() {
               </li>
             </ul>
           </div>
-          <div>
-            <h3 className="text-xl font-semibold text-site-paper">Controls</h3>
-            <dl className="mt-4 grid grid-cols-[5rem_1fr] gap-x-5 gap-y-3 text-[15.5px]">
+          <div className="rules-card">
+            <p className="hud text-[12.5px] tracking-[0.18em] text-site-dim">On the floor</p>
+            <h3 className="mt-2 text-xl font-semibold text-site-paper">Controls</h3>
+            <div className="mt-5 flex items-center gap-5" aria-hidden="true">
+              <div className="grid grid-cols-3 gap-1.5">
+                <span />
+                <span className="keycap">W</span>
+                <span />
+                <span className="keycap">A</span>
+                <span className="keycap">S</span>
+                <span className="keycap">D</span>
+              </div>
+              <span className="keycap self-end !min-w-[6.5rem]">Space</span>
+            </div>
+            <dl className="mt-6 grid grid-cols-[4.5rem_1fr] gap-x-4 gap-y-3 text-[15.5px]">
               {keys.map(([k, v]) => (
                 <div key={k} className="contents">
-                  <dt>
-                    <kbd className="rounded-md border border-site-rule bg-white/[0.04] px-2 py-0.5 font-sans text-[13px] text-site-paper">
-                      {k}
-                    </kbd>
-                  </dt>
+                  <dt className="hud pt-0.5 text-[13px] tracking-[0.12em] text-site-paper">{k}</dt>
                   <dd className="text-site-mist">{v}</dd>
                 </div>
               ))}
@@ -1083,7 +1018,7 @@ function ForMsps() {
           </p>
         </div>
 
-        <h3 className="display mt-16 text-[30px] sm:mt-24 lg:text-[40px]">The whole week</h3>
+        <h3 className="display section-head mt-16 text-[30px] sm:mt-24 lg:text-[40px]">The whole week.</h3>
         <p className="mt-3 max-w-[40rem] text-lg leading-relaxed text-site-mist">
           Five night shifts, two short weekend games, two AI shifts for everyone, and role tracks
           for admins, finance and the help desk. Shifts open in order, one at a time, and a
@@ -1218,7 +1153,7 @@ function Founder() {
         >
           Built by someone who's been on both sides of the wire.
         </h2>
-        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16">
+        <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-20">
           <div className="max-w-[38rem] space-y-5 text-[18px] leading-relaxed text-site-mist">
             <p>
               Dry Run Cyber was founded by a U.S. Marine Corps veteran who served in intelligence
@@ -1230,17 +1165,25 @@ function Founder() {
               small businesses.
             </p>
           </div>
-          <ul className="border-b border-site-rule lg:mt-1">
-            {FOUNDER_CREDS.map((c) => (
-              <li
-                key={c}
-                className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline border-t border-site-rule py-4 text-[17px] text-site-paper"
-              >
-                <span aria-hidden className="block h-[2px] w-4 translate-y-[-4px]" style={{ background: "#c4a574" }} />
-                {c}
-              </li>
-            ))}
-          </ul>
+          <figure className="dossier">
+            <figcaption className="dossier-head">
+              <span className="hud">File</span>
+              <span className="hud text-site-dim">Founder</span>
+            </figcaption>
+            <ul>
+              {FOUNDER_CREDS.map((c, k) => (
+                <li key={c} className="dossier-row">
+                  <span className="hud text-[12.5px] text-site-dim" aria-hidden="true">
+                    {String(k + 1).padStart(2, "0")}
+                  </span>
+                  <span data-no-glue>{c}</span>
+                  <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden="true">
+                    <path d="M2.5 8.5l3.5 3.5 7.5-8" fill="none" stroke="#c4a574" strokeWidth="2" />
+                  </svg>
+                </li>
+              ))}
+            </ul>
+          </figure>
         </div>
       </div>
     </section>
@@ -1258,32 +1201,39 @@ function Close() {
       aria-labelledby="close-title"
       className="close-night relative overflow-hidden border-t border-site-rule"
     >
-      <div className="mx-auto grid max-w-[1320px] items-end gap-10 px-6 pb-28 pt-20 md:px-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:pb-40 lg:pt-32">
-        <FitType
-          as="h2"
-          id="close-title"
-          label="Run it before it runs you."
-          lines={CLOSE_LINES}
-          bigFirst
-          animate="view"
-        />
-        <div>
-          <p className="max-w-[30rem] text-lg leading-relaxed text-site-mist">
+      <Facade />
+      <div className="relative mx-auto max-w-[1320px] px-6 pb-36 pt-20 md:px-10 lg:pb-52 lg:pt-32">
+        <p className="hud mb-8 flex items-center gap-3 text-[13px] tracking-[0.2em] text-[#c4a574]">
+          <span aria-hidden="true" className="inline-block h-[2px] w-8 bg-[#c4a574]" />
+          End of shift
+        </p>
+        <div className="max-w-[980px]">
+          <FitType
+            as="h2"
+            id="close-title"
+            label="Run it before it runs you."
+            lines={CLOSE_LINES}
+            bigFirst
+            animate="view"
+          />
+        </div>
+        <div className="mt-12 grid gap-8 border-t border-white/[0.08] pt-8 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-16">
+          <p className="max-w-[34rem] text-lg leading-relaxed text-site-mist sm:text-xl">
             The whole week is ready now. Apply for partner access, or start your own team on a free
             14-day trial at the founding price.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3">
             <a
               href="/partners"
               data-magnetic
-              className={`${btn.primary} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto`}
+              className={`${btn.primary} w-full justify-center !px-7 !py-4 text-base sm:w-auto`}
             >
               Apply for partner access <Arrow size={17} />
             </a>
             <a
               href="/pricing#trial"
               data-magnetic
-              className={`${btn.ghost} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto`}
+              className={`${btn.ghost} w-full justify-center !px-7 !py-4 text-base sm:w-auto`}
             >
               Start a free trial
             </a>
@@ -1291,5 +1241,42 @@ function Close() {
         </div>
       </div>
     </section>
+  );
+}
+
+/** The building across the street at the end of the shift: its windows come on as the close scrolls in.
+ *  Deterministic pattern (same on server and browser); reduced motion shows it lit and still. */
+const FACADE_COLS = 26;
+const FACADE_ROWS = 7;
+const FACADE = Array.from({ length: FACADE_COLS * FACADE_ROWS }, (_, k) => {
+  const h = Math.imul(k + 7, 2654435761) >>> 0;
+  const lit = h % 100 < 34;
+  const warm = (h >>> 8) % 5 !== 0;
+  return { lit, warm, d: (h >>> 12) % 1600 };
+});
+
+function Facade() {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { margin: "0px 0px -10% 0px" });
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!prefersReducedMotion()) setArmed(true);
+  }, []);
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      className={`facade ${armed ? "is-armed" : ""} ${seen ? "is-on" : ""}`}
+      style={{ "--cols": FACADE_COLS } as React.CSSProperties}
+    >
+      {FACADE.map((w, k) => (
+        <span
+          key={k}
+          data-lit={w.lit || undefined}
+          data-cool={(w.lit && !w.warm) || undefined}
+          style={w.lit ? ({ "--d": `${w.d}ms` } as React.CSSProperties) : undefined}
+        />
+      ))}
+    </div>
   );
 }

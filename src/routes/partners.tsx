@@ -59,6 +59,9 @@ const STEPS = [
   "Set your default program once, then add your first client. Their team gets an invite with their own company name in it, the schedule runs itself, and you get the record.",
 ] as const;
 
+// When each step happens, in the pilot's own words: your team plays tonight, your first client next week.
+const WHEN = ["Today", "Tonight", "Next week"] as const;
+
 /** Founding spots left, live from the server. Hidden until it loads (and if it can't), so it never shows a guess. */
 function Spots({ meter = false, className = "" }: { meter?: boolean; className?: string }) {
   const [s, setS] = useState<{ left: number; total: number } | null>(null);
@@ -124,7 +127,7 @@ function Partners() {
       <SkipLink />
       <SiteNav />
       <main id="main">
-        <section className="mx-auto max-w-[1320px] px-6 pb-12 pt-14 sm:pt-20 md:px-10">
+        <section className="mx-auto grid max-w-[1320px] gap-8 px-6 pb-14 pt-14 sm:pt-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:items-end lg:gap-16">
           <div className="max-w-[720px]">
             <FitType
               as="h1"
@@ -138,7 +141,8 @@ function Partners() {
               ]}
             />
           </div>
-          <p className="mt-6 max-w-[40rem] text-lg leading-relaxed text-site-mist">
+          <div className="lg:pb-2">
+          <p className="max-w-[40rem] text-lg leading-relaxed text-site-mist">
             Dry Run Cyber is security awareness training played as a first-person night shift. Your
             clients make real calls under pressure, wrong answers play out in the room, and you get
             the record insurers and auditors ask for.
@@ -146,7 +150,7 @@ function Partners() {
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               href="#apply"
-              className={`${btn.primary} w-full justify-center !px-6 !py-3.5 text-base sm:w-auto`}
+              className={`${btn.primary} btn-long w-full justify-center !px-6 !py-3.5 text-base sm:w-auto`}
             >
               Start a Founding Partner Pilot <Arrow size={17} />
             </a>
@@ -158,6 +162,7 @@ function Partners() {
             </a>
           </div>
           <Spots className="mt-7" />
+          </div>
         </section>
 
         <section aria-label="The partner portal" className="mx-auto max-w-[1320px] px-6 md:px-10">
@@ -169,11 +174,11 @@ function Partners() {
         </section>
 
         <section aria-label="Partner terms" className="mx-auto max-w-[1320px] px-6 md:px-10">
-          <dl className="grid gap-10 border-t border-site-rule pt-12 sm:grid-cols-2 xl:grid-cols-4">
+          <dl className="terms mt-16 grid sm:grid-cols-2 xl:grid-cols-4">
             {TERMS.map(([big, small, body]) => (
-              <div key={big}>
+              <div key={big} className="terms-cell">
                 <dt>
-                  <span className="display block text-[48px] leading-none">{big}</span>
+                  <span className="display block text-[40px] leading-none sm:text-[44px] xl:text-[36px] 2xl:text-[40px]">{big}</span>
                   <span className="mt-2 block text-[15px] text-site-dim">{small}</span>
                 </dt>
                 <dd className="mt-4 text-[16px] leading-relaxed text-site-mist">{body}</dd>
@@ -320,7 +325,7 @@ function Partners() {
                 get asked about: NIST, CIS, HIPAA and CMMC. Built to support their security
                 awareness requirements, and fun enough that people finish it.
               </p>
-              <a href="#apply" className={`${btn.primary} mt-8 !px-6 !py-3.5 text-base`}>
+              <a href="#apply" className={`${btn.primary} btn-long mt-8 !px-6 !py-3.5 text-base`}>
                 Start a Founding Partner Pilot <Arrow size={17} />
               </a>
             </div>
@@ -335,11 +340,20 @@ function Partners() {
             >
               How it works.
             </h2>
-            <ol className="mt-8 grid gap-8 lg:grid-cols-3">
+            <ol className="p-steps mt-12 grid gap-10 lg:grid-cols-3 lg:gap-12">
               {STEPS.map((s, i) => (
-                <li key={s} className="text-[16px] leading-relaxed text-site-mist">
-                  <span className="display block text-[28px] text-site-paper">{i + 1}</span>
-                  <span className="mt-2 block">{s}</span>
+                <li key={s} className="step text-[16px] leading-relaxed text-site-mist">
+                  <span className="step-dot" aria-hidden="true" />
+                  <span className="hud block text-[13px] tracking-[0.18em] text-[#c4a574]">
+                    {WHEN[i]}
+                  </span>
+                  <span className="mt-3 flex items-baseline gap-4">
+                    <span className="display step-num text-[52px] !leading-none" aria-hidden="true">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="sr-only">Step {i + 1}. </span>
+                  </span>
+                  <span className="mt-4 block max-w-[24rem]">{s}</span>
                 </li>
               ))}
             </ol>
@@ -364,10 +378,12 @@ function Partners() {
                 converts.
               </p>
             </div>
-            <LeadForm
-              kind="partner"
-              roles={["Owner or founder", "Sales or account management", "Technical lead", "Other"]}
-            />
+            <div className="start-form">
+              <LeadForm
+                kind="partner"
+                roles={["Owner or founder", "Sales or account management", "Technical lead", "Other"]}
+              />
+            </div>
           </div>
         </section>
       </main>
