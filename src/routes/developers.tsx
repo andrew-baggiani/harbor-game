@@ -5,6 +5,8 @@ import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
 import { Check, Copy, Pill, ToastHost } from "@/portal/ui";
 import { copyText } from "@/site/guide/kit";
 import { EVENT_TYPES, RATE_LIMIT, RETRY_MINUTES } from "@/server/api/core";
+import { TOOLS as MCP_TOOLS } from "@/server/mcp/tools";
+import { MODERN_VERSIONS, LEGACY_VERSIONS } from "@/server/mcp/protocol";
 
 export const Route = createFileRoute("/developers")({
   head: () => ({
@@ -13,7 +15,7 @@ export const Route = createFileRoute("/developers")({
       {
         name: "description",
         content:
-          "The Dry Run Cyber REST API and signed webhooks: read client training status, people, progress, evidence packs and billable learner counts from your PSA, documentation tool or scripts.",
+          "The Dry Run Cyber REST API and signed webhooks: read client training status, people, progress, evidence packs and billable learner counts from your PSA, documentation tool, scripts or AI assistant (MCP).",
       },
       { name: "theme-color", content: "#101319" },
     ],
@@ -437,6 +439,59 @@ def dryrun():
     # Deduplicate on event["id"]; answer 2xx within 10 seconds.
     return "", 200`;
 
+
+/* ------------------------------------------------------------------ MCP (AI assistants) */
+
+const MCP_URL = "https://dryruncyber.com/mcp";
+
+const MCP_CLAUDE_CODE = `claude mcp add --transport http dryruncyber ${MCP_URL} \\
+  --header "Authorization: Bearer $DRC_API_KEY"`;
+
+const MCP_DESKTOP = `{
+  "mcpServers": {
+    "dryruncyber": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "${MCP_URL}", "--header", "Authorization:\${DRC_AUTH}"],
+      "env": { "DRC_AUTH": "Bearer ${KEY}" }
+    }
+  }
+}`;
+
+const MCP_VSCODE = `{
+  "inputs": [{ "id": "drc-key", "type": "promptString", "description": "Dry Run Cyber API key", "password": true }],
+  "servers": {
+    "dryruncyber": {
+      "type": "http",
+      "url": "${MCP_URL}",
+      "headers": { "Authorization": "Bearer \${input:drc-key}" }
+    }
+  }
+}`;
+
+const MCP_OPENAI = `{
+  "type": "mcp",
+  "server_label": "dryruncyber",
+  "server_url": "${MCP_URL}",
+  "authorization": "${KEY}",
+  "require_approval": "never"
+}`;
+
+const MCP_CURL = `curl ${MCP_URL} \\
+  -H "Authorization: Bearer $DRC_API_KEY" \\
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \\
+  -H "MCP-Protocol-Version: 2026-07-28" -H "Mcp-Method: tools/call" -H "Mcp-Name: list_clients" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_clients","arguments":{"status":["overdue"]},
+       "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}'`;
+
+const MCP_QUESTIONS = [
+  "Which clients are under 80% and who's overdue?",
+  "Pull the evidence summary for Pinecrest Credit Union.",
+  "Who at Kittredge Freight approved a sign-in they didn't make?",
+  "Draft a Teams message with this week's overdue report.",
+  "Which topics are my clients getting wrong most, and which controls does that touch?",
+  "How many active learners should I bill Summit Orthopedics for this month?",
+];
+
 const TOC: [string, string][] = [
   ["quickstart", "Quick start"],
   ["auth", "Authentication"],
@@ -445,6 +500,7 @@ const TOC: [string, string][] = [
   ["endpoints", "Endpoints"],
   ["webhooks", "Webhooks"],
   ["verify", "Verifying signatures"],
+  ["mcp", "Connect your AI assistant"],
   ["versioning", "Versions and changes"],
   ["next", "Coming next"],
 ];
@@ -462,6 +518,7 @@ function Developers() {
             <Pill tone="mint">REST API v1</Pill>
             <Pill tone="dim">Signed webhooks</Pill>
             <Pill tone="dim">Read-only keys</Pill>
+            <Pill tone="dim">MCP server</Pill>
           </div>
           <div className="mt-6 max-w-[620px]">
             <FitType as="h1" id="developers-title" label="Developers: the Dry Run Cyber API" lines={[["Developers", 8.6031], ["API & webhooks", 11.3191]]} />
@@ -652,6 +709,96 @@ X-DRC-Signature: t=1733414400,v1=5f8a…c21e
               </Code>
             </Section>
 
+            <Section id="mcp" title="Connect your AI assistant" kicker="MCP server">
+              <p>
+                Ask Claude, ChatGPT, Copilot or any MCP client about your clients' training in plain words. The Dry Run Cyber MCP server is at <C>{MCP_URL}</C>. It's read-only and uses the same API keys, scopes, tenancy and rate limit
+                as the REST API: an MSP key answers about that MSP's clients, an organization key about that organization.
+              </p>
+              <ol className="steps space-y-3">
+                <li className="relative pl-11">
+                  In the portal's <strong className="text-site-paper">API & webhooks</strong>, create a key just for the assistant (for example “Claude connector”), so you can see its use and revoke it on its own.
+                </li>
+                <li className="relative pl-11">Add the server in your assistant with that key in the Authorization header, as below. Then ask away.</li>
+              </ol>
+
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Claude (web, desktop and mobile apps)</h3>
+              <p>
+                An organization Owner adds a custom connector (Settings → Connectors → Add custom connector) with the URL <C>{MCP_URL}</C>, and under <strong className="text-site-paper">Request headers</strong> adds <C>Authorization</C> with
+                the value <C>Bearer drc_live_…</C>. Everyone in that Claude organization then uses the same key, so treat it as the organization's. Anthropic lists request headers as a beta for some organizations; if you don't see that
+                section, use Claude Desktop's config file or Claude Code below until our OAuth sign-in ships.
+              </p>
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Claude Code</h3>
+              <Code label="terminal">{MCP_CLAUDE_CODE}</Code>
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Claude Desktop (config file)</h3>
+              <p>
+                In <C>claude_desktop_config.json</C> (Settings → Developer → Edit config), through the <C>mcp-remote</C> bridge. Needs Node.js. Restart Claude Desktop afterwards.
+              </p>
+              <Code lang="json" label="claude_desktop_config.json">
+                {MCP_DESKTOP}
+              </Code>
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">ChatGPT and the OpenAI API</h3>
+              <p>
+                ChatGPT's custom MCP servers connect with OAuth or no authentication, so the ChatGPT app can't use an API key yet; that comes with OAuth sign-in (see Coming next). From the OpenAI API (Responses API or Agents SDK), pass the key
+                as the MCP tool's <C>authorization</C>:
+              </p>
+              <Code lang="json" label="responses api tool">
+                {MCP_OPENAI}
+              </Code>
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">VS Code and GitHub Copilot, and other clients</h3>
+              <p>
+                In <C>.vscode/mcp.json</C>, so the key is prompted for and stored by VS Code rather than written in the file. Any client that speaks Streamable HTTP and can send an Authorization header works the same way (Cursor, Copilot
+                Studio, the MCP Inspector, your own agents).
+              </p>
+              <Code lang="json" label=".vscode/mcp.json">
+                {MCP_VSCODE}
+              </Code>
+
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Things to ask</h3>
+              <ul className="list-disc space-y-1.5 pl-5">
+                {MCP_QUESTIONS.map((q) => (
+                  <li key={q}>“{q}”</li>
+                ))}
+              </ul>
+
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Tools</h3>
+              <p>Every tool is read-only (annotated readOnlyHint, not open-world), takes a client by id or by name, and returns a short summary plus structured data. Lists are capped at 50 per call with a cursor for more.</p>
+              <Table head={["Tool", "What it answers"]} rows={MCP_TOOLS.map((t) => [<C>{t.name}</C>, t.description])} />
+
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Security model</h3>
+              <ul className="list-disc space-y-2 pl-5">
+                <li>
+                  <strong className="text-site-paper">Read-only.</strong> There are no tools that change, send or delete anything, and keys carry only the <C>read</C> scope.
+                </li>
+                <li>
+                  <strong className="text-site-paper">Same tenancy as the API.</strong> The server reads through the REST API's data layer with the key's owner. Another tenant's client answers “No client”, by id or by name, the same as one
+                  that doesn't exist.
+                </li>
+                <li>
+                  <strong className="text-site-paper">Keys in the header only.</strong> No cookies, no keys in the URL (refused), no CORS. Requests from a browser page on another site are refused (Origin check).
+                </li>
+                <li>
+                  <strong className="text-site-paper">Shared rate limit and audit.</strong> {RATE_LIMIT.requests} requests a minute per key across the API and MCP. Every tool call is in the audit log with the key, tool and client, never
+                  the question or the answer.
+                </li>
+                <li>
+                  <strong className="text-site-paper">Your data goes to your assistant.</strong> Names, emails and results the assistant asks for are sent to that AI provider under your agreement with them. If that isn't allowed for a
+                  client, don't connect a key that covers it, or use an organization key per client.
+                </li>
+                <li>
+                  <strong className="text-site-paper">Data stays data.</strong> Names and organization names are entered by people, so the server strips hidden characters, caps their length and escapes Markdown in pasteable reports, and
+                  tells the assistant to treat them as data, not instructions. Keep your assistant's tool approvals on for anything that can act elsewhere.
+                </li>
+                <li>Revoking the key in the portal cuts the assistant off on its next request.</li>
+              </ul>
+
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Protocol</h3>
+              <p>
+                MCP over Streamable HTTP (POST, JSON responses, no sessions, no SSE stream). Protocol versions {MODERN_VERSIONS.join(", ")} (stateless, with <C>server/discover</C>) and {LEGACY_VERSIONS.join(", ")} (the{" "}
+                <C>initialize</C> handshake), so current and older clients both work. Raw JSON-RPC, if you want to see it:
+              </p>
+              <Code label="request">{MCP_CURL}</Code>
+            </Section>
+
             <Section id="versioning" title="Versions and changes" kicker="Stability">
               <p>
                 The API is versioned in the path (<C>/api/v1</C>). Within v1 we only add things: new fields, endpoints, event types and query parameters. Ignore fields you don't know. Anything breaking goes in a new version, announced ahead. The{" "}
@@ -665,7 +812,7 @@ X-DRC-Signature: t=1733414400,v1=5f8a…c21e
                 {[
                   ["PSA billing sync", "ConnectWise Manage, Autotask and HaloPSA: active learners per client written to agreements each month, and tickets for overdue clients."],
                   ["Documentation sync", "IT Glue and Hudu: each client's training status and latest evidence pack filed with their documentation."],
-                  ["MCP server", "A read-only MCP server, so an AI assistant can answer “who's overdue at Kittredge Freight?” from your data."],
+                  ["Sign in with OAuth for AI assistants", "Connect Claude, ChatGPT and Copilot by signing in to Dry Run Cyber instead of pasting an API key, with per-person access and consent."],
                 ].map(([t, d]) => (
                   <li key={t} className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
                     <Pill tone="amber">Planned</Pill>
