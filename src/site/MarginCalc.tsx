@@ -78,8 +78,8 @@ export function MarginCalc() {
   const share = Math.max(0, Math.min(100, m.pct));
 
   return (
-    <div className="calc grid gap-8 rounded-[22px] border border-white/[0.08] bg-[#121620] p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] lg:gap-12 lg:p-10">
-      <div className="flex flex-col gap-7">
+    <div className="calc grid gap-5 rounded-[22px] border border-white/[0.08] bg-[#121620] p-5 sm:gap-8 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] lg:gap-12 lg:p-10">
+      <div className="flex flex-col gap-5 sm:gap-7">
         <Slider
           label="Clients on the program"
           value={clients}
@@ -107,16 +107,16 @@ export function MarginCalc() {
           onChange={setPrice}
           format={(v) => usd(v, true)}
         />
-        <p className="text-[13.5px] leading-relaxed text-site-dim">
+        <p className="text-[13px] leading-relaxed text-site-dim sm:text-[13.5px]">
           You pay {usd(COST, true)} per active learner, billed monthly. Ex-employees and unused
           seats aren't billed. You set and bill your clients' price.
         </p>
       </div>
 
-      <div className="flex flex-col justify-between gap-6 rounded-2xl bg-white/[0.02] p-5 ring-1 ring-white/[0.06] sm:p-6">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl bg-white/[0.02] p-4 ring-1 ring-white/[0.06] sm:gap-6 sm:p-6">
         <div>
           <p className="text-[14px] text-site-dim">You keep each month</p>
-          <p className="display mt-1 text-[44px] !leading-none tabular-nums text-site-mint sm:text-[56px]">
+          <p className="display mt-1 text-[40px] !leading-none tabular-nums text-site-mint sm:text-[56px]">
             {usd(Math.round(monthly))}
           </p>
           <p className="mt-2 text-site-mist">

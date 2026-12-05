@@ -76,7 +76,7 @@ function AssessmentPage() {
         </p>
       }
     >
-      <div className="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] xl:gap-14">
+      <div className="mt-6 grid items-start gap-6 sm:mt-10 sm:gap-10 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] xl:gap-14">
         <form className="no-print space-y-5" onSubmit={(e) => e.preventDefault()} aria-label="Assessment questions">
           <Q n={1} title="Who's it for">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -244,9 +244,11 @@ function PlanDoc({ a, plan }: { a: Assessment; plan: Plan }) {
   const [today, setToday] = useState("");
   useEffect(() => setToday(new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })), []);
   const [done, setDone] = useState<Record<string, boolean>>({});
+  // Phones fold each action to its title and why; the steps and sources open on tap (print shows everything).
+  const [unfold, setUnfold] = useState<Record<string, boolean>>({});
   const tiersInUse = [...new Set(plan.actions.map((x) => x.tier))] as Tier[];
   return (
-    <article aria-label="Action plan" className="print-doc fm-cover p-6 sm:p-9">
+    <article aria-label="Action plan" className="print-doc fm-cover p-4 sm:p-9">
       <header className="print-keep">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="hud text-[12.5px] fm-gold">AI risk action plan{a.msp.trim() ? ` · Prepared by ${a.msp.trim()}` : ""}</span>
@@ -309,6 +311,20 @@ function PlanDoc({ a, plan }: { a: Assessment; plan: Plan }) {
                     <TierChip tier={x.tier} />
                   </div>
                   <p className="mt-1.5 text-[14.5px] leading-relaxed text-site-mist">{x.why}</p>
+                  <button
+                    type="button"
+                    className="act-more no-print md:hidden"
+                    aria-expanded={!!unfold[x.id]}
+                    aria-controls={`act-${x.id}`}
+                    onClick={() => setUnfold((u) => ({ ...u, [x.id]: !u[x.id] }))}
+                  >
+                    {x.how.length} {x.how.length === 1 ? "step" : "steps"}
+                    {x.how.some((_, i) => done[`${x.id}-${i}`]) ? ` · ${x.how.filter((_, i) => done[`${x.id}-${i}`]).length} done` : ""}
+                    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4">
+                      <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                  <div id={`act-${x.id}`} className="act-body" data-open={unfold[x.id] ? "true" : undefined}>
                   <ul className="mt-3 space-y-1.5">
                     {x.how.map((h, i) => {
                       const k = `${x.id}-${i}`;
@@ -334,6 +350,7 @@ function PlanDoc({ a, plan }: { a: Assessment; plan: Plan }) {
                       })}
                     </p>
                   ) : null}
+                  </div>
                 </li>
               ))}
             </ol>

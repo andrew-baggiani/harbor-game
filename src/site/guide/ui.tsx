@@ -1,5 +1,6 @@
 // Building blocks for long-form guides on the public site.
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Check } from "@/portal/ui";
 
 /* ------------------------------------------------------------------ sources (numbered footnotes) */
@@ -51,15 +52,75 @@ export function SourceList() {
 
 /* ------------------------------------------------------------------ chapter frame */
 
-export function Chapter({ id, n, title, lede, children }: { id: string; n: number; title: string; lede?: ReactNode; children: ReactNode }) {
+/** True from md up, after mount. Phones fold each chapter to its title and lede, so the manual reads as a contents
+ *  list; anything that links into a chapter (contents, cross-links, a hash on load) opens it first. */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+/** Folded-on-phones state for a section: opens when a link or the page hash points inside it. */
+export function useFold() {
+  const wide = useWide();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const inside = (hash: string) => {
+      if (!hash || hash.length < 2) return false;
+      const t = document.getElementById(decodeURIComponent(hash.slice(1)));
+      return !!t && !!ref.current?.contains(t);
+    };
+    const reveal = (hash: string) => {
+      if (!inside(hash)) return;
+      flushSync(() => setOpen(true));
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+    };
+    reveal(location.hash);
+    const onHash = () => reveal(location.hash);
+    // Same-hash clicks fire no hashchange, so catch in-page links before the browser scrolls.
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href^='#']");
+      if (a && inside(a.getAttribute("href") ?? "")) flushSync(() => setOpen(true));
+    };
+    window.addEventListener("hashchange", onHash);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, []);
+  return { ref, open, setOpen, shown: wide || open };
+}
+
+export function FoldToggle({ id, open, shown, onToggle, label = "chapter" }: { id: string; open: boolean; shown: boolean; onToggle: () => void; label?: string }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-24 border-t border-white/[0.06] pt-14 first:border-t-0 first:pt-0">
+    <button type="button" className="chap-toggle md:hidden" aria-expanded={shown} aria-controls={id} onClick={onToggle}>
+      {open ? `Close ${label}` : `Read ${label}`}
+      <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4">
+        <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
+
+export function Chapter({ id, n, title, lede, children }: { id: string; n: number; title: string; lede?: ReactNode; children: ReactNode }) {
+  const { ref, open, setOpen, shown } = useFold();
+  return (
+    <section ref={ref} id={id} aria-labelledby={`${id}-h`} data-open={open ? "true" : undefined} className="chap scroll-mt-24 border-t border-white/[0.06] pt-14 first:border-t-0 first:pt-0">
       <p className="num text-sm font-bold text-site-violet-hi">Chapter {n}</p>
       <h2 id={`${id}-h`} className="display mt-2 text-[clamp(1.9rem,3.6vw,2.7rem)] font-extrabold leading-[1.04]" style={{ fontStretch: "118%" }}>
         {title}
       </h2>
-      {lede ? <p className="mt-5 text-xl leading-relaxed text-site-paper/90">{lede}</p> : null}
-      <div className="prose-guide mt-8">{children}</div>
+      {lede ? <p className="chap-lede mt-5 text-xl leading-relaxed text-site-paper/90">{lede}</p> : null}
+      <FoldToggle id={`${id}-body`} open={open} shown={shown} onToggle={() => setOpen((o) => !o)} />
+      <div id={`${id}-body`} className="chap-body prose-guide mt-8">{children}</div>
     </section>
   );
 }

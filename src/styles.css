@@ -608,7 +608,7 @@ html.fit-armed .site .fit-wait:not(.is-in) .ch { animation-play-state: paused; }
   .site .floor-ind { height: 30px; padding: 0 8px 0 7px; gap: 5px; }
   .site .floor-num { font-size: 19px; height: 22px; line-height: 22px; }
 }
-@media (max-width: 359px) { .site .floor-ind { display: none; } }
+@media (max-width: 399px) { .site .floor-ind { display: none; } }
 
 /* The close: headlights from the street sweep across the ceiling now and then. Transform-only, GPU-cheap. */
 .site .close-night::before {
@@ -1230,3 +1230,226 @@ html.reveal-on .site .section-head {
 @keyframes drc-bar-top { from { transform: translateY(-100%); } to { transform: translateY(0); } }
 @keyframes drc-bar-bottom { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .drc-bar-top, .drc-bar-bottom { animation: none; } }
+
+/* ───────────── Mobile pass: phones get short, scannable pages, not the desktop stacked into one column. ───────────── */
+
+/* Pricing: the receipt repeats the Teams card, so it is desktop-only. Plans are a swipeable rail of cards below lg. */
+@media (max-width: 1023px) { .site .receipt { display: none; } }
+.site .plan-more { display: none; }
+.site .plan-dots { display: none; }
+@media (max-width: 1023px) {
+  .site .plans {
+    grid-auto-flow: column;
+    grid-auto-columns: min(84%, 21rem);
+    gap: 12px;
+    margin-inline: -1.5rem;
+    padding: 2px 1.5rem 4px;
+    scroll-padding-inline: 1.5rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    border: 0;
+  }
+  .site .plans::-webkit-scrollbar { display: none; }
+  .site .plan {
+    scroll-snap-align: start;
+    padding: 20px 18px 18px;
+    border: 1px solid var(--color-site-rule) !important;
+    border-radius: 20px;
+    background: #121620;
+    overflow: hidden;
+  }
+  .site .plan:first-child { border-color: rgb(139 44 245 / 0.45) !important; background: radial-gradient(90% 50% at 0% 0%, rgb(139 44 245 / 0.16), transparent 70%), #121620; }
+  .site .plan-mark { display: none; }
+  .site .plan-who { font-size: 14px; line-height: 1.35; }
+  .site .plan-badge { margin-top: 14px; font-size: 11px; letter-spacing: 0.1em; padding: 4px 10px; }
+  .site .plan-price { margin-top: 12px; }
+  .site .plan-price .display { font-size: 48px; }
+  .site .plan-unit { margin-top: 8px; font-size: 14px; line-height: 1.4; }
+  .site .plan .text-site-mint { margin-top: 8px; font-size: 14px; }
+  .site .plan-more {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0;
+    font-size: 14.5px; font-weight: 600; color: var(--color-site-paper);
+  }
+  .site .plan-more svg { transition: transform 0.25s; }
+  .site .plan-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .plan-points { display: none; margin-top: 0; font-size: 14.5px; }
+  .site .plan-points[data-open] { display: block; }
+  .site .plan-points li { padding-block: 8px; }
+  .site .plan-points[data-open] { margin-bottom: 4px; }
+  .site .plan-cta { margin-top: auto; min-height: 48px; }
+  .site .plan-more { margin-bottom: 10px; }
+  .site .plan-dots { display: flex; justify-content: center; gap: 2px; margin-top: 4px; }
+  .site .plan-dots button { display: grid; place-items: center; width: 44px; height: 44px; }
+  .site .plan-dots span { width: 8px; height: 8px; border-radius: 999px; background: rgb(255 255 255 / 0.22); transition: width 0.25s, background-color 0.25s; }
+  .site .plan-dots [aria-current="true"] span { width: 22px; background: var(--color-site-violet-hi, #a45cff); }
+  /* Calculator: slider and total first, the tier table behind "See all team sizes". */
+  .site .tcalc { grid-template-areas: "a" "b" "c"; }
+  .site .tcalc .calc-a { grid-area: a; }
+  .site .tcalc .calc-b { grid-area: b; padding: 16px; gap: 14px; }
+  .site .tcalc .calc-c { grid-area: c; margin-top: -4px; }
+  .site .tcalc .calc-more {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0;
+    font-size: 14.5px; font-weight: 600; color: var(--color-site-mist);
+  }
+  .site .tcalc .calc-more svg { transition: transform 0.25s; }
+  .site .tcalc .calc-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .tcalc .calc-tiers { display: none; }
+  .site .tcalc .calc-tiers[data-open] { display: block; }
+  .site .tcalc .calc-tiers table { margin-top: 4px; }
+  .site .tcalc .calc-ctas > a { flex: 1 1 9rem; min-height: 48px; }
+}
+@media (min-width: 1024px) {
+  .site .tcalc { grid-template-areas: "a b" "c b"; }
+  .site .tcalc .calc-a { grid-area: a; }
+  .site .tcalc .calc-b { grid-area: b; }
+  .site .tcalc .calc-c { grid-area: c; }
+  .site .tcalc .calc-more { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .plan-more svg, .site .tcalc .calc-more svg, .site .plan-dots span, .site .faq-chev { transition: none; }
+}
+
+/* Trial and demo: on phones the two tabs become one segmented switch over a tight form. */
+@media (max-width: 1023px) {
+  .site .start-panel { padding-top: 28px; }
+  .site .start-tabs { grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px var(--color-site-rule); }
+  .site .start-tab { display: grid; place-items: center; min-height: 48px; padding: 6px 8px; border-radius: 10px; font-family: var(--font-text, inherit); font-size: clamp(13.5px, 3.9vw, 15px) !important; white-space: nowrap; font-weight: 700; font-stretch: 100%; letter-spacing: 0; text-transform: none; line-height: 1.15; text-align: center !important; text-decoration: none !important; color: var(--color-site-mist); }
+  .site .start-tab[aria-selected="true"] { background: var(--color-site-violet); color: var(--color-site-paper); box-shadow: 0 8px 24px -10px rgb(139 44 245 / 0.8); }
+  .site .start-tab[aria-selected="true"]::after { display: none; }
+  .site .start-form { padding: 16px; border-radius: 18px; }
+}
+
+/* FAQ: an accordion below md; every answer open from md up. */
+.site .faq-q { display: flex; width: 100%; align-items: flex-start; justify-content: space-between; gap: 12px; text-align: left; font: inherit; color: inherit; cursor: default; }
+.site .faq-chev { display: none; }
+@media (max-width: 767px) {
+  .site .faq > div { padding-block: 0; gap: 0; }
+  .site .faq dt { font-size: 16px; }
+  .site .faq-q { min-height: 56px; align-items: center; padding-block: 12px; cursor: pointer; }
+  .site .faq-chev { display: block; color: var(--color-site-dim); transition: transform 0.25s; }
+  .site .faq-q[aria-expanded="true"] .faq-chev { transform: rotate(180deg); }
+  .site .faq-a { display: none; padding-bottom: 16px; font-size: 15px; }
+  .site .faq > [data-open] .faq-a { display: block; }
+}
+
+/* Horizontal rails: a row of cards that swipes on small screens (the next card peeks in) and is a grid above. */
+@media (max-width: 639px) { .site .rail-sm { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1.5rem; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 6px; } .site .rail-sm::-webkit-scrollbar { display: none; } }
+@media (max-width: 767px) { .site .rail-md { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1.5rem; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 6px; } .site .rail-md::-webkit-scrollbar { display: none; } }
+@media (max-width: 1023px) {
+  .site .rail-lg { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1.5rem; scrollbar-width: none; overscroll-behavior-x: contain; padding-top: 4px; padding-bottom: 6px; }
+  .site .rail-lg::-webkit-scrollbar { display: none; }
+  .site .rules > .rules-card { width: min(86%, 26rem); flex-shrink: 0; scroll-snap-align: start; }
+}
+
+/* Home on phones: each story beat fits about a screen. */
+@media (max-width: 639px) {
+  .site .rules-card { padding: 20px; }
+  .site .rules-card ul { margin-top: 12px; font-size: 14.5px; }
+  .site .rules-card ul > li + li { margin-top: 8px; }
+  .site .rules-card dl { margin-top: 14px; font-size: 14.5px; row-gap: 8px; }
+  .site .try-mail > div:first-child { padding: 12px 16px; }
+  .site .try-mail > div:nth-child(2) { padding: 14px 16px; }
+  .site .try-mail > div:nth-child(2) > * + * { margin-top: 10px; }
+  .site .try-clock { margin-top: 1.25rem; }
+  .site .scrub-panel { min-height: 0; padding: 20px 52px 22px 18px; gap: 1rem; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .site .scrub-window { width: 64px; border-radius: 14px; }
+  .site .scrub-panel .display { font-size: 27px; margin-top: 6px; }
+  .site .scrub-panel p.mt-4 { margin-top: 8px; font-size: 15px; }
+  .site .scrub-play { top: 10px; right: 10px; width: 44px; height: 44px; }
+  .site .scrub-rail { margin-top: 10px; }
+  .site .chain-pick { padding: 13px 12px 13px 10px; font-size: 15.5px; row-gap: 3px; }
+  .site .chain-fig { padding: 14px; border-radius: 18px; }
+  .site .chain-list .chain-fig { margin: 2px 0 12px; }
+  .site .chain-node { padding: 11px 13px; }
+  .site .chain-node p { margin-top: 4px; font-size: 15px; }
+  .site .chain-fuse { height: 18px; padding-left: 20px; }
+  .site .chain-gap { margin: 4px 0; font-size: 19px; }
+  .site .dossier-head { padding: 11px 16px; }
+  .site .dossier-row { padding: 10px 16px; font-size: 15px; }
+  .site .aurora { padding: 10px; }
+  .site .aurora .panel { padding: 16px; }
+  .site .aurora [aria-live="off"] > li:nth-child(n + 3) { display: none; }
+  .site .week-rail a > span:nth-child(3) { font-size: 14px; }
+  .site .facade { height: 84px; }
+}
+
+/* Partners on phones: terms as a rail of spec cards, a tighter timeline. */
+@media (max-width: 639px) {
+  .site .terms { border: 0; border-radius: 0; background: none; overflow-x: auto; margin-inline: -1.5rem; padding-inline: 1.5rem; }
+  .site .terms .terms-cell { width: min(78%, 20rem); flex-shrink: 0; scroll-snap-align: start; padding: 18px 18px 20px; border: 1px solid var(--color-site-rule) !important; border-radius: 18px; background: #121620; }
+  .site .terms .terms-cell:first-child { background: radial-gradient(80% 60% at 0% 0%, rgb(139 44 245 / 0.16), transparent 70%), #121620; }
+  .site .terms .display { font-size: 32px; }
+  .site .step { padding-top: 26px; }
+  .site .step .step-num { font-size: 34px !important; }
+  .site .step > span.mt-3 { margin-top: 6px; }
+  .site .step > span.mt-4 { margin-top: 6px; }
+}
+@media (max-width: 639px) {
+  .site .pp-head { flex-wrap: nowrap; align-items: flex-start; gap: 10px; }
+  .site .pp-head > div:first-child { flex: 1 1 auto; }
+  .site .pp-head p.mt-2 { font-size: 14px; }
+  .site .pp-gauge { zoom: 0.62; flex-shrink: 0; }
+}
+@media (max-width: 639px) { .site .lead-form textarea { height: 70px; } }
+
+/* Coverage on phones: a sticky, swipeable framework bar that shows one framework at a time; sources in one row. */
+@media (max-width: 767px) {
+  .site .cov-nav { position: sticky; top: 64px; z-index: 5; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 28px -1.5rem 0; padding: 8px 1.5rem; background: rgb(16 19 25 / 0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--color-site-rule); }
+  .site .cov-nav::-webkit-scrollbar { display: none; }
+  .site .cov-nav a { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+  .site .cov-nav a[aria-current="true"] { border-color: var(--color-site-violet); background: rgb(139 44 245 / 0.18); color: var(--color-site-paper); }
+  .site .cov-sec { margin-top: 20px; }
+  .site .cov-sec:not([data-on]) { display: none; }
+  .site .cov-src { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 0; }
+  .site .cov-src > * + * { margin-top: 0 !important; }
+  .site .cov-src > p { flex-basis: 100%; margin-bottom: 2px; }
+  .site .cov-src > details[open] { flex-basis: 100%; padding-bottom: 8px; }
+  .site .cov-src summary { display: flex; align-items: center; min-height: 44px; }
+}
+
+/* Sample record on phones: each decision's control mappings fold behind a toggle (always shown in print). */
+.site .rec-more { display: none; }
+@media (max-width: 767px) {
+  .site .rec-more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: -6px; margin-bottom: -6px; font-size: 13.5px; font-weight: 600; color: var(--color-site-dim); }
+  .site .rec-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .rec-maps { display: none; padding-bottom: 4px; }
+  .site .rec-maps[data-open] { display: block; }
+}
+@media print { .site .rec-maps { display: block !important; } }
+
+/* Legal tables on phones: each row becomes a short card instead of a table you scroll sideways. */
+@media (max-width: 639px) {
+  .site .legal-grid table, .site .legal-grid tbody, .site .legal-grid tr, .site .legal-grid td { display: block; }
+  .site .legal-grid thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .site .legal-grid tr { padding: 10px 0; border-bottom: 1px solid rgb(255 255 255 / 0.07); }
+  .site .legal-grid td { border: 0; padding: 1px 0; font-size: 14.5px; }
+  .site .legal-grid td:first-child { font-weight: 600; font-size: 15px; padding-bottom: 3px; }
+  .site .legal-grid td:not(:first-child)::before { content: attr(data-label) ": "; color: var(--color-site-dim); }
+}
+
+/* AI security manual on phones: chapters fold to title and lede, so the page reads as its contents. */
+.site .chap-toggle { display: none; }
+@media (max-width: 767px) {
+  .site .chap { padding-top: 22px; }
+  .site .chap h2 { font-size: 25px; margin-top: 4px; }
+  .site .chap-lede { margin-top: 8px; font-size: 15.5px; color: var(--color-site-mist); }
+  .site .chap-toggle {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; padding: 0;
+    font-size: 14.5px; font-weight: 600; color: var(--color-site-violet-hi);
+  }
+  .site .chap-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .chap-body { display: none; margin-top: 12px; }
+  .site .chap[data-open] .chap-body { display: block; }
+}
+
+/* Client risk assessment on phones: each action folds to its title and why; steps open on tap. */
+.site .act-more { display: none; }
+@media (max-width: 767px) {
+  .site .act-more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: -8px; font-size: 14px; font-weight: 600; color: var(--color-site-violet-hi); }
+  .site .act-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .act-body { display: none; }
+  .site .act-body[data-open] { display: block; }
+}
+@media print { .site .act-body { display: block !important; } }

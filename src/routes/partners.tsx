@@ -111,9 +111,9 @@ function ClientCard({
   children: React.ReactNode;
 }) {
   return (
-    <article className="flex flex-col rounded-[20px] border border-white/[0.08] bg-[#121620] p-5 sm:p-6">
+    <article className="client-card flex w-[min(86%,24rem)] shrink-0 snap-start flex-col rounded-[20px] border border-white/[0.08] bg-[#121620] p-4 sm:p-6 lg:w-auto">
       <p className="font-game text-xs tracking-[0.2em] text-[#c4a574]">{tag.toUpperCase()}</p>
-      <h3 className="mb-4 mt-2 text-2xl font-bold" style={{ fontStretch: "112%" }}>
+      <h3 className="mb-3 mt-1.5 text-xl font-bold sm:mb-4 sm:mt-2 sm:text-2xl" style={{ fontStretch: "112%" }}>
         {title}
       </h3>
       {children}
@@ -127,7 +127,7 @@ function Partners() {
       <SkipLink />
       <SiteNav />
       <main id="main">
-        <section className="mx-auto grid max-w-[1320px] gap-8 px-6 pb-14 pt-14 sm:pt-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:items-end lg:gap-16">
+        <section className="mx-auto grid max-w-[1320px] gap-5 px-6 pb-8 pt-7 sm:gap-8 sm:pb-14 sm:pt-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:items-end lg:gap-16">
           <div className="max-w-[720px]">
             <FitType
               as="h1"
@@ -142,12 +142,12 @@ function Partners() {
             />
           </div>
           <div className="lg:pb-2">
-          <p className="max-w-[40rem] text-lg leading-relaxed text-site-mist">
+          <p className="max-w-[40rem] text-[16px] leading-relaxed text-site-mist sm:text-lg">
             Dry Run Cyber is security awareness training played as a first-person night shift. Your
             clients make real calls under pressure, wrong answers play out in the room, and you get
             the record insurers and auditors ask for.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-8 sm:gap-3">
             <a
               href="#apply"
               className={`${btn.primary} btn-long w-full justify-center !px-6 !py-3.5 text-base sm:w-auto`}
@@ -161,27 +161,27 @@ function Partners() {
               Run your numbers
             </a>
           </div>
-          <Spots className="mt-7" />
+          <Spots className="mt-5 sm:mt-7" />
           </div>
         </section>
 
         <section aria-label="The partner portal" className="mx-auto max-w-[1320px] px-6 md:px-10">
           <PortalPreview className="mt-2" caption={false} />
-          <p className="mt-5 text-sm text-site-dim">
+          <p className="mt-4 text-[13px] text-site-dim sm:mt-5 sm:text-sm">
             Your portal, with sample data: every client's readiness, live decisions, one-click
             reminders and evidence on demand.
           </p>
         </section>
 
         <section aria-label="Partner terms" className="mx-auto max-w-[1320px] px-6 md:px-10">
-          <dl className="terms mt-16 grid sm:grid-cols-2 xl:grid-cols-4">
+          <dl className="terms rail-sm mt-9 flex gap-3 sm:mt-16 sm:grid sm:grid-cols-2 xl:grid-cols-4">
             {TERMS.map(([big, small, body]) => (
               <div key={big} className="terms-cell">
                 <dt>
                   <span className="display block text-[40px] leading-none sm:text-[44px] xl:text-[36px] 2xl:text-[40px]">{big}</span>
-                  <span className="mt-2 block text-[15px] text-site-dim">{small}</span>
+                  <span className="mt-2 block text-[14px] text-site-dim sm:text-[15px]">{small}</span>
                 </dt>
-                <dd className="mt-4 text-[16px] leading-relaxed text-site-mist">{body}</dd>
+                <dd className="mt-3 text-[15px] leading-relaxed text-site-mist sm:mt-4 sm:text-[16px]">{body}</dd>
               </div>
             ))}
           </dl>
@@ -190,36 +190,36 @@ function Partners() {
         <section
           id="numbers"
           aria-labelledby="numbers-title"
-          className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 md:px-10"
+          className="mx-auto mt-11 max-w-[1320px] sm:mt-20 scroll-mt-24 px-6 md:px-10"
         >
-          <div className="border-t border-site-rule pt-12">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end lg:gap-12">
+          <div className="border-t border-site-rule pt-8 sm:pt-12">
+            <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end lg:gap-12">
               <h2
                 id="numbers-title"
-                className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+                className="display section-head text-[29px] sm:text-[44px] lg:text-[52px]"
               >
                 Run your numbers.
               </h2>
-              <p className="max-w-[36rem] text-lg leading-relaxed text-site-mist">
+              <p className="max-w-[36rem] text-[16px] leading-relaxed text-site-mist sm:text-lg">
                 Drag in your own book. You pay a flat {"$1.25"} per active learner; whatever you
                 charge above that is yours, every month.
               </p>
             </div>
-            <div className="mt-10">
+            <div className="mt-5 sm:mt-10">
               <MarginCalc />
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="get-title" className="mx-auto mt-20 max-w-[1320px] px-6 md:px-10">
-          <div className="border-t border-site-rule pt-12">
+        <section aria-labelledby="get-title" className="mx-auto mt-11 max-w-[1320px] sm:mt-20 px-6 md:px-10">
+          <div className="border-t border-site-rule pt-8 sm:pt-12">
             <h2
               id="get-title"
-              className="display section-head max-w-[18ch] text-[34px] sm:text-[44px] lg:text-[52px]"
+              className="display section-head max-w-[18ch] text-[29px] sm:text-[44px] lg:text-[52px]"
             >
               What your clients get.
             </h2>
-            <div className="mt-10 grid gap-5 lg:grid-cols-3">
+            <div className="rules rail-lg -mx-6 mt-5 flex gap-3 px-6 sm:mt-10 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:px-0">
               <ClientCard tag="The training" title="A night shift they finish">
                 <div className="relative aspect-[16/10] overflow-hidden rounded-xl">
                   <img
@@ -232,7 +232,7 @@ function Partners() {
                     TUESDAY, 21:04
                   </span>
                 </div>
-                <p className="mt-4 text-[15.5px] leading-relaxed text-site-mist">
+                <p className="mt-3 text-[15px] leading-relaxed text-site-mist sm:mt-4 sm:text-[15.5px]">
                   First person in a real office, or a quick click-through. Ten to twenty minutes,
                   and the mistakes play out in the room.
                 </p>
@@ -252,7 +252,7 @@ function Partners() {
                     Start your shift
                   </span>
                 </div>
-                <p className="mt-4 text-[15.5px] leading-relaxed text-site-mist">
+                <p className="mt-3 text-[15px] leading-relaxed text-site-mist sm:mt-4 sm:text-[15.5px]">
                   Invites go out under your name, and your logo is what their people see when they
                   sign in. We stay in the background.
                 </p>
@@ -279,7 +279,7 @@ function Partners() {
                     </div>
                   ))}
                 </dl>
-                <p className="mt-4 text-[15.5px] leading-relaxed text-site-mist">
+                <p className="mt-3 text-[15px] leading-relaxed text-site-mist sm:mt-4 sm:text-[15.5px]">
                   Every decision is logged against NIST, CIS, HIPAA and CMMC controls, and you get a
                   monthly report across all your clients.{" "}
                   <a href="/sample-record" className="underline underline-offset-4">
@@ -294,55 +294,55 @@ function Partners() {
 
         <section
           aria-labelledby="pilot-title"
-          className="mx-auto mt-20 max-w-[1320px] px-6 md:px-10"
+          className="mx-auto mt-11 max-w-[1320px] sm:mt-20 px-6 md:px-10"
         >
-          <div className="grid gap-10 border-t border-site-rule pt-12 lg:grid-cols-[1fr_1.4fr]">
+          <div className="grid gap-5 border-t border-site-rule pt-8 sm:gap-10 sm:pt-12 lg:grid-cols-[1fr_1.4fr]">
             <div>
               <h2
                 id="pilot-title"
-                className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+                className="display section-head text-[29px] sm:text-[44px] lg:text-[52px]"
               >
                 Founding Partner Pilot.
               </h2>
-              <p className="mt-4 text-lg leading-relaxed text-site-mist">
+              <p className="mt-3 text-[16px] leading-relaxed text-site-mist sm:mt-4 sm:text-lg">
                 25 spots. Your team plays tonight. Your first client plays next week.
               </p>
-              <Spots meter className="mt-6" />
+              <Spots meter className="mt-4 sm:mt-6" />
             </div>
             <div>
-              <ul className="grid gap-4">
+              <ul className="grid gap-2.5 sm:gap-4">
                 {PILOT.map((line) => (
                   <li
                     key={line}
-                    className="border-b border-site-rule pb-4 text-[17px] leading-relaxed text-site-paper"
+                    className="border-b border-site-rule pb-2.5 text-[15.5px] leading-relaxed text-site-paper sm:pb-4 sm:text-[17px]"
                   >
                     {line}
                   </li>
                 ))}
               </ul>
-              <p className="mt-6 text-[16px] leading-relaxed text-site-mist">
+              <p className="mt-4 text-[15px] leading-relaxed text-site-mist sm:mt-6 sm:text-[16px]">
                 Every decision a learner makes is recorded and mapped to the frameworks your clients
                 get asked about: NIST, CIS, HIPAA and CMMC. Built to support their security
                 awareness requirements, and fun enough that people finish it.
               </p>
-              <a href="#apply" className={`${btn.primary} btn-long mt-8 !px-6 !py-3.5 text-base`}>
+              <a href="#apply" className={`${btn.primary} btn-long mt-5 w-full !px-6 !py-3.5 text-base sm:mt-8 sm:w-auto`}>
                 Start a Founding Partner Pilot <Arrow size={17} />
               </a>
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="how-title" className="mx-auto mt-20 max-w-[1320px] px-6 md:px-10">
-          <div className="border-t border-site-rule pt-12">
+        <section aria-labelledby="how-title" className="mx-auto mt-11 max-w-[1320px] sm:mt-20 px-6 md:px-10">
+          <div className="border-t border-site-rule pt-8 sm:pt-12">
             <h2
               id="how-title"
-              className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+              className="display section-head text-[29px] sm:text-[44px] lg:text-[52px]"
             >
               How it works.
             </h2>
-            <ol className="p-steps mt-12 grid gap-10 lg:grid-cols-3 lg:gap-12">
+            <ol className="p-steps mt-6 grid gap-6 sm:mt-12 sm:gap-10 lg:grid-cols-3 lg:gap-12">
               {STEPS.map((s, i) => (
-                <li key={s} className="step text-[16px] leading-relaxed text-site-mist">
+                <li key={s} className="step text-[15px] leading-relaxed text-site-mist sm:text-[16px]">
                   <span className="step-dot" aria-hidden="true" />
                   <span className="hud block text-[13px] tracking-[0.18em] text-[#c4a574]">
                     {WHEN[i]}
@@ -363,17 +363,17 @@ function Partners() {
         <section
           id="apply"
           aria-labelledby="apply-title"
-          className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 pb-24 md:px-10"
+          className="mx-auto mt-11 max-w-[1320px] scroll-mt-20 px-6 pb-14 sm:mt-20 sm:scroll-mt-24 sm:pb-24 md:px-10"
         >
-          <div className="grid gap-10 border-t border-site-rule pt-14 lg:grid-cols-[1fr_1.4fr]">
+          <div className="grid gap-5 border-t border-site-rule pt-8 sm:gap-10 sm:pt-14 lg:grid-cols-[1fr_1.4fr]">
             <div>
               <h2
                 id="apply-title"
-                className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+                className="display section-head text-[29px] sm:text-[44px] lg:text-[52px]"
               >
                 Start your pilot.
               </h2>
-              <p className="mt-4 text-lg leading-relaxed text-site-mist">
+              <p className="mt-3 text-[16px] leading-relaxed text-site-mist sm:mt-4 sm:text-lg">
                 Takes two minutes. No card, no commitment, and nothing to pay until a client pilot
                 converts.
               </p>

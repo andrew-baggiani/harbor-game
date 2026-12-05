@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
 import { FitType } from "@/site/FitType";
 import { LeadForm } from "@/site/LeadForm";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTween, usd } from "@/site/motion";
 import { QUOTE_FROM, TEAM_TIERS, teamTier } from "@/content/pricing";
 import { Arrow, btn } from "@/portal/ui";
@@ -109,17 +109,18 @@ function TeamCalc() {
   const shownFounding = useTween(founding, 400);
   const shownList = useTween(list, 400);
   const pct = ((n - 5) / (QUOTE_FROM - 5)) * 100;
+  const [tiers, setTiers] = useState(false);
   return (
-    <section aria-labelledby="calc-title" className="mx-auto mt-16 max-w-[1320px] px-6 md:px-10">
-      <div className="calc grid gap-8 rounded-[22px] border border-white/[0.08] bg-[#121620] p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12 lg:p-10">
-        <div>
-          <h2 id="calc-title" className="text-2xl font-bold" style={{ fontStretch: "112%" }}>
+    <section aria-labelledby="calc-title" className="mx-auto mt-10 max-w-[1320px] px-6 sm:mt-16 md:px-10">
+      <div className="calc tcalc grid gap-5 rounded-[22px] border border-white/[0.08] bg-[#121620] p-5 sm:gap-8 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-12 lg:gap-y-0 lg:p-10">
+        <div className="calc-a">
+          <h2 id="calc-title" className="text-[22px] font-bold sm:text-2xl" style={{ fontStretch: "112%" }}>
             What your team would pay
           </h2>
-          <p className="mt-2 text-site-mist">
+          <p className="mt-2 hidden text-site-mist sm:block">
             Teams plan, billed yearly. The bigger the team, the lower the rate for everyone on it.
           </p>
-          <div className="mt-8 flex items-baseline justify-between gap-3">
+          <div className="mt-5 flex items-baseline justify-between gap-3 sm:mt-8">
             <label htmlFor={id} className="text-[15px] text-site-mist">
               People to train
             </label>
@@ -142,6 +143,21 @@ function TeamCalc() {
             className="range mt-3 w-full"
             style={{ "--fill": `${pct}%` } as React.CSSProperties}
           />
+        </div>
+        <div className="calc-c">
+          <button
+            type="button"
+            className="calc-more lg:hidden"
+            aria-expanded={tiers}
+            aria-controls={`${id}-tiers`}
+            onClick={() => setTiers((t) => !t)}
+          >
+            See all team sizes
+            <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4">
+              <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <div id={`${id}-tiers`} className="calc-tiers" data-open={tiers ? "true" : undefined}>
           <table className="mt-6 w-full text-left text-[14px]">
             <caption className="sr-only">Teams price per learner per month, by team size</caption>
             <thead className="text-[12.5px] text-site-dim">
@@ -193,8 +209,9 @@ function TeamCalc() {
           <p className="mt-3 text-[13px] text-site-dim">
             Per learner, per month. Minimum 5 learners. The whole team pays its tier's rate.
           </p>
+          </div>
         </div>
-        <div className="flex flex-col gap-8 self-start rounded-2xl bg-white/[0.02] p-5 ring-1 ring-white/[0.06] sm:p-6 lg:p-8">
+        <div className="calc-b flex flex-col gap-5 self-start rounded-2xl sm:gap-8 bg-white/[0.02] p-5 ring-1 ring-white/[0.06] sm:p-6 lg:p-8">
           {quote ? (
             <div>
               <p className="text-[14px] text-site-dim">{QUOTE_FROM} people and up</p>
@@ -211,7 +228,7 @@ function TeamCalc() {
                 Founding price, locked for 2 years
               </p>
               <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="display text-[44px] !leading-none tabular-nums sm:text-[56px]">
+                <span className="display text-[40px] !leading-none tabular-nums sm:text-[56px]">
                   {usd(Math.round(shownFounding))}
                 </span>
                 <span className="text-[22px] font-semibold tabular-nums text-site-dim line-through decoration-site-dim decoration-2">
@@ -232,7 +249,7 @@ function TeamCalc() {
               ) : null}
             </div>
           )}
-          <div className="flex flex-wrap gap-3">
+          <div className="calc-ctas flex flex-wrap gap-3">
             {quote ? (
               <a href="#demo" className={`${btn.primary} !px-5 !py-3`}>
                 Get a quote <Arrow size={16} />
@@ -258,7 +275,7 @@ function Pricing() {
       <SkipLink />
       <SiteNav />
       <main id="main">
-        <section className="mx-auto grid max-w-[1320px] gap-12 px-6 pb-14 pt-14 sm:pt-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-end lg:gap-20">
+        <section className="mx-auto grid max-w-[1320px] gap-12 px-6 pb-7 pt-7 sm:pb-14 sm:pt-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-end lg:gap-20">
           <div>
           <div className="max-w-[640px]">
             <FitType
@@ -273,7 +290,7 @@ function Pricing() {
               ]}
             />
           </div>
-          <p className="mt-6 max-w-[38rem] text-lg leading-relaxed text-site-mist">
+          <p className="mt-4 max-w-[38rem] text-[16px] leading-relaxed text-site-mist sm:mt-6 sm:text-lg">
             Training your team actually finishes, for less than most of what they skip today. Per
             learner, billed yearly, with no 3-year lock-in.
           </p>
@@ -281,62 +298,7 @@ function Pricing() {
           <Receipt />
         </section>
 
-        <section aria-label="Plans" className="mx-auto max-w-[1320px] px-6 md:px-10">
-          <div className="grid border-y border-site-rule lg:grid-cols-3">
-            {PLANS.map((p, i) => (
-              <div
-                key={p.name}
-                className={`relative flex flex-col py-9 lg:px-9 ${i > 0 ? "border-t border-site-rule lg:border-l lg:border-t-0" : "lg:pl-0"} ${i === 2 ? "lg:pr-0" : ""}`}
-              >
-                {i === 0 ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-px left-0 h-[3px] w-24 bg-site-violet"
-                  />
-                ) : null}
-                <h2 className="text-xl font-semibold">{p.name}</h2>
-                <p className="mt-1 text-[15px] text-site-dim">{p.who}</p>
-                {p.badge ? (
-                  <p className="hud mt-6 inline-flex w-fit items-center gap-2 rounded-full bg-[#c4a574]/10 px-3 py-1 text-[12.5px] tracking-[0.14em] text-[#d9bd8c] ring-1 ring-[#c4a574]/35">
-                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#d9bd8c]" />
-                    {p.badge}
-                  </p>
-                ) : null}
-                <p className={`flex items-baseline gap-3 ${p.badge ? "mt-3" : "mt-7"}`}>
-                  <span
-                    className={`display leading-none ${/\d/.test(p.price) ? "text-[56px] lg:text-[64px]" : "text-[44px] lg:text-[48px]"}`}
-                  >
-                    {p.price}
-                  </span>
-                  {p.was ? (
-                    <span className="text-[22px] font-semibold text-site-dim line-through decoration-site-dim decoration-2">
-                      <span className="sr-only">was </span>
-                      {p.was}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="mt-3 text-[15px] text-site-mist">{p.unit}</p>
-                {p.note ? (
-                  <p className="mt-3 text-[15px] font-semibold text-site-mint">{p.note}</p>
-                ) : null}
-                <ul className="mt-7 flex-1 divide-y divide-site-rule border-t border-site-rule text-[15.5px] leading-relaxed text-site-mist">
-                  {p.points.map((t) => (
-                    <li key={t} className="py-2.5">
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-                <a
-                  href={p.cta.href}
-                  className={`${i === 0 ? btn.primary : btn.ghost} mt-8 w-full !py-3.5`}
-                >
-                  {p.cta.label}
-                  {i === 0 ? <Arrow size={16} /> : null}
-                </a>
-              </div>
-            ))}
-          </div>
-        </section>
+        <Plans />
 
         <TeamCalc />
 
@@ -344,31 +306,180 @@ function Pricing() {
 
         <section
           aria-labelledby="faq-title"
-          className="mx-auto mt-20 max-w-[1320px] px-6 pb-24 md:px-10"
+          className="mx-auto mt-12 max-w-[1320px] px-6 pb-14 sm:mt-20 sm:pb-24 md:px-10"
         >
-          <div className="border-t border-site-rule pt-14">
+          <div className="border-t border-site-rule pt-9 sm:pt-14">
             <h2
               id="faq-title"
-              className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
+              className="display section-head text-[28px] sm:text-[44px] lg:text-[52px]"
             >
               What buyers ask us.
             </h2>
-            <dl className="mt-10 border-b border-site-rule">
-              {FAQ.map(([q, a]) => (
-                <div
-                  key={q}
-                  className="grid gap-2 border-t border-site-rule py-6 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-10"
-                >
-                  <dt className="text-lg font-semibold">{q}</dt>
-                  <dd className="max-w-[38rem] text-[16px] leading-relaxed text-site-mist">{a}</dd>
-                </div>
-              ))}
-            </dl>
+            <Faq />
           </div>
         </section>
       </main>
       <SiteFooter />
     </div>
+  );
+}
+
+/** The three plans. Desktop: one row of three. Below lg: a swipeable rail of cards (scroll-snap, the next card
+ *  peeking in, dots under it), with each plan's list folded behind "What's included". */
+function Plans() {
+  const rail = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    const on = () => {
+      const card = el.firstElementChild as HTMLElement | null;
+      if (!card) return;
+      const step = card.offsetWidth + parseFloat(getComputedStyle(el).columnGap || "0");
+      setAt(Math.max(0, Math.min(PLANS.length - 1, Math.round(el.scrollLeft / step))));
+    };
+    el.addEventListener("scroll", on, { passive: true });
+    return () => el.removeEventListener("scroll", on);
+  }, []);
+  const go = (i: number) => {
+    const el = rail.current;
+    const card = el?.children[i] as HTMLElement | undefined;
+    if (!el || !card) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: card.offsetLeft - el.offsetLeft - parseFloat(getComputedStyle(el).scrollPaddingLeft || "0"), behavior: reduce ? "auto" : "smooth" });
+  };
+  return (
+    <section aria-label="Plans" className="mx-auto max-w-[1320px] px-6 md:px-10">
+      <div ref={rail} className="plans grid border-y border-site-rule lg:grid-cols-3">
+        {PLANS.map((p, i) => (
+          <div
+            key={p.name}
+            className={`plan relative flex flex-col py-9 lg:px-9 ${i > 0 ? "border-t border-site-rule lg:border-l lg:border-t-0" : "lg:pl-0"} ${i === 2 ? "lg:pr-0" : ""}`}
+            data-on={at === i ? "true" : undefined}
+          >
+            {i === 0 ? (
+              <span
+                aria-hidden="true"
+                className="plan-mark absolute -top-px left-0 h-[3px] w-24 bg-site-violet"
+              />
+            ) : null}
+            <h2 className="text-xl font-semibold" data-no-glue>{p.name}</h2>
+            <p className="plan-who mt-1 text-[15px] text-site-dim">{p.who}</p>
+            {p.badge ? (
+              <p className="plan-badge hud mt-6 inline-flex w-fit items-center gap-2 rounded-full bg-[#c4a574]/10 px-3 py-1 text-[12.5px] tracking-[0.14em] text-[#d9bd8c] ring-1 ring-[#c4a574]/35" data-no-glue>
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d9bd8c]" />
+                {p.badge}
+              </p>
+            ) : null}
+            <p className={`plan-price flex items-baseline gap-3 ${p.badge ? "mt-3" : "mt-7"}`}>
+              <span
+                className={`display leading-none ${/\d/.test(p.price) ? "text-[56px] lg:text-[64px]" : "text-[44px] lg:text-[48px]"}`}
+              >
+                {p.price}
+              </span>
+              {p.was ? (
+                <span className="text-[22px] font-semibold text-site-dim line-through decoration-site-dim decoration-2">
+                  <span className="sr-only">was </span>
+                  {p.was}
+                </span>
+              ) : null}
+            </p>
+            <p className="plan-unit mt-3 text-[15px] text-site-mist">{p.unit}</p>
+            {p.note ? (
+              <p className="mt-3 text-[15px] font-semibold text-site-mint">{p.note}</p>
+            ) : null}
+            <button
+              type="button"
+              className="plan-more lg:hidden"
+              aria-expanded={!!open[p.name]}
+              aria-controls={`plan-points-${i}`}
+              onClick={() => setOpen((o) => ({ ...o, [p.name]: !o[p.name] }))}
+            >
+              What's included
+              <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4">
+                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <ul
+              id={`plan-points-${i}`}
+              className="plan-points mt-7 flex-1 divide-y divide-site-rule border-t border-site-rule text-[15.5px] leading-relaxed text-site-mist"
+              data-open={open[p.name] ? "true" : undefined}
+            >
+              {p.points.map((t) => (
+                <li key={t} className="py-2.5">
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <a
+              href={p.cta.href}
+              className={`${i === 0 ? btn.primary : btn.ghost} plan-cta mt-8 w-full !py-3.5`}
+            >
+              {p.cta.label}
+              {i === 0 ? <Arrow size={16} /> : null}
+            </a>
+          </div>
+        ))}
+      </div>
+      <div className="plan-dots lg:hidden" role="group" aria-label="Choose a plan">
+        {PLANS.map((p, i) => (
+          <button
+            key={p.name}
+            type="button"
+            aria-label={`Show ${p.name}`}
+            aria-current={at === i ? "true" : undefined}
+            onClick={() => go(i)}
+          >
+            <span />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Buyer questions: an accordion on phones and tablets, every answer open on desktop. */
+function Faq() {
+  const [open, setOpen] = useState<number | null>(null);
+  // From md up every answer shows, so the questions stop acting as toggles.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return (
+    <dl className="faq mt-6 border-b border-site-rule sm:mt-10">
+      {FAQ.map(([q, a], i) => (
+        <div
+          key={q}
+          className="grid gap-2 border-t border-site-rule py-6 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-10"
+          data-open={open === i ? "true" : undefined}
+        >
+          <dt className="text-lg font-semibold">
+            <button
+              type="button"
+              className="faq-q"
+              aria-expanded={wide || open === i}
+              aria-controls={`faq-a-${i}`}
+              tabIndex={wide ? -1 : undefined}
+              onClick={() => !wide && setOpen((o) => (o === i ? null : i))}
+            >
+              <span>{q}</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true" className="faq-chev h-4 w-4 shrink-0">
+                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </dt>
+          <dd id={`faq-a-${i}`} className="faq-a max-w-[38rem] text-[16px] leading-relaxed text-site-mist">
+            {a}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -436,13 +547,13 @@ function StartPanel() {
     <section
       id="trial"
       aria-label="Start a free trial or book a demo"
-      className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 md:px-10"
+      className="mx-auto mt-12 max-w-[1320px] scroll-mt-20 px-6 sm:mt-20 sm:scroll-mt-24 md:px-10"
     >
       <span id="waitlist" className="block scroll-mt-24" aria-hidden="true" />
       <span id="demo" className="block scroll-mt-24" aria-hidden="true" />
-      <div className="start-panel grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-14">
+      <div className="start-panel grid gap-5 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-14">
         <div>
-          <div role="tablist" aria-label="How you'd like to start" className="grid gap-2">
+          <div role="tablist" aria-label="How you'd like to start" className="start-tabs grid gap-2">
             {START_TABS.map((t) => (
               <button
                 key={t.key}
@@ -469,7 +580,7 @@ function StartPanel() {
           </div>
           {START_TABS.map((t) =>
             tab === t.key ? (
-              <p key={t.key} className="mt-6 max-w-[30rem] text-lg leading-relaxed text-site-mist">
+              <p key={t.key} className="mt-4 max-w-[30rem] text-[15px] leading-relaxed text-site-mist sm:mt-6 sm:text-lg">
                 {t.body}
               </p>
             ) : null,

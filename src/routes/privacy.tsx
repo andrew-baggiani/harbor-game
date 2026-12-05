@@ -20,7 +20,7 @@ function Privacy() {
       updated="December 4, 2026"
       lead="We keep the least we need to run training and prove it happened. Only your organization, and the MSP partner that manages it, can see your training record. We don't sell personal information or use it for advertising."
     >
-      <p className="mt-6 text-[17px] leading-relaxed text-site-mist">
+      <p className="mt-4 text-[15.5px] leading-relaxed text-site-mist sm:mt-6 sm:text-[17px]">
         This policy covers dryruncyber.com, the game and the portal, run by Dry Run Cyber LLC ("we").
       </p>
 

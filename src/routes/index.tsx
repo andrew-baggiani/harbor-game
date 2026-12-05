@@ -90,14 +90,14 @@ function Hero({ phone }: { phone: boolean | null }) {
     <section ref={ref} aria-labelledby="hero-title" className="hero-glow hero-night relative">
       <NightSky avoid=".tw-avoid" />
       <Reticle zone={ref} />
-      <div className="relative mx-auto grid max-w-[1320px] items-center gap-8 px-6 pb-14 pt-4 sm:pb-24 sm:pt-8 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:items-start lg:gap-x-14 lg:gap-y-9 lg:pb-28 lg:pt-12">
+      <div className="relative mx-auto grid max-w-[1320px] items-center gap-5 px-6 pb-10 pt-3 sm:gap-8 sm:pb-24 sm:pt-8 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:items-start lg:gap-x-14 lg:gap-y-9 lg:pb-28 lg:pt-12">
         <p className="tw-avoid hud-chip justify-self-start text-[13px] sm:text-[15px] lg:col-span-2">
           <kbd>New</kbd>
           First-person security training
         </p>
         <div className="tw-avoid">
           <FitHeadline />
-          <p className="mt-5 max-w-[32rem] text-[17px] leading-relaxed text-site-mist sm:mt-7 sm:text-lg">
+          <p className="mt-4 max-w-[32rem] text-[16px] leading-relaxed text-site-mist sm:mt-7 sm:text-lg">
             <span className="sm:hidden">
               A game your team actually plays, with every decision recorded against the controls
               you're audited on.
@@ -108,10 +108,10 @@ function Hero({ phone }: { phone: boolean | null }) {
               decision recorded against the controls you're audited on.
             </span>
           </p>
-          <div className="-mx-6 mt-8 sm:hidden">
+          <div className="-mx-6 mt-6 sm:hidden">
             <HeroFigure mode="tap" active={phone === true} bleed />
           </div>
-          <div className="mt-7 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
+          <div className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-8 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
             <a
               href="/pricing#trial"
               data-magnetic
@@ -122,12 +122,12 @@ function Hero({ phone }: { phone: boolean | null }) {
             <a
               href="#night"
               data-magnetic
-              className={`${btn.ghost} w-full justify-center !px-6 !py-2.5 text-base sm:w-auto sm:!py-3.5`}
+              className={`${btn.ghost} w-full justify-center !px-6 !py-3 text-base sm:w-auto sm:!py-3.5`}
             >
               See what's in a shift
             </a>
           </div>
-          <p className="mt-4 text-[15px] text-site-mist">
+          <p className="mt-3 text-[15px] text-site-mist sm:mt-4">
             Run IT for other businesses?{" "}
             <a
               href="/partners"
@@ -138,7 +138,7 @@ function Hero({ phone }: { phone: boolean | null }) {
           </p>
           <a
             href="#evidence-title"
-            className="group mt-8 block max-w-[34rem]"
+            className="group mt-6 block max-w-[34rem] sm:mt-8"
             aria-label="Mapped frameworks: see a sample record"
           >
             <span className="text-[13px] text-site-dim transition group-hover:text-site-paper">
@@ -313,56 +313,56 @@ function Cast() {
       aria-labelledby="cast-title"
       className="cast-stage relative overflow-hidden border-t border-white/[0.06]"
     >
-      <div className="mx-auto max-w-[1320px] px-6 py-20 sm:py-28 md:px-10">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end">
+      <div className="mx-auto max-w-[1320px] px-6 py-11 sm:py-28 md:px-10">
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end">
           <h2
             id="cast-title"
-            className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
+            className="display section-head text-[29px] sm:text-[46px] lg:text-[58px]"
           >
             Pick who you are.
             <br />
             Meet who you'll doubt.
           </h2>
-          <p className="max-w-[34rem] text-[17px] leading-relaxed text-site-mist">
+          <p className="max-w-[34rem] text-[16px] leading-relaxed text-site-mist sm:text-[17px]">
             Every learner chooses who they play. Then the same people turn up night after night:
             some need your help, some need your badge, and one of them is lying.
             <span className="hidden sm:inline"> Hover to say hello.</span>
           </p>
         </div>
-        <ul className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
+        <ul className="rail-sm -mx-6 mt-6 flex gap-3 px-6 sm:mx-0 sm:mt-12 sm:grid sm:grid-cols-4 sm:gap-5 sm:px-0">
           {PLAYERS.map((p) => (
             <li
               key={p.id}
-              className="cast-card group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-site-violet/[0.14] to-white/[0.02]"
+              className="cast-card group relative w-[9.5rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/10 sm:w-auto bg-gradient-to-b from-site-violet/[0.14] to-white/[0.02]"
             >
               <img
                 src={`/brand/cast/${p.id}.webp`}
                 alt={`${p.name}, a playable character`}
                 loading="lazy"
-                className="cast-figure mx-auto h-56 w-auto pt-5 sm:h-80"
+                className="cast-figure mx-auto h-44 w-auto pt-4 sm:h-80 sm:pt-5"
               />
-              <div className="px-4 pb-4 pt-2 sm:px-5 sm:pb-5">
+              <div className="px-3.5 pb-3.5 pt-2 sm:px-5 sm:pb-5">
                 <p className="font-game text-[11px] tracking-[0.2em] text-[#c4a574]">PLAYABLE</p>
-                <p className="mt-0.5 text-lg font-bold" style={{ fontStretch: "112%" }}>
+                <p className="mt-0.5 text-lg font-bold" style={{ fontStretch: "112%" }} data-no-glue>
                   {p.name}
                 </p>
-                <p className="text-[14px] text-site-dim">{p.line}</p>
+                <p className="text-[13.5px] leading-snug text-site-dim sm:text-[14px]">{p.line}</p>
               </div>
             </li>
           ))}
         </ul>
-        <p className="mt-14 font-game text-xs tracking-[0.22em] text-site-dim">THE NIGHT SHIFT</p>
-        <ul className="cast-strip mt-4 flex snap-x gap-3 overflow-x-auto pb-3 sm:grid sm:grid-cols-8 sm:overflow-visible">
+        <p className="mt-7 font-game text-xs tracking-[0.22em] text-site-dim sm:mt-14">THE NIGHT SHIFT</p>
+        <ul className="cast-strip rail-sm -mx-6 mt-3 flex snap-x gap-3 overflow-x-auto px-6 pb-3 sm:mx-0 sm:mt-4 sm:grid sm:px-0 sm:grid-cols-8 sm:overflow-visible">
           {CAST.map((c) => (
             <li
               key={c.id}
-              className="cast-card group w-36 shrink-0 snap-start rounded-xl border border-white/[0.07] bg-white/[0.025] sm:w-auto"
+              className="cast-card group w-32 shrink-0 snap-start rounded-xl border border-white/[0.07] bg-white/[0.025] sm:w-auto"
             >
               <img
                 src={`/brand/cast/${c.id}.webp`}
                 alt=""
                 loading="lazy"
-                className="cast-figure mx-auto h-40 w-auto pt-3 sm:h-44"
+                className="cast-figure mx-auto h-32 w-auto pt-3 sm:h-44"
               />
               <div className="px-3 pb-3 pt-1.5">
                 <p className="text-[14px] font-semibold leading-tight">{c.name}</p>
@@ -381,19 +381,19 @@ function Cast() {
 function TwoWays() {
   return (
     <section aria-labelledby="ways-title" className="border-t border-white/[0.06]">
-      <div className="mx-auto max-w-[1320px] px-6 py-20 sm:py-28 md:px-10">
+      <div className="mx-auto max-w-[1320px] px-6 py-11 sm:py-28 md:px-10">
         <h2
           id="ways-title"
-          className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+          className="display section-head max-w-[18ch] text-[29px] sm:text-[46px] lg:text-[58px]"
         >
           Play it. Or click through it.
         </h2>
-        <p className="mt-5 max-w-[40rem] text-[17px] leading-relaxed text-site-mist">
+        <p className="mt-4 max-w-[40rem] text-[16px] leading-relaxed text-site-mist sm:mt-5 sm:text-[17px]">
           Not everyone wants to walk around a 3D office, and nobody should fail training for it.
           Every shift comes both ways: the same decisions on the same screens, and learners can
           switch at any point without losing their place. Both count the same on the record.
         </p>
-        <div className="mt-12 grid gap-5 md:grid-cols-2">
+        <div className="rail-md -mx-6 mt-6 flex gap-3 px-6 sm:mt-12 md:mx-0 md:grid md:grid-cols-2 md:gap-5 md:px-0">
           {[
             {
               img: "/brand/game/office-sm.webp",
@@ -412,7 +412,7 @@ function TwoWays() {
           ].map((w) => (
             <article
               key={w.tag}
-              className="overflow-hidden rounded-2xl border border-white/10 bg-site-ink-2"
+              className="w-[84%] max-w-[24rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/10 bg-site-ink-2 md:w-auto md:max-w-none"
             >
               <div className="aspect-[16/10] overflow-hidden border-b border-white/10 bg-[#0b0d12]">
                 <img
@@ -422,38 +422,38 @@ function TwoWays() {
                   className="h-full w-full object-cover object-top"
                 />
               </div>
-              <div className="p-6 sm:p-7">
+              <div className="p-4 sm:p-7">
                 <p className="font-game text-xs tracking-[0.2em] text-[#c4a574]">{w.tag}</p>
-                <h3 className="mt-2 text-2xl font-bold" style={{ fontStretch: "112%" }}>
+                <h3 className="mt-1 text-xl font-bold sm:mt-2 sm:text-2xl" style={{ fontStretch: "112%" }}>
                   {w.title}
                 </h3>
-                <p className="mt-2 text-site-mist">{w.body}</p>
-                <p className="mt-4 text-[14px] text-site-dim">{w.time}</p>
+                <p className="mt-2 text-[15px] text-site-mist sm:text-base">{w.body}</p>
+                <p className="mt-3 text-[14px] text-site-dim sm:mt-4">{w.time}</p>
               </div>
             </article>
           ))}
         </div>
-        <dl className="mt-12 grid gap-6 border-t border-white/[0.08] pt-8 sm:grid-cols-3">
+        <dl className="ways-stats mt-7 grid gap-3 border-t border-white/[0.08] pt-5 sm:mt-12 sm:grid-cols-3 sm:gap-6 sm:pt-8">
           <div>
             <dt className="text-[14px] text-site-dim">The whole week, in the game</dt>
-            <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
+            <dd className="mt-0.5 text-[22px] font-bold sm:mt-1 sm:text-3xl" style={{ fontStretch: "112%" }}>
               About <CountUp to={Math.round(weekMinutes() / 5) * 5} /> minutes
             </dd>
           </div>
           <div>
             <dt className="text-[14px] text-site-dim">Or as a click-through</dt>
-            <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
+            <dd className="mt-0.5 text-[22px] font-bold sm:mt-1 sm:text-3xl" style={{ fontStretch: "112%" }}>
               About <CountUp to={Math.round(weekMinutes("course") / 5) * 5} /> minutes
             </dd>
           </div>
           <div>
             <dt className="text-[14px] text-site-dim">Spread over a year, one shift a month</dt>
-            <dd className="mt-1 text-3xl font-bold" style={{ fontStretch: "112%" }}>
+            <dd className="mt-0.5 text-[22px] font-bold sm:mt-1 sm:text-3xl" style={{ fontStretch: "112%" }}>
               <CountUp to={10} ms={700} /> to <CountUp to={15} ms={900} /> minutes a month
             </dd>
           </div>
         </dl>
-        <p className="mt-6 max-w-[44rem] text-[14px] text-site-dim">
+        <p className="mt-4 max-w-[44rem] text-[13.5px] text-site-dim sm:mt-6 sm:text-[14px]">
           Shifts open in order, one at a time, so nobody gets a two-hour assignment on day one.
           That's in line with how most programs run: short annual courses plus a few minutes a
           month.
@@ -508,20 +508,20 @@ function TryOne() {
 
   return (
     <section aria-labelledby="try-title" className="border-t border-white/[0.06]">
-      <div className="mx-auto grid max-w-[1320px] items-start gap-14 px-6 py-14 sm:py-24 md:px-10 lg:grid-cols-[1fr_minmax(0,500px)] lg:gap-16 lg:py-28 xl:gap-24">
+      <div className="mx-auto grid max-w-[1320px] items-start gap-6 px-6 py-11 sm:gap-14 sm:py-24 md:px-10 lg:grid-cols-[1fr_minmax(0,500px)] lg:gap-16 lg:py-28 xl:gap-24">
         <div className="lg:sticky lg:top-28">
           <h2
             id="try-title"
-            className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
+            className="display section-head text-[29px] sm:text-[46px] lg:text-[58px]"
           >
             Try one decision.
           </h2>
-          <p className="mt-6 max-w-[30rem] text-lg leading-relaxed text-site-mist">
+          <p className="mt-4 max-w-[30rem] text-[16px] leading-relaxed text-site-mist sm:mt-6 sm:text-lg">
             In the game this lands on your desk while finance is waiting on you and the clock says
             4:52. Here it's just the email. What do you do?
           </p>
           <div
-            className={`try-clock mt-10 lg:mt-16 ${pick ? "is-stopped" : left < 120 ? "is-late" : ""}`}
+            className={`try-clock mt-5 sm:mt-10 lg:mt-16 ${pick ? "is-stopped" : left < 120 ? "is-late" : ""}`}
           >
             <p className="hud text-[13px] tracking-[0.2em]">
               {pick ? "Clock stopped" : "Payment run closes in"}
@@ -534,7 +534,7 @@ function TryOne() {
         <div className="relative">
           <p
             ref={clockRef}
-            className="mb-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[15px] text-site-mist"
+            className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[14px] text-site-mist sm:mb-6 sm:text-[15px]"
           >
             <span>
               {pick ? "Here's what was hiding in it." : "Landed in your inbox at 4:52 PM."}
@@ -556,7 +556,7 @@ function TryOne() {
               } as React.CSSProperties
             }
           >
-            <article aria-label="Practice email" className="panel !p-0 overflow-hidden text-[15px]">
+            <article aria-label="Practice email" className="try-mail panel !p-0 overflow-hidden text-[14.5px] sm:text-[15px]">
               <div className="border-b border-white/[0.06] px-5 py-4">
                 <p className="font-semibold">Supplier bank change: please pay today</p>
                 <p className="mt-1.5 text-site-mist">
@@ -617,7 +617,7 @@ function TryOne() {
             </article>
           </div>
 
-          <div className="mt-10 min-h-[164px]" aria-live="polite">
+          <div className="mt-6 min-h-[164px] sm:mt-10" aria-live="polite">
             {!out ? (
               <div
                 role="group"
@@ -692,7 +692,7 @@ function DemoButton({ onClick, children }: { onClick: () => void; children: Reac
     <button
       type="button"
       onClick={onClick}
-      className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left text-[15px] font-semibold text-site-paper transition hover:border-site-violet hover:bg-site-violet/10"
+      className="min-h-[48px] rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left text-[15px] font-semibold text-site-paper transition hover:border-site-violet hover:bg-site-violet/10"
     >
       {children}
     </button>
@@ -716,15 +716,15 @@ const BEATS: [string, string][] = [
 function Night() {
   return (
     <section id="night" aria-labelledby="night-title" className="border-t border-site-rule">
-      <div className="mx-auto grid max-w-[1320px] gap-12 px-6 py-16 sm:py-24 md:px-10 lg:gap-16 lg:py-28">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16">
+      <div className="mx-auto grid max-w-[1320px] gap-6 px-6 py-11 sm:gap-12 sm:py-24 md:px-10 lg:gap-16 lg:py-28">
+        <div className="grid gap-3 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16">
           <h2
             id="night-title"
-            className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
+            className="display section-head text-[29px] sm:text-[46px] lg:text-[58px]"
           >
             Monday night. Nine decisions.
           </h2>
-          <p className="max-w-[26rem] text-lg leading-relaxed text-site-mist">
+          <p className="max-w-[26rem] text-[16px] leading-relaxed text-site-mist sm:text-lg">
             No slides and no quiz at the end. People walk the floor, open the apps, take the calls,
             and decide. About twenty minutes a night.
           </p>
@@ -766,18 +766,18 @@ const LATER = [
 function Later() {
   return (
     <section aria-labelledby="later-title" className="later-glow relative">
-      <div className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28">
+      <div className="mx-auto max-w-[1320px] px-6 py-11 sm:py-24 md:px-10 lg:py-28">
         <h2
           id="later-title"
-          className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+          className="display section-head max-w-[18ch] text-[29px] sm:text-[46px] lg:text-[58px]"
         >
           Mistakes don't end the scene. They come back.
         </h2>
-        <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-site-mist">
+        <p className="mt-4 max-w-[36rem] text-[16px] leading-relaxed text-site-mist sm:mt-6 sm:text-lg">
           Nobody gets a red X and a lecture. The night carries on, and what you did shows up later,
           the way it would at work.
         </p>
-        <div className="mt-10 lg:mt-14">
+        <div className="mt-6 sm:mt-10 lg:mt-14">
           <ConsequenceChain items={LATER} />
         </div>
       </div>
@@ -801,21 +801,21 @@ function Evidence() {
   return (
     <section
       aria-labelledby="evidence-title"
-      className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28"
+      className="mx-auto max-w-[1320px] px-6 py-11 sm:py-24 md:px-10 lg:py-28"
     >
-      <div className="grid gap-14 lg:grid-cols-[1fr_minmax(0,620px)] lg:gap-20">
+      <div className="grid gap-9 sm:gap-14 lg:grid-cols-[1fr_minmax(0,620px)] lg:gap-20">
         <div>
           <h2
             id="evidence-title"
-            className="display section-head text-[34px] sm:text-[46px] lg:text-[58px]"
+            className="display section-head text-[29px] sm:text-[46px] lg:text-[58px]"
           >
             Every decision is evidence.
           </h2>
-          <p className="mt-6 max-w-[30rem] text-lg leading-relaxed text-site-mist">
+          <p className="mt-4 max-w-[30rem] text-[16px] leading-relaxed text-site-mist sm:mt-6 sm:text-lg">
             The record shows what each person actually did, when, and which requirement it covers.
             It reads like an audit artifact, not a completion certificate.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-5 flex flex-wrap gap-3 sm:mt-8">
             <a href="/sample-record" className={btn.primary}>
               See a sample record <Arrow size={16} />
             </a>
@@ -823,7 +823,7 @@ function Evidence() {
               Control coverage
             </a>
           </div>
-          <p className="mt-6 max-w-[30rem] text-[15px] leading-relaxed text-site-dim">
+          <p className="mt-4 max-w-[30rem] text-[14px] leading-relaxed text-site-dim sm:mt-6 sm:text-[15px]">
             Records hold work email, choices and scores, nothing else, and only your admins, and
             your MSP if you have one, can see them.{" "}
             <a
@@ -836,12 +836,12 @@ function Evidence() {
         </div>
         <figure>
           <div
-            className="brackets panel !p-6 sm:!p-8"
+            className="brackets panel !p-5 sm:!p-8"
             style={
               { "--arm": "30px", "--stroke": "6px", "--inset": "-14px" } as React.CSSProperties
             }
           >
-            <dl className="grid grid-cols-[7.5rem_1fr] gap-x-6 gap-y-3 text-[15px]">
+            <dl className="grid grid-cols-[5.5rem_1fr] gap-x-4 gap-y-2.5 text-[14.5px] sm:grid-cols-[7.5rem_1fr] sm:gap-x-6 sm:gap-y-3 sm:text-[15px]">
               <dt className="text-site-dim">Decision</dt>
               <dd>Reported the password-reset email as phishing</dd>
               <dt className="text-site-dim">Outcome</dt>
@@ -853,19 +853,19 @@ function Evidence() {
               <dt className="text-site-dim">Scenario</dt>
               <dd>Monday, the inbox</dd>
             </dl>
-            <div className="mt-6 border-t border-site-rule pt-6">
+            <div className="mt-5 border-t border-site-rule pt-5 sm:mt-6 sm:pt-6">
               <p className="text-[15px] text-site-dim">Maps to</p>
-              <ul className="mt-3 space-y-2 text-[15px]">
+              <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-[14px] sm:block sm:space-y-2 sm:text-[15px]">
                 {controls.map(([fw, ids]) => (
                   <li key={fw} className="grid grid-cols-1 gap-x-6 sm:grid-cols-[13rem_1fr]">
-                    <span className="text-site-mist">{FRAMEWORK[fw] ?? fw}</span>
+                    <span className="text-[13px] text-site-mist sm:text-[15px]">{FRAMEWORK[fw] ?? fw}</span>
                     <span className="tabular-nums">{ids.join(", ")}</span>
                   </li>
                 ))}
               </ul>
             </div>
           </div>
-          <figcaption className="mt-8 text-sm text-site-dim">
+          <figcaption className="mt-6 text-[13px] text-site-dim sm:mt-8 sm:text-sm">
             One line from a training record. Control mappings are the ones shipped with the Monday
             shift.
           </figcaption>
@@ -886,18 +886,18 @@ function HowItWorks() {
   ];
   return (
     <section id="how-it-works" aria-labelledby="how-title" className="border-t border-site-rule">
-      <div className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28">
+      <div className="mx-auto max-w-[1320px] px-6 py-11 sm:py-24 md:px-10 lg:py-28">
         <h2
           id="how-title"
-          className="display section-head max-w-[20ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+          className="display section-head max-w-[20ch] text-[29px] sm:text-[46px] lg:text-[58px]"
         >
           What counts, and what's just for fun.
         </h2>
-        <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-site-mist">
+        <p className="mt-4 max-w-[36rem] text-[16px] leading-relaxed text-site-mist sm:mt-6 sm:text-lg">
           Every shift opens with a short briefing so people know the rules before they start. Here
           is the same thing for the admins who assign it.
         </p>
-        <div className="mt-12 grid gap-5 lg:grid-cols-3 lg:gap-6">
+        <div className="rules rail-lg -mx-6 mt-6 flex gap-3 px-6 sm:mt-12 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:px-0">
           <div className="rules-card rules-gold">
             <p className="hud text-[12.5px] tracking-[0.18em] text-[#e8c48a]">Under the gold light</p>
             <h3 className="mt-2 text-xl font-semibold text-site-paper">Scored and recorded</h3>
@@ -964,7 +964,7 @@ function HowItWorks() {
             </p>
           </div>
         </div>
-        <div className="mt-12 flex flex-wrap gap-3">
+        <div className="mt-6 flex flex-wrap gap-3 sm:mt-12">
           <a href="/sample-record" className={btn.primary}>
             See a sample record <Arrow size={16} />
           </a>
@@ -982,14 +982,14 @@ function HowItWorks() {
 function ForMsps() {
   return (
     <section id="msps" aria-labelledby="msps-title" className="border-t border-site-rule">
-      <div className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28">
+      <div className="mx-auto max-w-[1320px] px-6 py-11 sm:py-24 md:px-10 lg:py-28">
         <h2
           id="msps-title"
-          className="display section-head max-w-[20ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+          className="display section-head max-w-[20ch] text-[29px] sm:text-[46px] lg:text-[58px]"
         >
           Built for MSPs to resell.
         </h2>
-        <div className="mt-12 border-b border-site-rule">
+        <div className="mt-6 border-b border-site-rule sm:mt-12">
           <Point title="The whole week ships today">
             Five night shifts, two weekend games, two AI shifts and three role tracks, with a record
             for every person that you can hand an auditor.
@@ -1008,8 +1008,8 @@ function ForMsps() {
           </Point>
         </div>
 
-        <PortalPreview />
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <PortalPreview className="mt-8 sm:mt-16" />
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 sm:mt-8">
           <a href="/partners#numbers" className={`${btn.primary} !px-6 !py-3`}>
             See what you'd keep <Arrow size={16} />
           </a>
@@ -1018,13 +1018,13 @@ function ForMsps() {
           </p>
         </div>
 
-        <h3 className="display section-head mt-16 text-[30px] sm:mt-24 lg:text-[40px]">The whole week.</h3>
-        <p className="mt-3 max-w-[40rem] text-lg leading-relaxed text-site-mist">
+        <h3 className="display section-head mt-11 text-[26px] sm:mt-24 sm:text-[30px] lg:text-[40px]">The whole week.</h3>
+        <p className="mt-3 max-w-[40rem] text-[16px] leading-relaxed text-site-mist sm:text-lg">
           Five night shifts, two short weekend games, two AI shifts for everyone, and role tracks
           for admins, finance and the help desk. Shifts open in order, one at a time, and a
           one-minute reminder each month keeps it warm in between.
         </p>
-        <ol className="mt-8 border-b border-site-rule">
+        <ol className="week-rail rail-sm -mx-6 mt-5 flex gap-3 px-6 sm:mx-0 sm:mt-8 sm:block sm:border-b sm:border-site-rule sm:px-0">
           {[
             ...WEEK.map((w) => ({
               day: w.day,
@@ -1059,10 +1059,10 @@ function ForMsps() {
               min: 10,
             },
           ].map((r) => (
-            <li key={r.href + r.title} className="border-t border-site-rule">
+            <li key={r.href + r.title} className="w-[15.5rem] shrink-0 snap-start rounded-2xl border border-site-rule bg-white/[0.02] sm:w-auto sm:rounded-none sm:border-x-0 sm:border-b-0 sm:bg-transparent">
               <a
                 href={r.href}
-                className="group grid gap-1.5 py-5 transition-colors hover:bg-white/[0.02] md:grid-cols-[9rem_minmax(0,0.9fr)_minmax(0,1.4fr)_1.5rem] md:items-baseline md:gap-8 md:py-6"
+                className="group grid h-full content-start gap-1.5 p-4 transition-colors sm:h-auto sm:px-0 sm:py-5 hover:bg-white/[0.02] md:grid-cols-[9rem_minmax(0,0.9fr)_minmax(0,1.4fr)_1.5rem] md:items-baseline md:gap-8 md:py-6"
               >
                 <span className={`text-sm font-bold ${r.tone}`}>
                   {r.day} <span className="ml-1 font-normal text-site-dim">{r.min} min</span>
@@ -1086,9 +1086,9 @@ function ForMsps() {
 
 function Point({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-3 border-t border-site-rule py-7 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10 md:py-9">
-      <p className="display text-[24px] !leading-[1.05] md:text-[30px]">{title}</p>
-      <p className="max-w-[34rem] text-[17px] leading-relaxed text-site-mist md:pt-1">{children}</p>
+    <div className="grid gap-1.5 border-t border-site-rule py-4 sm:gap-3 sm:py-7 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10 md:py-9">
+      <p className="display text-[19px] !leading-[1.05] sm:text-[24px] md:text-[30px]">{title}</p>
+      <p className="max-w-[34rem] text-[15px] leading-relaxed text-site-mist sm:text-[17px] md:pt-1">{children}</p>
     </div>
   );
 }
@@ -1098,19 +1098,19 @@ function Point({ title, children }: { title: string; children: React.ReactNode }
 function Definition() {
   return (
     <section aria-labelledby="def-title" className="border-t border-site-rule">
-      <div className="mx-auto grid max-w-[1320px] gap-6 px-6 py-14 sm:py-20 md:px-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14 lg:py-24">
+      <div className="mx-auto grid max-w-[1320px] gap-4 px-6 py-10 sm:gap-6 sm:py-20 md:px-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14 lg:py-24">
         <div>
-          <h2 id="def-title" className="display text-[44px] sm:text-[60px] lg:text-[72px]">
+          <h2 id="def-title" className="display text-[40px] sm:text-[60px] lg:text-[72px]">
             dry run
           </h2>
-          <p className="mt-3 text-[17px] text-site-mist">
+          <p className="mt-1 text-[16px] text-site-mist sm:mt-3 sm:text-[17px]">
             <span>/drī rən/</span>
             <span className="ml-3 italic" style={{ color: "#c4a574" }}>
               noun
             </span>
           </p>
         </div>
-        <ol className="space-y-6 text-[18px] leading-relaxed text-site-mist sm:text-[19px] lg:pt-4">
+        <ol className="space-y-4 text-[16px] leading-relaxed text-site-mist sm:space-y-6 sm:text-[19px] lg:pt-4">
           <li className="grid grid-cols-[1.75rem_minmax(0,1fr)]">
             <span className="hud" style={{ color: "#c4a574" }}>1</span>
             <span>
@@ -1146,15 +1146,15 @@ const FOUNDER_CREDS = [
 function Founder() {
   return (
     <section aria-labelledby="founder-title" className="border-t border-site-rule">
-      <div className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28">
+      <div className="mx-auto max-w-[1320px] px-6 py-11 sm:py-24 md:px-10 lg:py-28">
         <h2
           id="founder-title"
-          className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]"
+          className="display section-head max-w-[18ch] text-[29px] sm:text-[46px] lg:text-[58px]"
         >
           Built by someone who's been on both sides of the wire.
         </h2>
-        <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-20">
-          <div className="max-w-[38rem] space-y-5 text-[18px] leading-relaxed text-site-mist">
+        <div className="mt-5 grid gap-6 sm:mt-10 sm:gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-20">
+          <div className="max-w-[38rem] space-y-3 text-[16px] leading-relaxed text-site-mist sm:space-y-5 sm:text-[18px]">
             <p>
               Dry Run Cyber was founded by a U.S. Marine Corps veteran who served in intelligence
               and later earned the Certified Ethical Hacker credential.
@@ -1202,8 +1202,8 @@ function Close() {
       className="close-night relative overflow-hidden border-t border-site-rule"
     >
       <Facade />
-      <div className="relative mx-auto max-w-[1320px] px-6 pb-36 pt-20 md:px-10 lg:pb-52 lg:pt-32">
-        <p className="hud mb-8 flex items-center gap-3 text-[13px] tracking-[0.2em] text-[#c4a574]">
+      <div className="relative mx-auto max-w-[1320px] px-6 pb-28 pt-12 sm:pb-36 sm:pt-20 md:px-10 lg:pb-52 lg:pt-32">
+        <p className="hud mb-5 flex items-center gap-3 text-[13px] sm:mb-8 tracking-[0.2em] text-[#c4a574]">
           <span aria-hidden="true" className="inline-block h-[2px] w-8 bg-[#c4a574]" />
           End of shift
         </p>
@@ -1217,8 +1217,8 @@ function Close() {
             animate="view"
           />
         </div>
-        <div className="mt-12 grid gap-8 border-t border-white/[0.08] pt-8 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-16">
-          <p className="max-w-[34rem] text-lg leading-relaxed text-site-mist sm:text-xl">
+        <div className="mt-7 grid gap-5 border-t border-white/[0.08] pt-5 sm:mt-12 sm:gap-8 sm:pt-8 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-16">
+          <p className="max-w-[34rem] text-[16px] leading-relaxed text-site-mist sm:text-xl">
             The whole week is ready now. Apply for partner access, or start your own team on a free
             14-day trial at the founding price.
           </p>
@@ -1226,14 +1226,14 @@ function Close() {
             <a
               href="/partners"
               data-magnetic
-              className={`${btn.primary} w-full justify-center !px-7 !py-4 text-base sm:w-auto`}
+              className={`${btn.primary} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto sm:!py-4`}
             >
               Apply for partner access <Arrow size={17} />
             </a>
             <a
               href="/pricing#trial"
               data-magnetic
-              className={`${btn.ghost} w-full justify-center !px-7 !py-4 text-base sm:w-auto`}
+              className={`${btn.ghost} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto sm:!py-4`}
             >
               Start a free trial
             </a>

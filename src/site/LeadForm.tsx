@@ -4,7 +4,7 @@ import { Arrow, btn } from "@/portal/ui";
 type Kind = "waitlist" | "demo" | "partner" | "trial";
 
 const field =
-  "mt-1.5 w-full rounded-xl border border-site-rule bg-white/[0.03] px-3.5 py-2.5 text-[15px] text-site-paper placeholder:text-site-dim focus:border-site-violet focus:outline-none";
+  "mt-1 min-h-[44px] w-full rounded-xl border border-site-rule bg-white/[0.03] px-3.5 py-2.5 text-[16px] sm:mt-1.5 sm:text-[15px] text-site-paper placeholder:text-site-dim focus:border-site-violet focus:outline-none";
 
 const COPY: Record<Kind, { button: string; done: string; seatsLabel: string; messageLabel: string; messageHint: string }> = {
   trial: {
@@ -78,7 +78,7 @@ export function LeadForm({ kind, roles }: { kind: Kind; roles?: string[] }) {
 
   const id = (s: string) => `${kind}-${s}`;
   return (
-    <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={submit} className="lead-form grid gap-3 sm:grid-cols-2 sm:gap-4">
       <label className="block text-sm font-semibold" htmlFor={id("name")}>
         Your name
         <input id={id("name")} name="name" required maxLength={120} autoComplete="name" className={field} />
