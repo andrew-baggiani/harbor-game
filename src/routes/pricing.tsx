@@ -111,6 +111,7 @@ const FAQ = [
 function ShiftLengths() {
   const id = useId();
   const [pick, setPick] = useState<PackageId>("full");
+  const [more, setMore] = useState(false);
   const p = PACKAGES.find((x) => x.id === pick)!;
   const price = packagePrice(pick);
   return (
@@ -166,7 +167,13 @@ function ShiftLengths() {
               </p>
             )}
           </div>
-          <ul className="mt-6 divide-y divide-site-rule border-t border-site-rule text-[15.5px] leading-relaxed text-site-mist">
+          <button type="button" className="pkg-more" aria-expanded={more} aria-controls={`${id}-includes`} onClick={() => setMore((m) => !m)}>
+            What's in it
+            <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4">
+              <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <ul id={`${id}-includes`} data-open={more || undefined} className="pkg-includes mt-6 divide-y divide-site-rule border-t border-site-rule text-[15.5px] leading-relaxed text-site-mist">
             {p.includes.map((t) => (
               <li key={t} className="py-2.5">
                 {t}
@@ -213,7 +220,7 @@ function YearStrip({ pick }: { pick: PackageId }) {
       </ol>
       <figcaption className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[14px] text-site-mist">
         <span>{y.line}</span>
-        <span className="hud text-[11.5px] tracking-[0.16em] text-site-dim">Months after joining</span>
+        <span className="hud text-[11.5px] tracking-[0.16em] text-site-dim max-sm:hidden">Months after joining</span>
       </figcaption>
     </figure>
   );
@@ -436,9 +443,9 @@ function Pricing() {
 
         <section
           aria-labelledby="faq-title"
-          className="mx-auto mt-12 max-w-[1320px] px-6 pb-10 sm:mt-20 sm:pb-20 md:px-10"
+          className="mx-auto mt-8 max-w-[1320px] px-6 pb-10 sm:mt-20 sm:pb-20 md:px-10"
         >
-          <div className="border-t border-site-rule pt-9 sm:pt-14">
+          <div className="border-t border-site-rule pt-7 sm:pt-14">
             <h2
               id="faq-title"
               className="display section-head text-[28px] sm:text-[44px] lg:text-[52px]"

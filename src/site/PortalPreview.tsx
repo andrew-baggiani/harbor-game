@@ -143,9 +143,11 @@ export function PortalPreview({
         </div>
       </div>
       {caption ? (
-        <figcaption className="mt-6 text-sm text-site-dim">
-          The partner portal, with sample data. Every client's readiness, one-click reminders, and
-          evidence on demand.
+        <figcaption className="mt-4 text-sm text-site-dim sm:mt-6">
+          The partner portal, with sample data.
+          <span className="hidden sm:inline">
+            {" "}Every client's readiness, one-click reminders, and evidence on demand.
+          </span>
         </figcaption>
       ) : null}
     </figure>

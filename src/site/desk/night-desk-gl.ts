@@ -112,7 +112,7 @@ export async function mountNightDesk(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const cv = renderer.domElement;
   cv.setAttribute("aria-hidden", "true");
   cv.className = "desk-canvas";
@@ -152,7 +152,7 @@ export async function mountNightDesk(
   lamp.shadow.mapSize.set(512, 512);
   lamp.shadow.bias = -0.002;
   scene.add(lamp);
-  const glow = new THREE.PointLight("#8fb2ff", 1.1, 1.4, 1.8);
+  const glow = new THREE.PointLight("#8fb2ff", 0.6, 1.2, 1.8);
   glow.position.set(0.36, 0.56, 0.05);
   scene.add(glow);
   const rim = new THREE.DirectionalLight("#a45cff", 0.9);
@@ -172,10 +172,11 @@ export async function mountNightDesk(
         mat.roughness = 0.7;
         mat.metalness = /metal/i.test(mat.name) ? 0.35 : 0.05;
         // Night grade: the kit's daylight colours pulled down and cooled a little.
-        mat.color.multiplyScalar(/lamp/i.test(mat.name) ? 1 : 0.62);
+        mat.color.multiplyScalar(/lamp/i.test(mat.name) ? 1 : mat.name === "metal" ? 0.4 : 0.62);
         if (/lamp/i.test(mat.name)) {
-          mat.emissive = new THREE.Color("#ffcf8f");
-          mat.emissiveIntensity = 1.6;
+          mat.color.set("#e9c48f");
+          mat.emissive = new THREE.Color("#ffb45e");
+          mat.emissiveIntensity = 0.55;
         }
       }
     }
@@ -191,11 +192,11 @@ export async function mountNightDesk(
   const TOP = 0.384;
   put("desk", 0, 0, 0);
   put("computerScreen", 0.165, TOP, -0.2);
-  put("computerKeyboard", 0.22, TOP, 0.09);
+  put("computerKeyboard", 0.25, TOP, 0.08, 0.04, 0.82);
   put("lampSquareTable", 0.02, TOP, -0.2, 0.3);
   put("books", 0.56, TOP, -0.22, -0.2);
   put("plantSmall1", 0.64, TOP, 0.0, 0, 0.5);
-  put("chairDesk", 0.42, 0, 0.42, Math.PI + 0.5);
+  put("chairDesk", -0.2, 0, 0.3, Math.PI * 0.62);
 
   // The unlocked screen.
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.2), new THREE.MeshBasicMaterial({ map: screenTex(), toneMapped: false }));
@@ -232,8 +233,8 @@ export async function mountNightDesk(
   scene.add(lanyard);
 
   // Camera: seated height, a step back from the desk. Pointer adds a little parallax.
-  const base = new THREE.Vector3(0.62, 0.78, 1.18);
-  const look = new THREE.Vector3(0.36, 0.43, -0.08);
+  const base = new THREE.Vector3(0.64, 0.9, 1.42);
+  const look = new THREE.Vector3(0.38, 0.5, -0.15);
   let px = 0;
   let py = 0;
   let tx = 0;

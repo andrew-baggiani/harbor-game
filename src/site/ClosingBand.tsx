@@ -32,7 +32,7 @@ export function ClosingBand({
       <Facade />
       <div
         className={`relative mx-auto max-w-[1320px] px-6 md:px-10 ${
-          compact ? "pb-24 pt-10 sm:pb-32 sm:pt-16 lg:pb-40 lg:pt-24" : "pb-28 pt-12 sm:pb-36 sm:pt-20 lg:pb-52 lg:pt-32"
+          compact ? "close-compact pb-24 pt-9 sm:pb-32 sm:pt-16 lg:pb-40 lg:pt-24" : "pb-28 pt-12 sm:pb-36 sm:pt-20 lg:pb-52 lg:pt-32"
         }`}
       >
         <p className="hud mb-5 flex items-center gap-3 text-[13px] tracking-[0.2em] text-[#c4a574] sm:mb-8">
@@ -43,8 +43,8 @@ export function ClosingBand({
           <FitType as="h2" id={id} label={label} lines={lines} bigFirst animate="view" />
         </div>
         <div className="mt-7 grid gap-5 border-t border-white/[0.08] pt-5 sm:mt-12 sm:gap-8 sm:pt-8 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-16">
-          <div className="max-w-[34rem] text-[16px] leading-relaxed text-site-mist sm:text-xl">{children}</div>
-          <div className="flex flex-wrap gap-3">{actions}</div>
+          <div className="close-body max-w-[34rem] text-[16px] leading-relaxed text-site-mist sm:text-xl">{children}</div>
+          <div className="close-actions flex flex-wrap gap-3">{actions}</div>
         </div>
       </div>
     </section>

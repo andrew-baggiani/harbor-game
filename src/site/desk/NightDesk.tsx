@@ -3,10 +3,12 @@ import { Clue } from "@/site/quest/QuestHud";
 import { prefersReducedMotion } from "@/site/motion";
 
 /** Where the badge sits in the still (percent of the frame), so the hidden button lines up without WebGL. */
-const STILL_BADGE = { x: 77.5, y: 76 };
+const STILL_BADGE = { x: 68.5, y: 77 };
 
 /** Phones, data saver, few cores or little memory: keep the still. */
 function lowPower(): boolean {
+  // ?desk=3d forces the live scene (for checking it on a slow machine).
+  if (new URLSearchParams(location.search).get("desk") === "3d") return false;
   const n = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
   if (n.connection?.saveData) return true;
   if ((n.hardwareConcurrency ?? 8) <= 4) return true;
@@ -34,7 +36,9 @@ export function NightDesk({ className = "" }: { className?: string }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const still = { x: STILL_BADGE.x, y: 50 + (STILL_BADGE.y - 50) * Math.max(1, 0.75 * ar) };
+  // object-position keeps 70% of the crop off the top (see .night-desk-still), so the desk stays in frame.
+  const k = Math.max(1, 0.75 * ar);
+  const still = { x: STILL_BADGE.x, y: ((STILL_BADGE.y / 100) * k - 0.7 * (k - 1)) * 100 };
   const at = live ? pos : still;
 
   useEffect(() => {
@@ -100,7 +104,7 @@ export function NightDesk({ className = "" }: { className?: string }) {
           Floor 14 · 11:47 PM
         </span>
       </div>
-      <figcaption className="mt-3 text-[13.5px] leading-relaxed text-site-dim sm:text-[14px]">
+      <figcaption className="mt-3 text-[13.5px] leading-relaxed text-site-dim max-sm:sr-only sm:text-[14px]">
         Floor 14 after hours. In the game, a desk like this is one of Monday's decisions.
       </figcaption>
     </figure>
