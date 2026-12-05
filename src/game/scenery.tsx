@@ -244,8 +244,15 @@ export function cameraReach(fx: number, fy: number, fz: number, tx: number, ty: 
       if (hit) best = Math.min(best, _rayO.distanceTo(hit.point.applyMatrix4(entry.mesh.matrixWorld)));
     }
   }
+  // The lobby's street front is glass with no collider, so from deep in the lobby the camera backed out through it
+  // and a mullion filled half the frame. Keep it inside once there's room (near the doors it may still look through).
+  if (fy < 5 && fx > -10.7 && fx < 10.7 && fz < LOBBY_GLASS_Z && fz > -17.6 && _rayD.z > 1e-3) {
+    const toGlass = (LOBBY_GLASS_Z - 0.12 - fz) / _rayD.z;
+    if (toGlass < len && toGlass > 1.6) best = Math.min(best, toGlass);
+  }
   return best;
 }
+const LOBBY_GLASS_Z = -0.8;
 
 /** casts: whether this model's meshes throw moonlight shadows. Interiors don't need to: the street only sees people, cars and props. */
 function prepare(root: THREE.Object3D, casts = true) {

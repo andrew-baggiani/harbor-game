@@ -278,11 +278,14 @@ export function BeatProp({
   const spot = set.spots[beat.spot];
   const tex = beat.prop ? propTexture(beat.prop, flipped) : null;
   const shaker = useRef<THREE.Group>(null);
-  useFrame(() => {
+  useFrame(({ invalidate }) => {
     const g = shaker.current;
     if (!g) return;
     const age = (performance.now() - shakeAt) / 1000;
-    const k = shakeAt && age < 1.4 ? (1 - age / 1.4) * 0.012 : 0;
+    const calm = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const k = shakeAt && age < 1.4 && !calm ? (1 - age / 1.4) * 0.012 : 0;
+    // The canvas draws on demand: keep frames coming until the buzz has died, or the prop froze mid-shake, off its spot.
+    if (k > 0) invalidate();
     g.position.set(
       Math.sin(age * 90) * k,
       Math.abs(Math.sin(age * 60)) * k * 0.6,
@@ -940,7 +943,9 @@ export function Papers({
     // The canvas only draws on demand, so its clock sits idle and then jumps. Wall-clock time, and
     // ask for frames until the last sheet has landed.
     const now = performance.now() / 1000;
-    born.current ??= now;
+    // Reduced motion: no flight, the pages are simply on the floor where they would have landed.
+    born.current ??=
+      typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? now - 60 : now;
     const t0 = now - born.current;
     invalidate();
     let flying = 0;

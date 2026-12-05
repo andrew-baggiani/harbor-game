@@ -110,20 +110,24 @@ function Extra({ url, height, route, speed, phase }: { url: string; height: numb
       // Someone in the way (you): stop and wait for them to pass, the way people do in an office.
       const onFloor = Math.abs(walker.y - OFFICE_Y) < 1.5;
       const ahead = onFloor && d > 0.01 && (walker.x - s.x) * dx + (walker.z - s.z) * dz > 0;
-      const blocked = ahead && Math.hypot(walker.x - s.x, walker.z - s.z) < 1.35;
+      const gap = Math.hypot(walker.x - s.x, walker.z - s.z);
+      const blocked = ahead && gap < 1.35;
       if (d < 0.05) {
         s.wait = to.wait ?? 0;
         if (!s.wait) s.i = (s.i + 1) % route.length;
-      } else if (!blocked) {
-        want = speed;
+      } else if (!blocked || gap > 0.85) {
+        // Blocked: slow to a stop over the next few steps instead of freezing in place while the legs keep walking.
+        want = blocked ? 0 : speed;
         const step = Math.min(d, s.v * dt);
         s.x += (dx / d) * step;
         s.z += (dz / d) * step;
         s.yaw = dampAngle(s.yaw, Math.atan2(dx, dz), 6, dt);
       }
     }
-    // Ease in and out of a walk rather than snapping between standing and striding.
-    s.v += (want - s.v) * (1 - Math.exp(-5 * dt));
+    // Ease in and out of a walk rather than snapping between standing and striding (quicker when he isn't moving at all,
+    // so the legs don't stride on the spot).
+    const stuck = s.wait <= 0 && want === 0 && Math.hypot(walker.x - s.x, walker.z - s.z) <= 0.85;
+    s.v += (want - s.v) * (1 - Math.exp(-(stuck ? 14 : 5) * dt));
     g.position.set(s.x, OFFICE_Y, s.z);
     g.rotation.y = s.yaw;
   });
