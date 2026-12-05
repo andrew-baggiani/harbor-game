@@ -63,7 +63,7 @@ export function LearnerHome({ orgId, membership, brand, me }: { orgId: string; m
   const body = allDone
     ? "You've finished everything your team asked for. Replay any shift whenever you like; your best run is the one that counts."
     : !started
-      ? "Monday is about 20 minutes: nine moments at the front desk where an attacker tries their luck. Make the call, see what happens next. No wrong answers you can't learn from."
+      ? "Monday is about 20 minutes: nine decisions across one night shift, from the front door to the wire. Make the call and see what happens next."
       : !mondayDone
         ? "Monday saves as you go. Jump back in and finish the night."
         : next
