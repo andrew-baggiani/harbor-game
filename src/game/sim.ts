@@ -453,6 +453,12 @@ export function toggleCameraFollow(): boolean {
 
 const DOOR_BOX: Box = { minX: -1.4, maxX: 1.4, minZ: -1.2, maxZ: -0.45, minY: 0, maxY: 2.7 };
 const GATE_BOXES: Box[] = [];
+const leafPair = (): Box[] => [
+  { minX: DOOR.x - 1.22, maxX: DOOR.x - 0.98, minZ: 0, maxZ: 0, minY: 0, maxY: 2.7 },
+  { minX: DOOR.x + 0.98, maxX: DOOR.x + 1.22, minZ: 0, maxZ: 0, minY: 0, maxY: 2.7 },
+];
+const LEAF_IN = leafPair();
+const LEAF_OUT = leafPair();
 const blockList: Box[] = [];
 
 /** The lobby door and closed gate lanes, as one reused list (it used to be rebuilt every frame). */
@@ -460,6 +466,17 @@ function movingBlocks(): Box[] {
   blockList.length = 0;
   if (world.py > 4) return blockList;
   if (world.doorT <= 0.55) blockList.push(DOOR_BOX);
+  else if (world.doorT > 0.9) {
+    // The open leaves stand square to the facade, beside the jambs: solid, so you can't walk through the glass. (Never
+    // one you're already standing in, so a door opening beside you can't trap you.)
+    const [minZ, maxZ] = world.doorDir >= 0 ? [DOOR.z - 1.32, DOOR.z - 0.1] : [DOOR.z + 0.1, DOOR.z + 1.32];
+    for (const leaf of world.doorDir >= 0 ? LEAF_IN : LEAF_OUT) {
+      leaf.minZ = minZ;
+      leaf.maxZ = maxZ;
+      const inside = world.px > leaf.minX - 0.3 && world.px < leaf.maxX + 0.3 && world.pz > minZ - 0.3 && world.pz < maxZ + 0.3;
+      if (!inside) blockList.push(leaf);
+    }
+  }
   GATE_LANES.forEach((_, index) => {
     if (world.laneT[index] <= 0.75) blockList.push(GATE_BOXES[index]);
   });

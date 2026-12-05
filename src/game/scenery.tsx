@@ -865,7 +865,8 @@ export function HarborWorld() {
       const open = isCab || (is14 ? at14 : !at14) ? world.elevDoor : 0;
       const base = Number(door.userData.baseX ?? door.position.x);
       const slide = Number(door.userData.slide_dist ?? (door.name.endsWith("_L") ? -0.72 : 0.72));
-      door.position.x = base + slide * open;
+      // Eased like a real door operator: slow off the jamb, slow into the pocket (it moved at a constant speed and stopped dead).
+      door.position.x = base + slide * smoothstep01(open);
     }
     for (const flap of flaps.current) {
       const t = world.laneT[flap.lane - 1] ?? 0;
