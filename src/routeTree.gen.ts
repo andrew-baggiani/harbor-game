@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as CoverageRouteImport } from './routes/coverage'
+import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as DevelopersRouteImport } from './routes/developers'
 import { Route as DrillsRouteImport } from './routes/drills'
 import { Route as EvidenceRouteImport } from './routes/evidence'
@@ -107,6 +108,11 @@ const ConnectRoute = ConnectRouteImport.update({
 const CoverageRoute = CoverageRouteImport.update({
   id: '/coverage',
   path: '/coverage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreditsRoute = CreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevelopersRoute = DevelopersRouteImport.update({
@@ -493,6 +499,7 @@ export interface FileRoutesByFullPath {
   '/card': typeof CardRoute
   '/connect': typeof ConnectRoute
   '/coverage': typeof CoverageRoute
+  '/credits': typeof CreditsRoute
   '/developers': typeof DevelopersRoute
   '/drills': typeof DrillsRouteWithChildren
   '/evidence': typeof EvidenceRoute
@@ -574,6 +581,7 @@ export interface FileRoutesByTo {
   '/card': typeof CardRoute
   '/connect': typeof ConnectRoute
   '/coverage': typeof CoverageRoute
+  '/credits': typeof CreditsRoute
   '/developers': typeof DevelopersRoute
   '/evidence': typeof EvidenceRoute
   '/glossary': typeof GlossaryRoute
@@ -654,6 +662,7 @@ export interface FileRoutesById {
   '/card': typeof CardRoute
   '/connect': typeof ConnectRoute
   '/coverage': typeof CoverageRoute
+  '/credits': typeof CreditsRoute
   '/developers': typeof DevelopersRoute
   '/drills': typeof DrillsRouteWithChildren
   '/evidence': typeof EvidenceRoute
@@ -737,6 +746,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/connect'
     | '/coverage'
+    | '/credits'
     | '/developers'
     | '/drills'
     | '/evidence'
@@ -818,6 +828,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/connect'
     | '/coverage'
+    | '/credits'
     | '/developers'
     | '/evidence'
     | '/glossary'
@@ -897,6 +908,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/connect'
     | '/coverage'
+    | '/credits'
     | '/developers'
     | '/drills'
     | '/evidence'
@@ -979,6 +991,7 @@ export interface RootRouteChildren {
   CardRoute: typeof CardRoute
   ConnectRoute: typeof ConnectRoute
   CoverageRoute: typeof CoverageRoute
+  CreditsRoute: typeof CreditsRoute
   DevelopersRoute: typeof DevelopersRoute
   DrillsRoute: typeof DrillsRouteWithChildren
   EvidenceRoute: typeof EvidenceRoute
@@ -1079,6 +1092,13 @@ declare module '@tanstack/react-router' {
       path: '/coverage'
       fullPath: '/coverage'
       preLoaderRoute: typeof CoverageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/credits': {
+      id: '/credits'
+      path: '/credits'
+      fullPath: '/credits'
+      preLoaderRoute: typeof CreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/developers': {
@@ -1654,6 +1674,7 @@ const rootRouteChildren: RootRouteChildren = {
   CardRoute: CardRoute,
   ConnectRoute: ConnectRoute,
   CoverageRoute: CoverageRoute,
+  CreditsRoute: CreditsRoute,
   DevelopersRoute: DevelopersRoute,
   DrillsRoute: DrillsRouteWithChildren,
   EvidenceRoute: EvidenceRoute,

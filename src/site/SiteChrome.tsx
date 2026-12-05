@@ -1,6 +1,7 @@
 import { NoWidows } from "@/site/NoWidows";
 import { FloorIndicator } from "@/site/night/FloorIndicator";
 import { useEffect, useState } from "react";
+import { QuestHud } from "@/site/quest/QuestHud";
 
 export const CONTACT = "mailto:hello@dryruncyber.com?subject=Dry%20Run%20Cyber%20access";
 
@@ -140,6 +141,7 @@ const FOOTER: [string, [string, string][]][] = [
       ["Developers and API", "/developers"],
       ["Privacy", "/privacy"],
       ["Terms", "/terms"],
+      ["Credits", "/credits"],
     ],
   ],
 ];
@@ -148,6 +150,7 @@ export function SiteFooter() {
   return (
     <>
       <NoWidows />
+      <QuestHud />
 
       <footer className="border-t border-white/[0.06]">
         <div className="site-foot mx-auto grid max-w-[1320px] grid-cols-2 gap-x-6 gap-y-6 px-6 pb-6 pt-9 sm:grid-cols-3 sm:gap-10 sm:pb-10 sm:pt-14 md:px-10 lg:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,0.6fr))] lg:gap-12 lg:pt-20">

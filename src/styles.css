@@ -1085,7 +1085,7 @@ html.reveal-on .site .section-head {
 @keyframes chain-spark { 0% { opacity: 1; bottom: 100%; } 90% { opacity: 1; } 100% { opacity: 0; bottom: 0; } }
 
 /* The close: the building across the street, its windows coming on. */
-.site .facade {
+.site .facade, .auth-night .facade {
   position: absolute;
   left: 50%;
   bottom: -14px;
@@ -1102,11 +1102,11 @@ html.reveal-on .site .section-head {
   pointer-events: none;
   z-index: 0;
 }
-.site .facade span { border-radius: 2px; background: rgb(255 255 255 / 0.025); }
-.site .facade span[data-lit] { background: rgb(240 205 140 / 0.42); box-shadow: 0 0 14px rgb(240 205 140 / 0.25); }
-.site .facade span[data-cool] { background: rgb(150 190 255 / 0.3); box-shadow: 0 0 14px rgb(150 190 255 / 0.18); }
-.site .facade.is-armed span[data-lit] { opacity: 0.05; transition: opacity 0.35s ease; transition-delay: var(--d); }
-.site .facade.is-armed.is-on span[data-lit] { opacity: 1; }
+.site .facade span, .auth-night .facade span { border-radius: 2px; background: rgb(255 255 255 / 0.025); }
+.site .facade span[data-lit], .auth-night .facade span[data-lit] { background: rgb(240 205 140 / 0.42); box-shadow: 0 0 14px rgb(240 205 140 / 0.25); }
+.site .facade span[data-cool], .auth-night .facade span[data-cool] { background: rgb(150 190 255 / 0.3); box-shadow: 0 0 14px rgb(150 190 255 / 0.18); }
+.site .facade.is-armed span[data-lit], .auth-night .facade.is-armed span[data-lit] { opacity: 0.05; transition: opacity 0.35s ease; transition-delay: var(--d); }
+.site .facade.is-armed.is-on span[data-lit], .auth-night .facade.is-armed.is-on span[data-lit] { opacity: 1; }
 
 /* Footer: the name, big and quiet, sinking below the edge. */
 .site .foot-mark { container-type: inline-size; }
@@ -1453,3 +1453,184 @@ html.reveal-on .site .section-head {
   .site .act-body[data-open] { display: block; }
 }
 @media print { .site .act-body { display: block !important; } }
+
+/* ------------------------------------------------------------------ bonus quest: hidden red flags */
+.site .clue {
+  all: unset; cursor: pointer; position: relative; display: inline-block; border-radius: 4px;
+  outline: 1px dashed transparent; outline-offset: 3px; transition: outline-color 0.2s ease;
+}
+.site .clue:hover { outline-color: rgb(196 165 116 / 0.45); }
+.site .clue:focus-visible { outline: 2px solid var(--color-site-mint); outline-offset: 3px; }
+.site .clue.is-found::after {
+  content: ""; position: absolute; top: -7px; right: -7px; width: 14px; height: 14px; border-radius: 99px;
+  background: var(--color-site-mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23101319' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center/12px no-repeat;
+  box-shadow: 0 0 0 2px var(--color-site-ink);
+}
+.site .quest-hud {
+  position: fixed; left: 16px; bottom: 16px; z-index: 39; display: grid; justify-items: start; gap: 8px;
+  max-width: min(340px, calc(100vw - 96px));
+}
+.site .quest-chip {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 99px;
+  border: 1px solid rgb(196 165 116 / 0.35); background: rgb(23 27 36 / 0.92); backdrop-filter: blur(10px);
+  font-size: 13.5px; font-weight: 600; color: var(--color-site-paper); box-shadow: 0 14px 34px -14px rgb(0 0 0 / 0.8);
+}
+.site .quest-chip:hover { border-color: rgb(196 165 116 / 0.7); }
+.site .quest-pips { display: inline-flex; gap: 3px; }
+.site .quest-pips i { width: 6px; height: 6px; border-radius: 99px; background: rgb(255 255 255 / 0.16); }
+.site .quest-pips i[data-on] { background: #c4a574; box-shadow: 0 0 8px rgb(196 165 116 / 0.7); }
+.site .quest-note, .site .quest-list {
+  border-radius: 16px; border: 1px solid var(--color-site-rule); background: rgb(23 27 36 / 0.97);
+  padding: 12px 14px; box-shadow: 0 24px 50px -20px rgb(0 0 0 / 0.9);
+}
+.site .quest-note { animation: quest-in 0.35s cubic-bezier(.2,.8,.2,1) both; }
+.site .quest-note-slot:empty { display: none; }
+@keyframes quest-in { from { opacity: 0; transform: translateY(8px); } }
+.site .quest-scrim {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px;
+  background: rgb(7 9 14 / 0.72); backdrop-filter: blur(6px); animation: quest-fade 0.3s ease both;
+}
+@keyframes quest-fade { from { opacity: 0; } }
+.site .quest-card {
+  position: relative; width: min(460px, 100%); border-radius: 22px; padding: 26px 24px 24px; outline: none;
+  border: 1px solid rgb(196 165 116 / 0.35);
+  background: radial-gradient(120% 80% at 0% 0%, rgb(139 44 245 / 0.22), transparent 60%), #141823;
+  box-shadow: 0 50px 120px -30px rgb(0 0 0 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  animation: quest-in 0.45s cubic-bezier(.2,.8,.2,1) both;
+}
+.site .quest-cta {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 0.16); font-family: var(--font-game); font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; font-size: 14px; color: var(--color-site-paper);
+}
+.site .quest-cta:hover { border-color: rgb(255 255 255 / 0.35); }
+.site .quest-cta-primary { background: var(--color-site-violet); border-color: transparent; color: #fff; }
+.site .quest-cta-primary:hover { background: var(--color-site-violet-hi); }
+@media (max-width: 639px) { .site .quest-hud { left: 12px; bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .site .quest-note, .site .quest-scrim, .site .quest-card { animation: none; }
+  .site .clue { transition: none; }
+}
+@media print { .site .quest-hud, .site .quest-scrim { display: none; } }
+
+/* ------------------------------------------------------------------ the night desk (3D vignette, CC0 kit) */
+.site .night-desk-frame {
+  position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 22px; isolation: isolate;
+  border: 1px solid rgb(255 255 255 / 0.07); background: #0b0d14;
+  box-shadow: 0 40px 90px -40px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(139 44 245 / 0.06);
+}
+.site .night-desk-frame::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgb(7 9 14 / 0.55)), linear-gradient(180deg, transparent 70%, rgb(7 9 14 / 0.35));
+}
+.site .night-desk-still, .site .desk-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.site .desk-canvas { opacity: 0; transition: opacity 0.8s ease; z-index: 1; }
+.site .night-desk-frame.is-live .desk-canvas { opacity: 1; }
+.site .night-desk-badge { position: absolute; z-index: 3; width: 52px; height: 44px; transform: translate(-50%, -50%); border-radius: 10px; }
+.site .night-desk-badge > span { display: block; width: 100%; height: 100%; }
+.site .night-desk-stamp {
+  position: absolute; left: 14px; top: 12px; z-index: 3; font-size: 11.5px; letter-spacing: 0.18em; color: #c4a574;
+  padding: 5px 9px; border-radius: 8px; background: rgb(7 9 14 / 0.55); backdrop-filter: blur(4px);
+}
+@media (max-width: 639px) { .site .night-desk-frame { aspect-ratio: 16 / 10; border-radius: 16px; } }
+
+/* Pricing close: a parking sign out on the street, with a QR sticker pasted on it (bonus quest). */
+.site .qr-sticker { position: absolute; right: clamp(16px, 5vw, 72px); bottom: clamp(14px, 3vw, 36px); z-index: 3; border-radius: 8px; }
+.site .qr-sign { display: grid; justify-items: center; width: 64px; padding: 6px 6px 8px; border-radius: 8px; background: #1d3f7a; box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.9); }
+.site .qr-p { font: 800 22px/1 var(--font-site); color: #fff; }
+.site .qr-paper { margin-top: 4px; display: grid; justify-items: center; gap: 2px; width: 100%; padding: 3px 3px 4px; background: #f6f2e8; border-radius: 2px; transform: rotate(-4deg); box-shadow: 0 2px 0 rgb(0 0 0 / 0.25); }
+.site .qr-label { font: 700 6.5px/1.1 var(--font-game); letter-spacing: 0.08em; text-transform: uppercase; color: #1d1b17; }
+.site .qr-grid { width: 40px; height: 40px; fill: #111; }
+@media (max-width: 639px) { .site .qr-sign { width: 52px; } .site .qr-grid { width: 32px; height: 32px; } .site .qr-p { font-size: 18px; } }
+
+/* Pricing: one person's year under the chosen package. */
+.site .year-cells { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; align-items: end; height: 92px; padding-top: 26px; }
+.site .year-cells li { position: relative; display: grid; grid-template-rows: 1fr auto; gap: 6px; height: 100%; }
+.site .year-bar { align-self: end; height: 12px; border-radius: 5px; background: rgb(255 255 255 / 0.06); transition: height 0.45s cubic-bezier(.2,.8,.2,1), background-color 0.3s ease; transition-delay: calc(var(--i) * 22ms); }
+.site .year-cells li[data-on] .year-bar { height: 46px; background: linear-gradient(180deg, var(--color-site-violet-hi), var(--color-site-violet)); box-shadow: 0 0 18px -2px rgb(139 44 245 / 0.65); }
+.site .year-cells li:first-child[data-on] .year-bar { background: linear-gradient(180deg, #e7c993, #c4a574); box-shadow: 0 0 18px -2px rgb(196 165 116 / 0.6); }
+.site .year-m { font: 600 11.5px/1 var(--font-game); letter-spacing: 0.1em; color: var(--color-site-dim); text-align: center; }
+.site .year-tag { position: absolute; left: 0; top: -24px; white-space: nowrap; font: 600 11.5px/1 var(--font-game); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-site-paper); }
+@media (max-width: 639px) { .site .year-cells { gap: 3px; height: 78px; } .site .year-cells li[data-on] .year-bar { height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .site .year-bar { transition: none; } }
+
+/* Developers hero: the data flow and a request log. */
+.site .wire { display: grid; gap: 14px; }
+.site .wire-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.site .wire-flow li { position: relative; display: flex; align-items: center; }
+.site .wire-node {
+  position: relative; z-index: 1; display: grid; gap: 2px; width: 100%; padding: 11px 12px; border-radius: 14px; font-size: 14px;
+  border: 1px solid rgb(255 255 255 / 0.08); background: #121620;
+}
+.site .wire-flow li:first-child .wire-node { border-color: rgb(196 165 116 / 0.35); }
+.site .wire-flow li:nth-child(2) .wire-node { border-color: rgb(139 44 245 / 0.5); box-shadow: 0 0 30px -10px rgb(139 44 245 / 0.6); }
+.site .wire-link { position: absolute; right: -12px; top: 50%; width: 24px; height: 2px; z-index: 2; background: rgb(255 255 255 / 0.15); overflow: hidden; }
+.site .wire-flow li { padding-right: 12px; }
+.site .wire-flow li:last-child { padding-right: 0; }
+.site .wire-link::after { content: ""; position: absolute; inset: 0; width: 40%; background: var(--color-site-violet-hi); animation: wire-pulse 2.2s linear infinite; animation-delay: calc(var(--i) * 0.6s); }
+@keyframes wire-pulse { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+.site .wire-log { border-radius: 18px; border: 1px solid rgb(255 255 255 / 0.08); background: #0b0d12; overflow: hidden; }
+.site .wire-head { display: flex; justify-content: space-between; padding: 9px 14px; border-bottom: 1px solid rgb(255 255 255 / 0.06); font-size: 11.5px; letter-spacing: 0.16em; color: var(--color-site-dim); }
+.site .wire-live { display: inline-flex; align-items: center; gap: 6px; color: var(--color-site-mint); }
+.site .wire-live::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.site .wire-row { display: grid; grid-template-columns: 2.6em 3.4em minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 14px; border-bottom: 1px solid rgb(255 255 255 / 0.035); color: var(--color-site-mist); }
+.site .wire-row:last-child { border-bottom: 0; }
+.site .wire-s { color: var(--color-site-mint); }
+.site .wire-m { color: var(--color-site-paper); font-weight: 700; }
+.site .wire-p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site .wire-p .clue { white-space: nowrap; }
+.site .wire-t { color: var(--color-site-dim); font-size: 12px; }
+.site .wire-row[data-tone="bad"] .wire-s, .site .wire-row[data-tone="bad"] .wire-t { color: var(--color-site-alarm); }
+.site .wire-row[data-tone="hook"] .wire-m { color: #ffc56b; }
+.site .wire-row[data-tone="mcp"] .wire-m { color: var(--color-site-violet-hi); }
+.site .wire .wire-row { opacity: 0; transform: translateY(4px); }
+.site .wire.is-in .wire-row { opacity: 1; transform: none; transition: opacity 0.4s ease, transform 0.4s ease; transition-delay: calc(0.15s + var(--i) * 0.14s); }
+@media (max-width: 639px) {
+  .site .wire-flow { grid-template-columns: 1fr; gap: 8px; }
+  .site .wire-flow li { padding-right: 0; }
+  .site .wire-link { display: none; }
+  .site .wire-node { grid-template-columns: auto 1fr; align-items: baseline; gap: 8px; padding: 8px 12px; }
+  .site .wire-row { grid-template-columns: 2.4em 3em minmax(0, 1fr); }
+  .site .wire-t { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .wire-link::after { animation: none; display: none; }
+  .site .wire .wire-row { opacity: 1; transform: none; transition: none; }
+}
+
+/* Developers: the on-this-page list as a swipeable chip row below lg, with the current section lit. */
+.site .dev-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: -24px; padding: 2px 24px; }
+.site .dev-chips::-webkit-scrollbar { display: none; }
+.site .dev-chips a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid rgb(255 255 255 / 0.1); font-size: 14px; color: var(--color-site-mist); }
+.site .dev-toc a[aria-current="true"] { border-color: var(--color-site-violet); color: var(--color-site-paper); }
+.site .dev-chips a[aria-current="true"] { background: rgb(139 44 245 / 0.15); }
+.site .code-more { display: none; }
+@media (max-width: 639px) {
+  .site .code-block.is-folded pre { max-height: 236px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
+  .site .code-more { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; border-top: 1px solid rgb(255 255 255 / 0.06); font-size: 14px; font-weight: 600; color: var(--color-site-violet-hi); }
+}
+
+/* Partners: a sticky note on the edge of the portal "screen" (bonus quest). */
+.site .sticky-note { position: absolute; z-index: 5; right: clamp(10px, 3vw, 40px); top: -16px; transform: rotate(4deg); }
+.site .sticky-note > span {
+  display: block; padding: 8px 10px 10px; width: 92px; border-radius: 2px; background: linear-gradient(170deg, #f7e37a, #eed35a);
+  color: #3a3420; font: 600 12px/1.25 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; text-align: left;
+  box-shadow: 0 10px 18px -8px rgb(0 0 0 / 0.7), inset 0 -10px 14px -10px rgb(0 0 0 / 0.2);
+}
+.site .sticky-note.is-found::after { top: -6px; right: -6px; }
+@media (max-width: 639px) { .site .sticky-note { top: -12px; right: 12px; } .site .sticky-note > span { width: 82px; font-size: 11px; padding: 6px 8px 8px; } }
+
+/* Sign-in and connect: the same night as the marketing site (violet, the building across the street), not the portal's teal. */
+.auth-night {
+  background:
+    radial-gradient(70% 60% at 85% 0%, rgba(139, 44, 245, 0.28), transparent 65%),
+    radial-gradient(50% 50% at 0% 100%, rgba(196, 165, 116, 0.1), transparent 70%),
+    #101319;
+}
+.auth-night > * { position: relative; z-index: 1; }
+.auth-night > .facade { position: absolute; z-index: 0; width: 150%; height: 150px; opacity: 0.85; }
+.auth-title {
+  font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -0.02em; line-height: 0.9;
+  font-size: clamp(2.5rem, 5.4vw, 4.6rem); text-shadow: 0 2px 0 #5b1fb0, 0 4px 0 #4a1a90, 0 18px 40px rgb(139 44 245 / 0.35);
+}
+@media (max-width: 1023px) { .auth-night > .facade { display: none; } }

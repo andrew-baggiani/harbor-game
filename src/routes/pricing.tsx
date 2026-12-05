@@ -7,6 +7,8 @@ import { useTween, usd } from "@/site/motion";
 import { NO_SEAT_MINIMUM_LINE, QUOTE_FROM, TEAM_TIERS, packagePrice, teamTier } from "@/content/pricing";
 import { PACKAGES, PHISHING_LINE, type PackageId } from "@/content/week/packages";
 import { Arrow, btn } from "@/portal/ui";
+import { ClosingBand } from "@/site/ClosingBand";
+import { QrSticker } from "@/site/quest/QrSticker";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -137,6 +139,7 @@ function ShiftLengths() {
             ))}
           </div>
           <p className="mt-5 text-[15px] font-semibold text-site-mint">{NO_SEAT_MINIMUM_LINE}</p>
+          <YearStrip pick={pick} />
         </div>
         <div className="rounded-[22px] border border-white/[0.08] bg-[#121620] p-5 sm:p-8" aria-live="polite">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -178,6 +181,49 @@ function ShiftLengths() {
     </section>
   );
 }
+
+/** One person's year under each package: which months a required shift opens. Follows the packages module:
+ *  Short Shift is Monday Express once; Full Shift is Monday, then Tuesday about six months later (FOLLOW_UP_DAYS);
+ *  Night Week adds a new shift each month. */
+const YEAR: Record<PackageId, { on: Record<number, string>; line: string }> = {
+  short: { on: { 1: "Monday Express" }, line: "One short shift when someone joins: Monday Express." },
+  full: { on: { 1: "Monday", 7: "Tuesday" }, line: "Monday when someone joins, then Tuesday about six months later." },
+  week: {
+    on: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, i === 0 ? "Monday" : "New shift"])),
+    line: "The whole week, with a new shift every month.",
+  },
+};
+
+function YearStrip({ pick }: { pick: PackageId }) {
+  const y = YEAR[pick];
+  return (
+    <figure className="year-strip mt-7 sm:mt-10" aria-label={`One person's year on this package. ${y.line}`}>
+      <ol className="year-cells" aria-hidden="true">
+        {Array.from({ length: 12 }, (_, i) => {
+          const m = i + 1;
+          const tag = y.on[m];
+          return (
+            <li key={m} data-on={tag ? "" : undefined} style={{ "--i": i } as React.CSSProperties}>
+              <span className="year-bar" />
+              <span className="year-m">{m}</span>
+              {tag && (m === 1 || m === 7) && pick !== "week" ? <span className="year-tag">{tag}</span> : null}
+            </li>
+          );
+        })}
+      </ol>
+      <figcaption className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[14px] text-site-mist">
+        <span>{y.line}</span>
+        <span className="hud text-[11.5px] tracking-[0.16em] text-site-dim">Months after joining</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+const PRICING_CLOSE: [string, number][] = [
+  ["Clock in", 6.0016],
+  ["your team", 7.7116],
+  ["tonight.", 6.1823],
+];
 
 /** What a team pays: the whole team moves to a lower rate at 50, 100 and 250 learners, and 500+ gets a quote. */
 function TeamCalc() {
@@ -390,7 +436,7 @@ function Pricing() {
 
         <section
           aria-labelledby="faq-title"
-          className="mx-auto mt-12 max-w-[1320px] px-6 pb-14 sm:mt-20 sm:pb-24 md:px-10"
+          className="mx-auto mt-12 max-w-[1320px] px-6 pb-10 sm:mt-20 sm:pb-20 md:px-10"
         >
           <div className="border-t border-site-rule pt-9 sm:pt-14">
             <h2
@@ -402,6 +448,28 @@ function Pricing() {
             <Faq />
           </div>
         </section>
+
+        <div className="relative">
+          <ClosingBand
+            id="pricing-close"
+            label="Clock in your team tonight."
+            lines={PRICING_CLOSE}
+            compact
+            actions={
+              <>
+                <a href="#trial" data-magnetic className={`${btn.primary} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto sm:!py-4`}>
+                  Start a free trial <Arrow size={17} />
+                </a>
+                <a href="/partners" data-magnetic className={`${btn.ghost} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto sm:!py-4`}>
+                  For MSPs
+                </a>
+              </>
+            }
+          >
+            14 days for up to 10 people, with the admin portal and training records. No card to start.
+          </ClosingBand>
+          <QrSticker />
+        </div>
       </main>
       <SiteFooter />
     </div>

@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { FitType } from "@/site/FitType";
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
-import { Check, Copy, Pill, ToastHost } from "@/portal/ui";
+import { Arrow, Check, Copy, Pill, ToastHost, btn } from "@/portal/ui";
+import { ClosingBand } from "@/site/ClosingBand";
+import { WireLog } from "@/site/WireLog";
 import { copyText } from "@/site/guide/kit";
 import { EVENT_TYPES, RATE_LIMIT, RETRY_MINUTES } from "@/server/api/core";
 import { TOOLS as MCP_TOOLS } from "@/server/mcp/tools";
@@ -35,8 +37,11 @@ const KEY = "drc_live_4fT…";
 
 function Code({ children, lang = "bash", label }: { children: string; lang?: string; label?: string }) {
   const [copied, setCopied] = useState(false);
+  const [all, setAll] = useState(false);
+  // Long samples fold on phones (CSS only applies the fold below sm), with a button to open them.
+  const long = children.split("\n").length > 14;
   return (
-    <div className="group relative mt-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0d12]">
+    <div className={`code-block group relative mt-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0d12] ${long && !all ? "is-folded" : ""}`}>
       <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2 text-[12px] text-site-dim">
         <span className="hud tracking-[0.12em]">{label ?? lang}</span>
         <button
@@ -53,6 +58,11 @@ function Code({ children, lang = "bash", label }: { children: string; lang?: str
       <pre className="overflow-x-auto px-4 py-3.5 text-[13px] leading-relaxed text-site-paper">
         <code className="font-mono">{children}</code>
       </pre>
+      {long ? (
+        <button type="button" className="code-more" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+          {all ? "Show less" : `Show all ${children.split("\n").length} lines`}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -556,13 +566,41 @@ const TOC: [string, string][] = [
 
 /* ------------------------------------------------------------------ page */
 
+/** The section currently under the top of the screen, for the on-this-page lists. */
+function useSectionSpy(ids: string[]) {
+  const [here, setHere] = useState<string | null>(null);
+  useEffect(() => {
+    const els = ids.map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e);
+    if (!els.length || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (vis[0]) setHere(vis[0].target.id);
+      },
+      { rootMargin: "-90px 0px -65% 0px" },
+    );
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [ids]);
+  return here;
+}
+
+const TOC_IDS = TOC.map(([id]) => id);
+const DEV_CLOSE: [string, number][] = [
+  ["Plug it", 4.94],
+  ["into your", 7.0177],
+  ["stack.", 4.5923],
+];
+
 function Developers() {
+  const here = useSectionSpy(TOC_IDS);
   return (
     <div className="site min-h-dvh overflow-x-clip">
       <SkipLink />
       <SiteNav />
-      <main id="main" className="mx-auto max-w-[1320px] px-6 pb-28 pt-12 md:px-10 lg:pt-16">
-        <header className="max-w-[46rem]">
+      <main id="main" className="mx-auto max-w-[1320px] px-6 pb-16 pt-8 sm:pb-24 sm:pt-12 md:px-10 lg:pt-16">
+        <header className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] lg:items-center lg:gap-16">
+          <div className="max-w-[46rem]">
           <div className="flex flex-wrap gap-2">
             <Pill tone="mint">REST API v1</Pill>
             <Pill tone="dim">Signed webhooks</Pill>
@@ -576,14 +614,36 @@ function Developers() {
             Read your clients' training status, people, progress, evidence and billable learner counts from your PSA, documentation tool or scripts, and get a signed webhook when someone enrolls, finishes, leaves or a client goes
             overdue. MSP keys cover every client you manage; a direct customer's key covers its own organization.
           </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <a href="#quickstart" className={`${btn.primary} !px-6 !py-3`}>
+              Quick start <Arrow size={16} />
+            </a>
+            <a href="#mcp" className={`${btn.ghost} !px-6 !py-3`}>
+              Connect an AI assistant
+            </a>
+          </div>
+          </div>
+          <WireLog />
         </header>
 
-        <div className="mt-14 grid gap-12 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16">
-          <nav aria-label="On this page" className="hidden lg:block">
+        <nav aria-label="On this page" className="dev-chips mt-10 lg:hidden">
+          {TOC.map(([id, label]) => (
+            <a key={id} href={`#${id}`} aria-current={here === id ? "true" : undefined}>
+              {label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="mt-10 grid gap-12 lg:mt-16 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16">
+          <nav aria-label="On this page" className="dev-toc hidden lg:block">
             <ul className="sticky top-24 space-y-1.5 border-l border-site-rule text-[14.5px]">
               {TOC.map(([id, label]) => (
                 <li key={id}>
-                  <a href={`#${id}`} className="-ml-px block border-l border-transparent py-0.5 pl-4 text-site-dim transition-colors hover:border-site-violet hover:text-site-paper">
+                  <a
+                    href={`#${id}`}
+                    aria-current={here === id ? "true" : undefined}
+                    className="-ml-px block border-l border-transparent py-0.5 pl-4 text-site-dim transition-colors hover:border-site-violet hover:text-site-paper"
+                  >
                     {label}
                   </a>
                 </li>
@@ -939,6 +999,25 @@ X-DRC-Signature: t=1733414400,v1=5f8a…c21e
           </div>
         </div>
       </main>
+      <ClosingBand
+        id="dev-close"
+        eyebrow="End of docs"
+        label="Plug it into your stack."
+        lines={DEV_CLOSE}
+        compact
+        actions={
+          <>
+            <a href="/login" data-magnetic className={`${btn.primary} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto sm:!py-4`}>
+              Create a key in the portal <Arrow size={17} />
+            </a>
+            <a href="mailto:hello@dryruncyber.com" data-magnetic className={`${btn.ghost} w-full justify-center !px-7 !py-3.5 text-base sm:w-auto sm:!py-4`}>
+              Ask a question
+            </a>
+          </>
+        }
+      >
+        Keys are read-only and scoped to one tenant. Questions or a request: hello@dryruncyber.com.
+      </ClosingBand>
       <SiteFooter />
     </div>
   );

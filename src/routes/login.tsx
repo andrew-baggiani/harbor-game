@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Arrow, Check, Mail, btn, field } from "@/portal/ui";
 import { api, type Me } from "@/site/portal-api";
 import { NoWidows } from "@/site/NoWidows";
+import { Facade } from "@/site/ClosingBand";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -153,12 +154,13 @@ function LoginPage() {
 
   return (
     <div className="portal grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <section className="aurora !rounded-none flex flex-col justify-between px-6 py-8 sm:px-12 lg:py-12">
+      <section className="aurora auth-night !rounded-none flex flex-col justify-between px-6 py-8 sm:px-12 lg:py-12">
+        <Facade />
         <a href="/" aria-label="Dry Run Cyber home" className="inline-block">
           <img src="/brand/logo-horizontal.svg" alt="Dry Run Cyber" className="h-10 w-auto" />
         </a>
         <div className="my-10 max-w-lg lg:my-0">
-          <h1 className="display text-[clamp(2.6rem,6vw,4.6rem)] font-extrabold leading-[0.98]" style={{ fontStretch: "120%" }}>
+          <h1 className="auth-title display">
             Clock in.
           </h1>
           <p className="mt-5 text-lg leading-relaxed text-site-mist">One place to see who's ready, who needs a nudge, and the evidence your auditors will ask for.</p>

@@ -52,10 +52,13 @@ export function PortalPreview({
   partner = "Copperline Networks",
   caption = true,
   className = "mt-16",
+  note,
 }: {
   partner?: string;
   caption?: boolean;
   className?: string;
+  /** Something stuck to the screen's edge (the partners page's hidden red flag). */
+  note?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: false, margin: "0px" });
@@ -81,7 +84,8 @@ export function PortalPreview({
   const shown = useTween(seen ? pct : 0, 1200, true);
 
   return (
-    <figure className={className}>
+    <figure className={`relative ${className}`}>
+      {note}
       <div ref={ref} className="aurora p-4 sm:p-6 lg:p-8">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="panel !bg-[#121620]/80">

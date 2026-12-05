@@ -10,6 +10,9 @@ import { Reticle, useMagnetic } from "@/site/night/Reticle";
 import { CountUp, prefersReducedMotion, useInView } from "@/site/motion";
 
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
+import { findClue } from "@/site/quest/quest";
+import { NightDesk } from "@/site/desk/NightDesk";
+import { Facade } from "@/site/ClosingBand";
 import { AGENTS_ENTRY, AI_ENTRY, WEEK } from "@/game/week";
 import { minutesFor, weekMinutes } from "@/content/week/order";
 import phishing from "@/content/scenarios/mon-02-phishing.json";
@@ -568,6 +571,11 @@ function TryOne() {
                       onMouseLeave={() => setPeek(false)}
                       onFocus={() => setPeek(true)}
                       onBlur={() => setPeek(false)}
+                      onClick={() => {
+                        setPeek(true);
+                        findClue("lookalike");
+                      }}
+                      aria-label="Sender: elena.park@hollisgrant-co.com"
                       className="text-left text-site-mist underline decoration-dotted decoration-white/25 underline-offset-4"
                     >
                       &lt;elena.park@hollisgrant-co.com&gt;
@@ -1098,7 +1106,8 @@ function Point({ title, children }: { title: string; children: React.ReactNode }
 function Definition() {
   return (
     <section aria-labelledby="def-title" className="border-t border-site-rule">
-      <div className="mx-auto grid max-w-[1320px] gap-4 px-6 py-10 sm:gap-6 sm:py-20 md:px-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14 lg:py-24">
+      <div className="mx-auto grid max-w-[1320px] gap-6 px-6 py-10 sm:gap-10 sm:py-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-16 lg:py-24">
+        <div>
         <div>
           <h2 id="def-title" className="display text-[40px] sm:text-[60px] lg:text-[72px]">
             dry run
@@ -1110,7 +1119,7 @@ function Definition() {
             </span>
           </p>
         </div>
-        <ol className="space-y-4 text-[16px] leading-relaxed text-site-mist sm:space-y-6 sm:text-[19px] lg:pt-4">
+        <ol className="mt-5 space-y-4 text-[16px] leading-relaxed text-site-mist sm:mt-8 sm:space-y-6 sm:text-[18px]">
           <li className="grid grid-cols-[1.75rem_minmax(0,1fr)]">
             <span className="hud" style={{ color: "#c4a574" }}>1</span>
             <span>
@@ -1130,6 +1139,8 @@ function Definition() {
             </span>
           </li>
         </ol>
+        </div>
+        <NightDesk />
       </div>
     </section>
   );
@@ -1241,42 +1252,5 @@ function Close() {
         </div>
       </div>
     </section>
-  );
-}
-
-/** The building across the street at the end of the shift: its windows come on as the close scrolls in.
- *  Deterministic pattern (same on server and browser); reduced motion shows it lit and still. */
-const FACADE_COLS = 26;
-const FACADE_ROWS = 7;
-const FACADE = Array.from({ length: FACADE_COLS * FACADE_ROWS }, (_, k) => {
-  const h = Math.imul(k + 7, 2654435761) >>> 0;
-  const lit = h % 100 < 34;
-  const warm = (h >>> 8) % 5 !== 0;
-  return { lit, warm, d: (h >>> 12) % 1600 };
-});
-
-function Facade() {
-  const ref = useRef<HTMLDivElement>(null);
-  const seen = useInView(ref, { margin: "0px 0px -10% 0px" });
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!prefersReducedMotion()) setArmed(true);
-  }, []);
-  return (
-    <div
-      ref={ref}
-      aria-hidden="true"
-      className={`facade ${armed ? "is-armed" : ""} ${seen ? "is-on" : ""}`}
-      style={{ "--cols": FACADE_COLS } as React.CSSProperties}
-    >
-      {FACADE.map((w, k) => (
-        <span
-          key={k}
-          data-lit={w.lit || undefined}
-          data-cool={(w.lit && !w.warm) || undefined}
-          style={w.lit ? ({ "--d": `${w.d}ms` } as React.CSSProperties) : undefined}
-        />
-      ))}
-    </div>
   );
 }
