@@ -8,8 +8,10 @@ import {
   clearedSince,
   slotBusy,
   takeCard,
+  kick,
   type Card,
   type CardAnchor,
+  type CardTone,
   type Slot,
 } from "@/game/cards";
 
@@ -23,6 +25,8 @@ import {
  *   the SDF shader is compiled and every glyph is in the atlas before the first card. A card only changes text,
  *   uniforms (opacity, clip) and transforms: no new materials, no shader compiles.
  * - prefers-reduced-motion: no kinetic entrance, just a fade.
+ * - Every useFrame here runs at priority 0 or below. A positive priority tells R3F that someone else renders the frame;
+ *   with the effect chain off (low quality, which slow phones drop to) nobody does, and the canvas stays black.
  */
 
 const FONT_TITLE = barlowCondensed600;
@@ -33,9 +37,20 @@ const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 Â
 // The effect chain tone-maps after these are drawn (ACES), which pulls light colours down and greys them, so the type
 // is authored a little over 1.0 to land on the HUD's ivory and gold.
 const GOLD = new THREE.Color("#c4a574").multiplyScalar(1.45);
-const CORAL = new THREE.Color("#ff8a73").multiplyScalar(1.35);
+// Coral and teal sit on a near-opaque plate (callouts land on floor 14's bright walls), so they can be pushed hard.
+const CORAL = new THREE.Color("#ff9a84").multiplyScalar(1.6);
+const TEAL = new THREE.Color("#8fe8bd").multiplyScalar(1.45);
 const IVORY = new THREE.Color("#f4f0e6").multiplyScalar(1.5);
 const MUTED = new THREE.Color("#d9d4c8").multiplyScalar(1.15);
+/** The name tag's role line: lighter than the card gold, so it holds up against white walls. */
+const TAG_GOLD = new THREE.Color("#ecd09a").multiplyScalar(1.5);
+
+const TONES: Record<CardTone, { accent: THREE.Color; plate: THREE.Color; plateA: number }> = {
+  gold: { accent: GOLD, plate: new THREE.Color("#000000"), plateA: 0.6 },
+  // Reactions read as a solid slab: deep and slightly tinted, opaque enough to beat a lit wall behind them.
+  coral: { accent: CORAL, plate: new THREE.Color("#140504"), plateA: 0.9 },
+  teal: { accent: TEAL, plate: new THREE.Color("#03100b"), plateA: 0.88 },
+};
 
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -112,9 +127,10 @@ function backingTexture() {
       for (let x = 0; x < w; x++) {
         const dx = Math.abs(x / (w - 1) - 0.5) * 2;
         const dy = Math.abs(y / (h - 1) - 0.5) * 2;
-        // Super-ellipse falloff: a soft rounded slab, not a vignette spot.
-        const d = Math.pow(Math.pow(dx, 4) + Math.pow(dy, 4), 0.25);
-        const v = 1 - Math.min(1, Math.max(0, (d - 0.35) / 0.65));
+        // Super-ellipse falloff: a soft-edged slab, solid through the middle (where the words are), not a vignette
+        // spot. Bloom from a bright wall behind bleeds into a soft spot and greys it; a solid middle holds.
+        const d = Math.pow(Math.pow(dx, 5) + Math.pow(dy, 5), 0.2);
+        const v = 1 - Math.min(1, Math.max(0, (d - 0.58) / 0.42));
         const i = (y * w + x) * 4;
         img.data[i + 3] = Math.round(255 * v * v * (3 - 2 * v));
       }
@@ -164,6 +180,7 @@ type Live = {
   titleH: number;
   /** Sideways nudge (screen units) that keeps a world card inside the frame on narrow screens. */
   shift: number;
+  tone: CardTone;
 };
 
 /** What each slot is showing, for automated checks (window.__drcType.slots()). */
@@ -178,6 +195,9 @@ function anchorPoint(at: CardAnchor, camera: THREE.Camera, out: THREE.Vector3) {
   tmp.set(at.screenX, at.screenY, 0.5).unproject(camera).sub(camera.position).normalize();
   return out.copy(camera.position).addScaledVector(tmp, at.depth);
 }
+
+/** How close a world card may come to the camera (metres). */
+const MIN_DIST = 3.4;
 
 /** Proportions of a card, in units of the title cap height. */
 const L = {
@@ -201,7 +221,8 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
   const pending = useRef<{ card: Card; left: number } | null>(null);
   const started = useRef(performance.now());
   const reduce = useRef(reducedMotion());
-  const accent = slot === "callout" ? CORAL : GOLD;
+  const defaultTone: CardTone = slot === "callout" ? "coral" : "gold";
+  const accent = TONES[defaultTone].accent;
   useWarm(warm, [kicker, title, sub]);
   const ruleMat = useMemo(() => {
     const m = mats.rule.clone();
@@ -211,6 +232,7 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
   const backMat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
+        name: "drc-cardplate",
         color: "#000000",
         map: backingTexture(),
         transparent: true,
@@ -287,7 +309,15 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
         return b ? b[2] - b[0] : 0;
       };
       const yaw = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
+      // Colours are uniforms: switching a slot's accent per card compiles nothing.
+      const tone = card.tone ?? defaultTone;
+      const look = TONES[tone];
+      ruleMat.color.copy(look.accent);
+      backMat.color.copy(look.plate);
+      k.color = look.accent;
+      card.onShow?.();
       live.current = {
+        tone,
         card,
         t: 0,
         out: -1,
@@ -312,6 +342,7 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
           out: +c.out.toFixed(2),
           pos: c.pos.toArray().map((v) => +v.toFixed(2)),
           scale: +c.scale.toFixed(2),
+          tone: c.tone,
         }
       : pending.current
         ? "pending"
@@ -323,7 +354,8 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
 
     c.t += dt;
     const fast = reduce.current;
-    const inDur = fast ? 0.45 : 1.25;
+    const stamp = !!c.card.stamp && !fast;
+    const inDur = fast ? 0.45 : stamp ? 0.5 : 1.25;
     const hold = c.card.hold ?? 4.2;
     if (c.out < 0 && (c.card.until?.() || c.t > inDur + hold)) c.out = 0;
     if (c.out >= 0) c.out += dt * (c.card.until?.() ? 2.2 : 1);
@@ -346,14 +378,16 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
 
     const t = c.t;
     const leave = c.out >= 0 ? ease(c.out / outDur) : 0;
-    const a = fast ? smooth(0, inDur, t) * (1 - leave) : 1 - leave;
+    const a = fast ? smooth(0, inDur, t) * (1 - leave) : stamp ? smooth(0, 0.1, t) * (1 - leave) : 1 - leave;
     // Settle: the whole card drifts back from slightly in front of its anchor, and rises a touch on the way out.
-    const settle = fast ? 0 : 1 - span(t, 0, 1.1);
+    // A stamp has no drift: it slams down from a little larger and lands with a small overshoot.
+    const settle = fast || stamp ? 0 : 1 - span(t, 0, 1.1);
+    const punch = stamp ? 1 + 0.42 * Math.pow(1 - Math.min(1, t / 0.17), 2) - 0.035 * Math.sin(Math.min(1, Math.max(0, (t - 0.17) / 0.22)) * Math.PI) : 1;
     // Keep the card inside the frame (portrait phones especially): shrink it if it's wider than the screen, and slide
     // it sideways along the camera's right if it would hang off an edge.
     const ruleW = Math.max(c.widths.title, c.widths.kicker, c.widths.sub) * 1.08 + 0.2;
     const cam = camera as THREE.PerspectiveCamera;
-    const dist = Math.max(0.5, c.pos.distanceTo(cam.position));
+    const dist = Math.max(c.facing ? 0.5 : MIN_DIST, c.pos.distanceTo(cam.position));
     const halfView =
       dist * Math.tan(THREE.MathUtils.degToRad(cam.fov || 50) / 2) * (cam.aspect || 1);
     let scale = c.scale;
@@ -370,6 +404,14 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
     }
     c.shift += (nudge - c.shift) * (c.t < 0.1 ? 1 : 1 - Math.exp(-6 * dt));
     g.position.copy(c.pos);
+    // Never closer than a few metres: walk right up to a title (or make a call standing at a desk) and it keeps its
+    // distance along the line of sight instead of filling the screen at a slant.
+    tmp2.copy(g.position).sub(cam.position);
+    const away = tmp2.length();
+    if (!c.facing && away < MIN_DIST && away > 1e-3) {
+      g.position.copy(cam.position).addScaledVector(tmp2, MIN_DIST / away);
+      c.yaw = dampAngle(c.yaw, want, 6, dt); // this close, square up to the camera
+    }
     tmp.set(1, 0, 0).applyQuaternion(cam.quaternion);
     g.position.addScaledVector(tmp, c.shift * halfView);
     camera.getWorldDirection(tmp2);
@@ -377,11 +419,11 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
     g.position.y += leave * 0.18 * scale;
     if (c.facing) g.quaternion.copy(c.facing);
     else g.rotation.set(0, c.yaw, 0);
-    g.scale.setScalar(scale);
+    g.scale.setScalar(scale * punch);
 
     const H = 1; // title cap height in local units
     // Rule: sweeps out from the centre.
-    const ruleP = fast ? 1 : span(t, 0, 0.55);
+    const ruleP = fast ? 1 : stamp ? span(t, 0.08, 0.36) : span(t, 0, 0.55);
     ru.scale.set(Math.max(0.0001, ruleW * ruleP), L.rule, 1);
     ru.position.set(0, -0.06, -0.04);
     ruleMat.opacity = 0.9 * a;
@@ -390,28 +432,28 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
     const tall = H + L.gapAbove + L.kicker * 1.4 + L.gapBelow + L.sub * 1.4;
     bk.scale.set(ruleW * 1.35 + 0.6, tall * 1.7, 1);
     bk.position.set(0, (H + L.gapAbove + L.kicker * 1.4 - L.gapBelow - L.sub * 1.4) / 2, -0.12);
-    backMat.opacity = 0.62 * a * (fast ? 1 : span(t, 0, 0.5));
+    backMat.opacity = TONES[c.tone].plateA * a * (fast || stamp ? 1 : span(t, 0, 0.5));
 
     // Title: rises out of the rule (a mask at the rule line), from a hair deeper in z for parallax.
-    const rise = fast ? 0 : 1 - span(t, 0.22, 1.05);
+    const rise = fast || stamp ? 0 : 1 - span(t, 0.22, 1.05);
     ti.position.set(0, -rise * c.titleH, 0);
     ti.clipRect = [-1e3, rise * c.titleH, 1e3, 1e3];
-    ti.fillOpacity = a * (fast ? 1 : span(t, 0.2, 0.55));
-    ti.outlineOpacity = 0.7 * ti.fillOpacity;
+    ti.fillOpacity = a * (fast || stamp ? 1 : span(t, 0.2, 0.55));
+    ti.outlineOpacity = 0.8 * ti.fillOpacity;
 
     // Kicker: wipes open from the centre, standing a little proud of the title.
-    const wipe = fast ? 1 : span(t, 0.12, 0.8);
+    const wipe = fast ? 1 : stamp ? span(t, 0.12, 0.42) : span(t, 0.12, 0.8);
     const kw = (c.widths.kicker / 2 + 0.05) * wipe;
     k.position.set(0, H + L.gapAbove, 0.08);
     k.clipRect = [-kw, -1e3, kw, 1e3];
     k.fillOpacity = a;
-    k.outlineOpacity = 0.75 * a;
+    k.outlineOpacity = 0.85 * a;
 
     // Sub: fades in under the rule.
     su.position.set(0, -L.gapBelow, 0.04);
-    su.fillOpacity = a * (fast ? 1 : span(t, 0.7, 1.25)) * 0.92;
-    su.outlineOpacity = 0.75 * su.fillOpacity;
-  }, 2);
+    su.fillOpacity = a * (fast ? 1 : stamp ? span(t, 0.25, 0.5) : span(t, 0.7, 1.25)) * 0.95;
+    su.outlineOpacity = 0.85 * su.fillOpacity;
+  }, 0);
 
   const kickerColor = accent;
   return (
@@ -427,7 +469,7 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
         anchorX="center"
         anchorY="bottom"
         color={kickerColor}
-        outlineWidth={0}
+        outlineWidth="5%"
         outlineBlur="45%"
         outlineColor="#000000"
         outlineOpacity={0}
@@ -445,7 +487,7 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
         anchorX="center"
         anchorY="bottom"
         color={IVORY}
-        outlineWidth={0}
+        outlineWidth="2.5%"
         outlineBlur="28%"
         outlineColor="#000000"
         outlineOpacity={0}
@@ -463,7 +505,7 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
         anchorX="center"
         anchorY="top"
         color={MUTED}
-        outlineWidth={0}
+        outlineWidth="5%"
         outlineBlur="45%"
         outlineColor="#000000"
         outlineOpacity={0}
@@ -499,8 +541,26 @@ function NameTag({
   const group = useRef<THREE.Group>(null);
   const name = useRef<TroikaText>(null);
   const role = useRef<TroikaText>(null);
+  const pill = useRef<THREE.Mesh>(null);
   const alpha = useRef(0);
   useWarm(warm, [name, role]);
+  // A soft dark plate behind the name and role: on floor 14's white walls the gold role line vanished without it.
+  // Same program as the card backing (unlit, mapped, transparent), only depth-tested like the tag itself.
+  const pillMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        name: "drc-tagplate",
+        color: "#000000",
+        map: backingTexture(),
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+        opacity: 0,
+      }),
+    [],
+  );
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     const g = group.current;
@@ -514,6 +574,7 @@ function NameTag({
         t.fillOpacity = 0;
         t.outlineOpacity = 0;
       }
+      pillMat.opacity = 0;
       return;
     }
     const at = hide() ? null : tag.at();
@@ -539,12 +600,25 @@ function NameTag({
     }
     g.visible = true;
     name.current.fillOpacity = alpha.current;
-    role.current.fillOpacity = alpha.current * 0.85;
-    name.current.outlineOpacity = alpha.current * 0.6;
-    role.current.outlineOpacity = alpha.current * 0.6;
-  }, 2);
+    role.current.fillOpacity = alpha.current;
+    name.current.outlineOpacity = alpha.current * 0.75;
+    role.current.outlineOpacity = alpha.current * 0.85;
+    // Fit the plate to the wider of the two lines.
+    const p = pill.current;
+    if (p) {
+      const wOf = (t: TroikaText) => {
+        const b = t.textRenderInfo?.blockBounds;
+        return b ? b[2] - b[0] : 0.8;
+      };
+      const w = Math.max(wOf(name.current), wOf(role.current));
+      p.scale.set(w * 1.5 + 0.5, 0.78, 1);
+      p.position.set(0, 0.02, -0.02);
+      pillMat.opacity = alpha.current * 0.6;
+    }
+  }, 0);
   return (
     <group ref={group} visible={false}>
+      <mesh ref={pill} geometry={RULE_GEO} material={pillMat} renderOrder={996} />
       <Text
         ref={name as never}
         font={FONT_TITLE}
@@ -554,7 +628,7 @@ function NameTag({
         anchorX="center"
         anchorY="bottom"
         color={IVORY}
-        outlineWidth={0}
+        outlineWidth="3%"
         outlineBlur="40%"
         outlineColor="#000000"
         outlineOpacity={0}
@@ -567,13 +641,13 @@ function NameTag({
         ref={role as never}
         font={FONT_SMALL}
         characters={GLYPHS}
-        fontSize={0.12}
-        letterSpacing={0.24}
+        fontSize={0.14}
+        letterSpacing={0.2}
         anchorX="center"
         anchorY="top"
-        position={[0, -0.03, 0]}
-        color={GOLD}
-        outlineWidth={0}
+        position={[0, -0.035, 0]}
+        color={TAG_GOLD}
+        outlineWidth="6%"
         outlineBlur="45%"
         outlineColor="#000000"
         outlineOpacity={0}
@@ -586,13 +660,41 @@ function NameTag({
   );
 }
 
+/**
+ * The camera beat when you make a call: the lens narrows a couple of degrees and eases back over half a second. Applied
+ * as an offset on top of whatever the rig set (taken off before the rig runs, put back after), so it never drifts.
+ * Nothing under prefers-reduced-motion.
+ */
+function Kick() {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const applied = useRef(0);
+  useFrame(() => {
+    if (applied.current) {
+      camera.fov += applied.current;
+      applied.current = 0;
+      camera.updateProjectionMatrix();
+    }
+  }, -2);
+  useFrame(() => {
+    const t = (performance.now() - kick.at) / 1000;
+    if (t < 0 || t > 0.7 || reducedMotion() || !camera.isPerspectiveCamera) return;
+    // Quick in (80 ms), slow out.
+    const e = t < 0.08 ? t / 0.08 : Math.pow(1 - (t - 0.08) / 0.62, 2);
+    const off = 2.2 * kick.strength * e;
+    camera.fov -= off;
+    applied.current = off;
+    camera.updateProjectionMatrix();
+  }, 0);
+  return null;
+}
+
 /** Counts warm-up frames down once everything has loaded, then hides the warm-up draws. */
 function WarmClock({ warm }: { warm: React.MutableRefObject<Warm> }) {
   useFrame(() => {
     const w = warm.current;
     if (w.frames > 0 && w.meshes.length > 0 && w.meshes.every((m) => !!m.textRenderInfo))
       w.frames -= 1;
-  }, 3);
+  }, 0);
   return null;
 }
 
@@ -622,6 +724,7 @@ export function WorldType({
         <NameTag key={t.id} tag={t} warm={warm} hide={hideTags} />
       ))}
       <WarmClock warm={warm} />
+      <Kick />
     </Suspense>
   );
 }

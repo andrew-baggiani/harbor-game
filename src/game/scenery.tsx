@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { keepLights } from "@/game/perf";
+import { compileForPlay, keepLights } from "@/game/perf";
 import { loadGLTF, useGLTFOnce } from "@/game/models";
 import { applyBakedLighting, hideReplaced } from "@/game/baked";
 import { applyScreenImage, focus, registerScreen } from "@/game/focus";
@@ -10,11 +10,15 @@ import { variantOf } from "@/game/scenarios";
 import { setWorldHit, setWorldLive, walker } from "@/game/layout";
 import { useHarbor, world } from "@/game/state";
 import { FloorDetail } from "@/game/FloorDetail";
+import { FloorLife } from "@/game/floorlife";
+import { Haze } from "@/game/haze";
 
 export const MODEL_BASE = "/assets/models/";
 export const MODEL_FALLBACK = "https://raw.githubusercontent.com/andrew-baggiani/harbor-game/main/assets/models/";
 export const GLTF_LIGHT_SCALE = 0.000055;
 const SIMPLE_GLASS = true;
+/** Floor 14's baked light, relative to the bake. */
+const F14_EXPOSURE = 0.84;
 
 const preloadGLTF = [
   "harbor_block.glb",
@@ -568,7 +572,10 @@ export function HarborWorld() {
     for (const scene of baked) {
       prepare(scene, scene === frontBaked.scene);
       hideReplaced(scene, originals);
-      bakedReady.push(applyBakedLighting(scene, MODEL_BASE).catch(() => undefined));
+      // Floor 14 after hours: the bake has every panel on at full office brightness, which washed the walls out to white
+      // (and greyed anything drawn over them). A touch lower reads as night with the lights on. A uniform, no recompile.
+      const opts = scene === f14Baked.scene ? { exposure: F14_EXPOSURE } : {};
+      bakedReady.push(applyBakedLighting(scene, MODEL_BASE, opts).catch(() => undefined));
     }
     const cabRoot = byName(cab.scene, "Elevator_Cab");
     const cabShell = byName(cabBaked.scene, "Elevator_Cab_Shell_Baked");
@@ -810,6 +817,8 @@ export function HarborWorld() {
       <primitive object={scenes.f14Baked} />
       <group ref={f14Extra}>
         <FloorDetail />
+        <FloorLife />
+        <Haze />
       </group>
       <pointLight position={[0, 6.5, 26]} color="#9eb6cc" intensity={18} distance={42} decay={2} />
       <Ring />
@@ -834,7 +843,7 @@ function WorldWarmup() {
       void Promise.allSettled(bakedReady).then(() => {
         if (cancelled) return;
         keepLights(scene);
-        if (!(window as any).__noWarm) gl.compileAsync(scene, camera).catch(() => undefined);
+        if (!(window as any).__noWarm) compileForPlay(gl, scene, camera).catch(() => undefined);
       });
     }, 1200);
     return () => {

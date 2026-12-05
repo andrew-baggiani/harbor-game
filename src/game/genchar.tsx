@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { loadGLTF, useGLTFOnce } from "@/game/models";
-import { keepLights } from "@/game/perf";
+import { compileForPlay, keepLights } from "@/game/perf";
 
 /**
  * Generated characters: image -> 3D -> auto-rig -> idle and walk clips (Higgsfield / Meshy), merged into one GLB with
@@ -338,7 +338,7 @@ export function CharacterWarmup({ urls }: { urls: string[] }) {
       try {
         // Same light counts as play uses, or the warm-up compiles shaders nobody draws with.
         keepLights(scene);
-        await gl.compileAsync(group, camera, scene);
+        await compileForPlay(gl, group, camera, scene);
       } catch {
         /* a warm-up is a nicety; the real render compiles anyway */
       }

@@ -1,5 +1,6 @@
 import { PerfDriver, PerfOverlay, usePerf } from "@/game/perf";
 import { CharacterWarmup } from "@/game/genchar";
+import { CLEANER_URL, ambient, ambientUrls } from "@/game/floorlife";
 import { WEEK_CAST_URLS } from "@/game/cast";
 import { readPlayer } from "@/game/players";
 import { Briefing, needsBriefing } from "@/game/Briefing";
@@ -39,6 +40,7 @@ import { ChangeCharacter } from "@/game/PlayerPicker";
 import { screenFor } from "@/content/week/screens";
 import { PokeGlow, type GlowSpot } from "@/game/pokeglow";
 import { ShiftType } from "@/game/weekplay/ShiftType";
+import { foundCard, verdict } from "@/game/reactions";
 import {
   Alarm,
   BeaconProbe,
@@ -74,7 +76,7 @@ import {
 import { reportToIt } from "@/game/world";
 import { worldSet } from "@/game/weekplay/worldShift";
 import { BakedRoom, setRoomBounds } from "@/game/weekplay/BakedRoom";
-import { SETS } from "@/game/weekplay/sets";
+import { SETS, type Spot } from "@/game/weekplay/sets";
 import { falloutLine, promptLine } from "@/content/week/voices";
 import { runOrder } from "@/game/runOrder";
 import { blip, sayLine, sayLineNext, stopVoices, unlockAudio } from "@/game/audio";
@@ -168,6 +170,13 @@ export function ShiftGame({
   const lastProgress = useRef(Date.now());
   const greeted = useRef(false);
   const chatter = useRef(0);
+  // What the world-space reactions (reactions.ts) poll to know whether they may land: walking, no panel, no fade.
+  const live = useRef({ phase, fade, away: !!away, roomSet });
+  live.current = { phase, fade, away: !!away, roomSet };
+  const clearToShow = useCallback(() => {
+    const l = live.current;
+    return l.phase === "play" && !l.fade && !l.away;
+  }, []);
 
   const beat = shift.beats[Math.min(index, shift.beats.length - 1)];
   const set = useMemo(
@@ -290,6 +299,14 @@ export function ShiftGame({
     player.pitch = -0.08;
   }, []);
 
+  // Floor 14's extras (floorlife.tsx) stay home when tonight's cast includes the same person.
+  useEffect(() => {
+    ambient.skip = new Set(shift.beats.some((b) => b.cast === "contractor") ? [CLEANER_URL] : []);
+    return () => {
+      ambient.skip = new Set();
+    };
+  }, [shift]);
+
   useEffect(() => {
     newShiftRun();
     void checkLearner();
@@ -350,6 +367,26 @@ export function ShiftGame({
     setPhase("panel");
   }, [beat, near, phase]);
 
+  /** Skip the walk: a dip to black and you're standing at the gold light, facing what it's about. */
+  const skipWalk = useCallback(() => {
+    if (phase !== "play" || !spot || fade) return;
+    const to = approach(spot);
+    player.keys.clear();
+    setFade(true);
+    timers.current.push(
+      window.setTimeout(() => {
+        player.x = to.x;
+        player.z = to.z;
+        // Camera looks down -Z at yaw 0: face the spot from where you stand.
+        player.yaw = Math.atan2(-(spot.x - to.x), -(spot.z - to.z));
+        player.face = player.yaw + Math.PI;
+        player.pitch = -0.12;
+        lastProgress.current = Date.now();
+        timers.current.push(window.setTimeout(() => setFade(false), 120));
+      }, 380),
+    );
+  }, [phase, spot, fade]);
+
   const pokeItem = useCallback(
     (id: string) => {
       unlockAudio();
@@ -399,6 +436,12 @@ export function ShiftGame({
       const next = { ...found, [id]: true as const };
       setFound(next);
       playSfx("sfx-find", 0.6, () => blip(780));
+      foundCard(
+        shiftFinds.filter((f) => next[f.id]).length,
+        shiftFinds.length,
+        { x: find.x, y: find.y + 0.75, z: find.z },
+        clearToShow,
+      );
       setPoke({ key: Date.now(), x: find.x, y: find.y + 0.1, z: find.z });
       pushBark(`Found · ${find.label}`, find.line, "good");
       sayLine(findLineId(find), find.line, "narrator", find.label, "chatter");
@@ -415,7 +458,7 @@ export function ShiftGame({
         );
       }
     },
-    [found, pushBark, addFx, roomSet],
+    [found, pushBark, addFx, roomSet, shiftFinds, clearToShow],
   );
 
   // Music and room tone follow the room. Quiet on the intro, the debrief and the check.
@@ -463,6 +506,30 @@ export function ShiftGame({
     }, 250);
     return () => window.clearInterval(id);
   }, [phase]);
+
+  // Test hook for automated play-throughs: the live phase and beat, and the same moves a player has.
+  const hook = useRef({ phase, index, spot, near, open, skipWalk, choose: (_pick: "good" | "bad") => {} });
+  hook.current = { ...hook.current, phase, index, spot, near, open, skipWalk };
+  useEffect(() => {
+    (window as unknown as { __drcShift?: unknown }).__drcShift = {
+      phase: () => hook.current.phase,
+      index: () => hook.current.index,
+      near: () => hook.current.near,
+      spot: () => hook.current.spot,
+      open: () => hook.current.open(),
+      skip: () => hook.current.skipWalk(),
+      choose: (pick: "good" | "bad") => hook.current.choose(pick),
+      goTo: () => {
+        const sp = hook.current.spot;
+        if (!sp) return false;
+        const to = approach(sp);
+        player.x = to.x;
+        player.z = to.z;
+        player.yaw = Math.atan2(-(sp.x - to.x), -(sp.z - to.z));
+        return true;
+      },
+    };
+  }, []);
 
   // Test hook for automated checks: jump to another room of the tower.
   useEffect(() => {
@@ -531,6 +598,19 @@ export function ShiftGame({
     setPicked((p) => ({ ...p, [id]: choice }));
     logDecision(choice.id);
     if (!choice.ok) floorMood.slips += 1;
+    {
+      // The call lands where it was made, once the panel has closed (or in front of you if the next beat is elsewhere).
+      const sp = SETS[beat.set].spots[beat.spot];
+      const nextSet = shift.beats[index + 1]?.set ?? beat.set;
+      const stay = sp && nextSet === roomSet;
+      verdict({
+        ok: choice.ok,
+        echo: !!beat.timeline?.[choice.id]?.length,
+        at: stay ? { x: sp.x, y: sp.py + 1.0, z: sp.z } : { screenX: 0, screenY: 0.34, depth: 6 },
+        minute: null,
+        clear: clearToShow,
+      });
+    }
     const steps: FalloutStep[] = beat.timeline?.[choice.id] ?? [];
     if (choice.ok) pushBark(beat.scenario.prompt.who, choice.debrief, false);
     else if (!steps.length) pushBark(beat.scenario.prompt.who, choice.debrief, true);
@@ -595,6 +675,12 @@ export function ShiftGame({
     } else setPhase("play");
   };
 
+  hook.current.choose = (pick) => {
+    if (phase !== "panel") return;
+    const c = beat.scenario.choices.find((x) => (pick === "good" ? x.ok : !x.ok));
+    if (c) choose(c as WeekChoice);
+  };
+
   // Beats can share a spot (the same desk all night). Show the live or latest one there, never two at once.
   const shownProps = useMemo(() => {
     const bySpot = new Map<string, { b: WeekBeat; i: number }>();
@@ -655,7 +741,7 @@ export function ShiftGame({
         }}
       >
         <PerfDriver />
-        <CharacterWarmup urls={[...WEEK_CAST_URLS, readPlayer()?.url ?? ""]} />
+        <CharacterWarmup urls={[...WEEK_CAST_URLS, ...ambientUrls(), readPlayer()?.url ?? ""]} />
         {set.harbor ? (
           <HarborStage />
         ) : set.baked ? (
@@ -761,6 +847,17 @@ export function ShiftGame({
           beatIndex={index}
           beatCount={shift.beats.length}
           spot={spot}
+          tag={
+            castBeat && castSpot
+              ? {
+                  name: castBeat.scenario.prompt.who,
+                  role: castSpot.label,
+                  x: castSpot.fx ?? castSpot.x + 0.9,
+                  y: (set.harbor?.y ?? 0) + 1.78,
+                  z: castSpot.fz ?? castSpot.z + 1.1,
+                }
+              : null
+          }
         />
         {fx
           .filter((f) => f.set === roomSet)
@@ -834,7 +931,8 @@ export function ShiftGame({
         <div className="pointer-events-auto flex items-center gap-3">
           {shiftFinds.length > 0 && (
             <span
-              className="font-game text-xs tracking-[0.14em] text-[#8fe0b4]"
+              key={shiftFinds.filter((f) => found[f.id]).length}
+              className={`inline-block font-game text-xs tracking-[0.14em] text-[#8fe0b4] ${shiftFinds.some((f) => found[f.id]) ? "drc-bump" : ""}`}
               title="Security slip-ups spotted. Optional."
             >
               FINDS {shiftFinds.filter((f) => found[f.id]).length}/{shiftFinds.length}
@@ -928,6 +1026,9 @@ export function ShiftGame({
       )}
 
       {phase === "play" && <TouchStick />}
+      {phase === "play" && spot && !near && !nearItem && (
+        <SkipButton key={index} label={spot.label} spot={spot} onSkip={skipWalk} />
+      )}
 
       {phase === "intro" && (
         <Overlay>
@@ -1387,7 +1488,7 @@ function Debrief({
         onClick={onNext}
         className="mt-6 rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]"
       >
-        KNOWLEDGE CHECK
+        FILE THE SHIFT
       </button>
     </Overlay>
   );
@@ -1532,6 +1633,37 @@ function LookLayer({ active }: { active: boolean }) {
       onPointerUp={() => (last.current = null)}
       onPointerCancel={() => (last.current = null)}
     />
+  );
+}
+
+/**
+ * "Skip the walk ▸": a few seconds into a beat with the gold light still a walk away, a quiet button offers to take you
+ * there. Sits where the TALK button goes (it only shows when TALK doesn't).
+ */
+function SkipButton({ label, spot, onSkip }: { label: string; spot: Spot; onSkip: () => void }) {
+  const [show, setShow] = useState(false);
+  const t0 = useRef(performance.now());
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const to = approach(spot);
+      const far = Math.hypot(player.x - to.x, player.z - to.z) > 4;
+      setShow(far && performance.now() - t0.current > 6000 && !player.paused);
+    }, 300);
+    return () => window.clearInterval(id);
+  }, [spot]);
+  if (!show) return null;
+  return (
+    <button
+      type="button"
+      onClick={onSkip}
+      className="drc-rise group absolute bottom-10 right-6 flex items-center gap-2 rounded-full border border-white/15 bg-[#0c0d0f]/80 px-4 py-2 font-game text-sm tracking-[0.14em] text-[#d9d4c8] backdrop-blur-sm transition-colors hover:border-[#c4a574]/70 hover:text-[#f4f0e6] sm:right-auto sm:bottom-8 sm:left-1/2 sm:-translate-x-1/2"
+    >
+      <span className="text-[10px] tracking-[0.22em] text-[#8f8b82]">SKIP THE WALK</span>
+      <span className="text-[#e8c48a]">{label.toUpperCase()}</span>
+      <span aria-hidden="true" className="text-[#e8c48a] transition-transform group-hover:translate-x-0.5">
+        ▸
+      </span>
+    </button>
   );
 }
 

@@ -532,9 +532,14 @@ export function FindProp({ find, found }: { find: Find; found: boolean }) {
   }, [find, w, h, bg, fg]);
   useFrame(({ clock }) => {
     if (!glint.current) return;
-    const t = (clock.elapsedTime + find.x) % 2.6;
+    // A glint every few seconds. Within a few metres (same floor) it glints more often and bigger, so a find is
+    // something you notice by walking past it, not something you have to already know about.
+    const d = Math.abs(walker.y - find.y) < 3 ? Math.hypot(walker.x - find.x, walker.z - find.z) : Infinity;
+    const close = d < 4.5 ? 1 - Math.max(0, (d - 1.5) / 3) : 0;
+    const period = 2.6 - close * 1.1;
+    const t = (clock.elapsedTime + find.x) % period;
     const k = found ? 0 : t < 0.6 ? Math.sin((t / 0.6) * Math.PI) : 0;
-    glint.current.scale.setScalar(0.6 + k * 1.6);
+    glint.current.scale.setScalar((0.6 + k * 1.6) * (1 + close * 0.7));
     (glint.current.material as THREE.MeshBasicMaterial).opacity = k;
   });
   const pw = w * big;

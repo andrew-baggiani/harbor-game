@@ -1,12 +1,16 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { clearCards, showCard } from "@/game/cards";
+import { clearCards, showCard, slotBusy } from "@/game/cards";
 import { player } from "@/game/weekplay/Scene";
-import { WorldType } from "@/game/worldtype";
+import { WorldType, type Tag } from "@/game/worldtype";
+
+/** A breath between one card leaving and the next title arriving, so titles never land nose to tail. */
+const BREATH = 1500;
 
 /**
- * World-space titles for the week's shifts: the shift's name as it opens, and a short title over each decision's spot
- * as you walk up to it (anchored there, so it tracks as you move). Nothing shows while a decision panel is up.
+ * World-space titles for the week's shifts: the shift's name as it opens, a short title over each decision's spot as
+ * you walk up to it (anchored there, so it tracks as you move), and a name tag over whoever the decision is about.
+ * Nothing shows while a decision panel is up.
  */
 export function ShiftType({
   shiftKey,
@@ -16,6 +20,7 @@ export function ShiftType({
   beatIndex,
   beatCount,
   spot,
+  tag,
 }: {
   shiftKey: string;
   day: string;
@@ -26,11 +31,14 @@ export function ShiftType({
   beatCount: number;
   /** The live decision's spot; py is the prop's height in world space. */
   spot: { x: number; z: number; py: number; label: string } | null;
+  /** The person this decision is about, standing at the spot (head height in world space). */
+  tag?: { name: string; role: string; x: number; y: number; z: number } | null;
 }) {
   const opened = useRef(false);
   const shown = useRef(new Set<number>());
-  const live = useRef({ playing, beatIndex });
-  live.current = { playing, beatIndex };
+  const lastBusy = useRef(0);
+  const live = useRef({ playing, beatIndex, tag });
+  live.current = { playing, beatIndex, tag };
 
   useEffect(() => {
     opened.current = false;
@@ -56,7 +64,10 @@ export function ShiftType({
   }, [playing, day, title]);
 
   useFrame(() => {
+    const now = performance.now();
+    if (slotBusy.main || slotBusy.callout) lastBusy.current = now;
     if (!playing || !spot || shown.current.has(beatIndex)) return;
+    if (now - lastBusy.current < BREATH) return;
     if (Math.hypot(player.x - spot.x, player.z - spot.z) > 7) return;
     shown.current.add(beatIndex);
     const index = beatIndex;
@@ -72,5 +83,22 @@ export function ShiftType({
     });
   });
 
-  return <WorldType hideTags={() => true} />;
+  // One tag, re-pointed at whoever the live decision is about. Its words change between beats (cheap: the glyphs are
+  // already in the atlas), its mesh never does.
+  const tags = useMemo<Tag[]>(
+    () => [
+      {
+        id: "cast",
+        name: tag?.name || "Name",
+        role: tag?.role || "Role",
+        at: () => {
+          const t = live.current.tag;
+          return live.current.playing && t ? { x: t.x, y: t.y, z: t.z } : null;
+        },
+      },
+    ],
+    [tag?.name, tag?.role],
+  );
+
+  return <WorldType tags={tags} hideTags={() => slotBusy.main} />;
 }

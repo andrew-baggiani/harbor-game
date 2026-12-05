@@ -312,6 +312,96 @@ export function step(dt: number) {
   store.setDriving(world.driving);
 }
 
+/**
+ * "Skip the walk", for players who'd rather not walk: where to stand for the next thing to do, within reach of it and
+ * facing it. Null when there's nothing to walk to (a screen opens by itself, you're in the cab, the night is over).
+ */
+export function skipTarget(): { x: number; y: number; z: number; yaw: number } | null {
+  const store = useHarbor.getState();
+  if (store.boot || store.report || world.ending || world.driving) return null;
+  if (world.ride !== "idle") return null;
+  const beat = store.beat;
+  const up = world.py > 10;
+  const inLobby = world.py < 2 && insideTower(world.px, world.pz);
+  const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tz - z, tx - x);
+  const lobbyCall = () => ({ x: world.callX, y: 0, z: world.callZ + 1.25, yaw: -Math.PI / 2 });
+  if ((beat === "tower" || beat === "door") && !store.flags.door) {
+    if (up || inLobby) return null;
+    return { x: -0.55, y: 0, z: 1.7, yaw: facing(-0.55, 1.7, DOOR.x, DOOR.z) };
+  }
+  const f14: Partial<Record<string, { x: number; z: number; r: number }>> = {
+    desk: { ...DESK, r: 2.6 },
+    phone: { ...DESK, r: 2.8 },
+    usb: { ...USB, r: 2.6 },
+    updates: { ...LAPTOP, r: 1.4 },
+    maya: { ...MAYA, r: 2.8 },
+    cleandesk: { ...PRINTER, r: 1.6 },
+    down: { ...ELEVATOR_F14, r: 2.8 },
+  };
+  const t = f14[beat];
+  if (t) {
+    if (!up) return lobbyCall();
+    if (beat === "updates" && store.flags.updates) return null;
+    if (beat === "cleandesk" && store.flags.cleandesk) return null;
+    const at = standNear(t.x, t.z, OFFICE_Y, t.r);
+    return at ? { x: at.x, y: OFFICE_Y, z: at.z, yaw: facing(at.x, at.z, t.x, t.z) } : null;
+  }
+  if (beat === "lobby") return up ? null : lobbyCall();
+  if (beat === "leave") {
+    if (up) return null;
+    return { x: 0, y: 0, z: -2.5, yaw: Math.PI / 2 };
+  }
+  return null;
+}
+
+/** A free spot within reach of (x, z): ringed around it, nearest to where the player is now (the open side, usually). */
+function standNear(x: number, z: number, y: number, reach: number): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null;
+  let bestD = Infinity;
+  for (const k of [0.55, 0.72, 0.88]) {
+    const r = Math.max(0.75, reach * k);
+    for (let i = 0; i < 24; i += 1) {
+      const a = (i / 24) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      if (blocked(px, pz, y, 0.36)) continue;
+      const d = Math.hypot(px - world.px, pz - world.pz) + k * 0.5;
+      if (d < bestD) {
+        bestD = d;
+        best = { x: px, z: pz };
+      }
+    }
+    if (best) return best;
+  }
+  return best;
+}
+
+/** Take the player to skipTarget(): a dip to black, then you're there, facing it. Returns false if there's nowhere to go. */
+export function skipWalk(): boolean {
+  const to = skipTarget();
+  const store = useHarbor.getState();
+  if (!to || store.talk || store.paused || focusActive()) return false;
+  // Coming in from the street: the door is behind you now, badged (the courier call is already made).
+  if (world.py < 2 && to.y < 2 && insideTower(to.x, to.z) && !insideTower(world.px, world.pz)) {
+    world.doorOpen = 1;
+    world.reader = "green";
+  }
+  world.px = to.x;
+  world.py = to.y;
+  world.pz = to.z;
+  world.face = to.yaw;
+  world.camYaw = to.yaw;
+  world.camPitch = 0.1;
+  world.lookIdle = 9;
+  world.snap = true;
+  world.fade = 1;
+  world.fadingIn = true;
+  world.wantInteract = false;
+  standStill();
+  if (store.hint) store.setHint(false);
+  return true;
+}
+
 /** "follow" (default): the camera settles in behind the player as they walk. "free": it stays where it's put. */
 export function cameraFollows(): boolean {
   try {
@@ -1122,6 +1212,8 @@ function publishProbe() {
       world.camPitch = pitch;
     },
     ride: (up: boolean) => beginRide(up),
+    skip: () => skipWalk(),
+    skipTarget: () => skipTarget(),
     state: () => ({
       camYaw: world.camYaw,
       ride: world.ride,

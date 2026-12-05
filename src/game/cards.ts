@@ -7,7 +7,10 @@
  * A newer card in a slot waits for the current one to leave.
  */
 
-export type CardKind = "open" | "beat" | "fallout" | "close";
+export type CardKind = "open" | "beat" | "fallout" | "close" | "verdict" | "find";
+
+/** Accent of a card: gold (titles), coral (a mistake coming back, a risky call), teal (a good call, a find). */
+export type CardTone = "gold" | "coral" | "teal";
 
 /** Where a card stands: a point in the world, or a spot in front of the camera given in screen terms (NDC, -1..1). */
 export type CardAnchor =
@@ -32,11 +35,20 @@ export type Card = {
   ready?: () => boolean;
   /** Polled while the card waits: true drops it (the moment it was about has passed). */
   stale?: () => boolean;
+  /** Accent colour. Defaults: coral in the callout slot, gold in the main slot. */
+  tone?: CardTone;
+  /** Lands like a rubber stamp (a quick punch in, no slow rise): for the call you just made and a find. */
+  stamp?: boolean;
+  /** Called once, the moment the card starts to show (a chime, a camera beat). */
+  onShow?: () => void;
 };
 
 export type Slot = "main" | "callout";
 
-export const slotOf = (card: Card): Slot => (card.kind === "fallout" ? "callout" : "main");
+// Reactions to what you just did (a verdict, a find, a mistake coming back) share the callout slot, so they never
+// stack on top of a beat title and only ever one plays at a time.
+export const slotOf = (card: Card): Slot =>
+  card.kind === "fallout" || card.kind === "verdict" || card.kind === "find" ? "callout" : "main";
 
 const queues: Record<Slot, Card[]> = { main: [], callout: [] };
 let clearAt = 0;
@@ -47,7 +59,18 @@ export function showCard(card: Card) {
   if (card.kind === "beat") {
     for (let i = q.length - 1; i >= 0; i--) if (q[i].kind === "beat") q.splice(i, 1);
   }
+  // Only the latest reaction to your own call is worth showing: an older verdict still waiting is dropped.
+  if (card.kind === "verdict" || card.kind === "find") {
+    for (let i = q.length - 1; i >= 0; i--) if (q[i].kind === card.kind) q.splice(i, 1);
+  }
   q.push(card);
+}
+
+/** When a camera "beat" was last asked for (a call just made): <WorldType /> narrows the lens a touch and eases back. */
+export const kick = { at: -1e9, strength: 0 };
+export function kickCamera(strength = 1) {
+  kick.at = performance.now();
+  kick.strength = strength;
 }
 
 /** Next card for a slot, if one is ready to play. */
