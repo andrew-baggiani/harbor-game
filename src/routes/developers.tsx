@@ -564,6 +564,29 @@ const TOC: [string, string][] = [
   ["next", "Coming next"],
 ];
 
+/** What asking looks like: one question, the read-only tool the assistant calls, and its answer, on the same sample
+ *  clients as the partner portal preview. */
+function AskMock() {
+  return (
+    <figure className="ask-mock" aria-label="Sample conversation with an AI assistant, using sample data">
+      <p className="ask-q">{MCP_QUESTIONS[0]}</p>
+      <p className="ask-tool">
+        <span className="ask-dot" aria-hidden="true" />
+        dryruncyber · <span className="font-mono">overdue_report</span> · read-only
+      </p>
+      <div className="ask-a">
+        <p>Three clients are under 80%:</p>
+        <ul>
+          <li><span>Pinecrest Credit Union</span><b>69%</b></li>
+          <li><span>Kittredge Freight</span><b>60%</b></li>
+          <li data-bad><span>Summit Orthopedics</span><b>25% · overdue</b></li>
+        </ul>
+      </div>
+      <figcaption>Sample data, the same clients as the partner portal preview.</figcaption>
+    </figure>
+  );
+}
+
 /* ------------------------------------------------------------------ page */
 
 /** The section currently under the top of the screen, for the on-this-page lists. */
@@ -825,6 +848,7 @@ X-DRC-Signature: t=1733414400,v1=5f8a…c21e
               <p>
                 Ask Claude, ChatGPT, Grok, Copilot or any MCP client about your clients' training in plain words. The Dry Run Cyber MCP server is at <C>{MCP_URL}</C>. It's read-only. Connect it one of two ways:
               </p>
+              <AskMock />
               <ul className="list-disc space-y-2 pl-5">
                 <li>
                   <strong className="text-site-paper">Sign in (OAuth), for chat apps.</strong> Add the URL as a connector and sign in with your Dry Run Cyber account when the assistant asks. You pick the workspace (your MSP, or your organization) and see

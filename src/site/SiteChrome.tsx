@@ -196,6 +196,9 @@ export function SiteFooter() {
         </div>
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-white/[0.05] px-6 pb-24 pt-5 text-[13px] sm:gap-3 sm:pt-6 text-site-dim sm:pb-8 md:px-10">
           <span>© {new Date().getFullYear()} Dry Run Cyber LLC</span>
+          <span className="hidden md:inline" title="Look closely at the screens, desks and samples.">
+            Five security red flags are hidden on this site.
+          </span>
           <span>Made for MSPs and the people they protect.</span>
         </div>
       </footer>

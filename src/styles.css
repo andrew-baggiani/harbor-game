@@ -1687,3 +1687,15 @@ html.reveal-on .site .section-head {
 }
 @media (max-width: 639px) { .site .rec-stamp { top: -12px; right: 12px; font-size: 16px; padding: 4px 10px; } }
 @media print { .site .rec-stamp { box-shadow: none; background: #fff; } }
+
+/* Developers: one asked question, the tool call, the answer. */
+.site .ask-mock { display: grid; gap: 10px; margin: 8px 0 4px; padding: 18px; border-radius: 20px; border: 1px solid rgb(255 255 255 / 0.08); background: radial-gradient(90% 70% at 100% 0%, rgb(139 44 245 / 0.14), transparent 60%), #0f121a; }
+.site .ask-q { justify-self: end; max-width: 85%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--color-site-violet); color: #fff; font-size: 15px; }
+.site .ask-tool { display: inline-flex; align-items: center; gap: 8px; justify-self: start; padding: 5px 10px; border-radius: 99px; border: 1px solid rgb(25 245 165 / 0.25); font-size: 12.5px; color: var(--color-site-mint); }
+.site .ask-dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+.site .ask-a { max-width: 92%; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: #1a1f2b; font-size: 15px; color: var(--color-site-paper); }
+.site .ask-a ul { margin-top: 8px; display: grid; gap: 4px; }
+.site .ask-a li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 10px; border-radius: 10px; background: rgb(255 255 255 / 0.03); font-size: 14.5px; }
+.site .ask-a li b { font-variant-numeric: tabular-nums; color: #ffc56b; font-weight: 600; }
+.site .ask-a li[data-bad] b { color: var(--color-site-alarm); }
+.site .ask-mock figcaption { font-size: 12.5px; color: var(--color-site-dim); }
