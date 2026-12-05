@@ -124,6 +124,7 @@ const ENDPOINTS: Endpoint[] = [
   "name": "ConnectWise billing sync",
   "key": "drc_live_…Qm7x",
   "scopes": ["read"],
+  "hide_names": false,
   "created_at": "2026-12-01T15:04:11.000Z",
   "owner": { "type": "partner", "id": "p_2b8f0c9d1e4a7b3c5d6e7f80", "name": "Copperline Networks" },
   "api_version": "2026-12-01"
@@ -444,7 +445,11 @@ def dryrun():
 
 const MCP_URL = "https://dryruncyber.com/mcp";
 
-const MCP_CLAUDE_CODE = `claude mcp add --transport http dryruncyber ${MCP_URL} \\
+const MCP_CLAUDE_CODE = `claude mcp add --transport http dryruncyber ${MCP_URL}
+# then, in Claude Code, run /mcp and choose Authenticate: your browser opens our sign-in
+
+# or, with an API key instead of signing in:
+claude mcp add --transport http dryruncyber ${MCP_URL} \\
   --header "Authorization: Bearer $DRC_API_KEY"`;
 
 const MCP_DESKTOP = `{
@@ -468,6 +473,41 @@ const MCP_VSCODE = `{
   }
 }`;
 
+const XAI_PY = `import os
+
+from xai_sdk import Client
+from xai_sdk.chat import user
+from xai_sdk.tools import mcp
+
+client = Client(api_key=os.environ["XAI_API_KEY"])
+chat = client.chat.create(
+    model="grok-4.7",
+    tools=[
+        mcp(
+            server_url="${MCP_URL}",
+            server_label="dryruncyber",
+            authorization=os.environ["DRC_API_KEY"],  # drc_live_..., sent as the Authorization header
+            allowed_tool_names=["list_clients", "overdue_report", "training_risk"],
+        )
+    ],
+)
+chat.append(user("Which clients are overdue, and what are they getting wrong?"))
+print(chat.sample().content)`;
+
+const XAI_CURL = `curl https://api.x.ai/v1/responses \\
+  -H "Authorization: Bearer $XAI_API_KEY" -H "Content-Type: application/json" \\
+  -d '{
+    "model": "grok-4.7",
+    "input": [{ "role": "user", "content": "Which clients are overdue?" }],
+    "tools": [{
+      "type": "mcp",
+      "server_url": "${MCP_URL}",
+      "server_label": "dryruncyber",
+      "authorization": "'"$DRC_API_KEY"'",
+      "allowed_tools": ["list_clients", "overdue_report"]
+    }]
+  }'`;
+
 const MCP_OPENAI = `{
   "type": "mcp",
   "server_label": "dryruncyber",
@@ -490,6 +530,15 @@ const MCP_QUESTIONS = [
   "Draft a Teams message with this week's overdue report.",
   "Which topics are my clients getting wrong most, and which controls does that touch?",
   "How many active learners should I bill Summit Orthopedics for this month?",
+];
+
+const OAUTH_ENDPOINTS: [string, string][] = [
+  ["/.well-known/oauth-protected-resource/mcp", "Protected Resource Metadata (RFC 9728) for /mcp; also at /.well-known/oauth-protected-resource"],
+  ["/.well-known/oauth-authorization-server", "Authorization Server Metadata (RFC 8414). The issuer is https://dryruncyber.com"],
+  ["/oauth/register", "Dynamic Client Registration (RFC 7591): public or confidential clients"],
+  ["/oauth/authorize", "Authorization code with PKCE (S256 only) and resource indicators (RFC 8707); returns iss (RFC 9207)"],
+  ["/oauth/token", "authorization_code and refresh_token grants (form-encoded)"],
+  ["/oauth/revoke", "Token revocation (RFC 7009)"],
 ];
 
 const TOC: [string, string][] = [
@@ -583,6 +632,9 @@ curl ${BASE}/clients -H "Authorization: Bearer $DRC_API_KEY"`}</Code>
                   next request.
                 </li>
                 <li>Keys belong to the MSP or organization, not the person who made them: they keep working if that person leaves. Review and revoke them in the portal.</li>
+                <li>
+                  A key can <a className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60" href="#hide-names">hide names</a>: learner names and emails in its responses become stable pseudonyms.
+                </li>
               </ul>
             </Section>
 
@@ -711,47 +763,106 @@ X-DRC-Signature: t=1733414400,v1=5f8a…c21e
 
             <Section id="mcp" title="Connect your AI assistant" kicker="MCP server">
               <p>
-                Ask Claude, ChatGPT, Copilot or any MCP client about your clients' training in plain words. The Dry Run Cyber MCP server is at <C>{MCP_URL}</C>. It's read-only and uses the same API keys, scopes, tenancy and rate limit
-                as the REST API: an MSP key answers about that MSP's clients, an organization key about that organization.
+                Ask Claude, ChatGPT, Grok, Copilot or any MCP client about your clients' training in plain words. The Dry Run Cyber MCP server is at <C>{MCP_URL}</C>. It's read-only. Connect it one of two ways:
               </p>
-              <ol className="steps space-y-3">
-                <li className="relative pl-11">
-                  In the portal's <strong className="text-site-paper">API & webhooks</strong>, create a key just for the assistant (for example “Claude connector”), so you can see its use and revoke it on its own.
+              <ul className="list-disc space-y-2 pl-5">
+                <li>
+                  <strong className="text-site-paper">Sign in (OAuth), for chat apps.</strong> Add the URL as a connector and sign in with your Dry Run Cyber account when the assistant asks. You pick the workspace (your MSP, or your organization) and see
+                  exactly what it can read before you allow it. Only MSP and organization admins can connect; learner accounts can't.
                 </li>
-                <li className="relative pl-11">Add the server in your assistant with that key in the Authorization header, as below. Then ask away.</li>
-              </ol>
+                <li>
+                  <strong className="text-site-paper">An API key, for scripts, agents and APIs.</strong> Create a key in the portal's <strong className="text-site-paper">API & webhooks</strong> and send it as{" "}
+                  <C>Authorization: Bearer drc_live_…</C>. Same keys, scopes, tenancy and rate limit as the REST API.
+                </li>
+              </ul>
+              <p>
+                Either way an MSP connection answers about that MSP's clients and an organization connection about that organization. Connections you make by signing in are listed in the portal under{" "}
+                <strong className="text-site-paper">API & webhooks → Connected AI assistants</strong>, with who connected each one and when it was last used, and a Revoke button.
+              </p>
 
               <h3 className="pt-4 text-[20px] font-bold text-site-paper">Claude (web, desktop and mobile apps)</h3>
               <p>
-                An organization Owner adds a custom connector (Settings → Connectors → Add custom connector) with the URL <C>{MCP_URL}</C>, and under <strong className="text-site-paper">Request headers</strong> adds <C>Authorization</C> with
-                the value <C>Bearer drc_live_…</C>. Everyone in that Claude organization then uses the same key, so treat it as the organization's. Anthropic lists request headers as a beta for some organizations; if you don't see that
-                section, use Claude Desktop's config file or Claude Code below until our OAuth sign-in ships.
+                In Claude, open Settings → Connectors → <strong className="text-site-paper">Add custom connector</strong>, name it “Dry Run Cyber” and enter <C>{MCP_URL}</C>. Leave the OAuth client ID and secret empty: Claude registers itself.
+                Click <strong className="text-site-paper">Connect</strong> and sign in. On Team and Enterprise plans an Owner adds the connector for the organization first; then each person connects with their own sign-in.
               </p>
               <h3 className="pt-4 text-[20px] font-bold text-site-paper">Claude Code</h3>
               <Code label="terminal">{MCP_CLAUDE_CODE}</Code>
-              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Claude Desktop (config file)</h3>
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">ChatGPT</h3>
               <p>
-                In <C>claude_desktop_config.json</C> (Settings → Developer → Edit config), through the <C>mcp-remote</C> bridge. Needs Node.js. Restart Claude Desktop afterwards.
+                In ChatGPT, add a custom MCP server (Plugins → <strong className="text-site-paper">+</strong> → Add custom MCP server; your plan or workspace admin has to allow custom servers). Enter the server URL <C>{MCP_URL}</C>, choose{" "}
+                <strong className="text-site-paper">OAuth</strong> as the authentication, create it and sign in when ChatGPT asks. Every tool is marked read-only, so ChatGPT won't ask you to confirm each call.
               </p>
-              <Code lang="json" label="claude_desktop_config.json">
-                {MCP_DESKTOP}
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Grok</h3>
+              <p>
+                <strong className="text-site-paper">grok.com:</strong> go to <a className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60" href="https://grok.com/connectors">grok.com/connectors</a>, click{" "}
+                <strong className="text-site-paper">New Connector → Custom</strong> (Grok's bring-your-own-MCP; custom connectors are on paid plans), enter <C>{MCP_URL}</C>, add it and sign in when Grok opens our sign-in window.{" "}
+                <strong className="text-site-paper">Grok Business and Enterprise:</strong> an admin with Team Read-Write permission adds it once in the cloud console (<strong className="text-site-paper">+ Add Connector → Other</strong>, the same URL); then each
+                team member connects and signs in.
+              </p>
+              <p>
+                <strong className="text-site-paper">The xAI API</strong> (remote MCP tools, Responses API or the xAI Python SDK): pass an API key as the MCP tool's <C>authorization</C>; it's sent to us as the Authorization header (with or without{" "}
+                <C>Bearer</C>, both work). Keep the key on your server, and consider a key with <a className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60" href="#hide-names">hide names</a> on.
+              </p>
+              <Code lang="python" label="python (xai-sdk)">
+                {XAI_PY}
               </Code>
-              <h3 className="pt-4 text-[20px] font-bold text-site-paper">ChatGPT and the OpenAI API</h3>
-              <p>
-                ChatGPT's custom MCP servers connect with OAuth or no authentication, so the ChatGPT app can't use an API key yet; that comes with OAuth sign-in (see Coming next). From the OpenAI API (Responses API or Agents SDK), pass the key
-                as the MCP tool's <C>authorization</C>:
-              </p>
+              <Code label="curl (responses api)">{XAI_CURL}</Code>
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">The OpenAI API</h3>
+              <p>From the Responses API or the Agents SDK, pass an API key as the MCP tool's <C>authorization</C>:</p>
               <Code lang="json" label="responses api tool">
                 {MCP_OPENAI}
               </Code>
               <h3 className="pt-4 text-[20px] font-bold text-site-paper">VS Code and GitHub Copilot, and other clients</h3>
               <p>
-                In <C>.vscode/mcp.json</C>, so the key is prompted for and stored by VS Code rather than written in the file. Any client that speaks Streamable HTTP and can send an Authorization header works the same way (Cursor, Copilot
-                Studio, the MCP Inspector, your own agents).
+                Clients that support MCP OAuth (VS Code, Cursor, the MCP Inspector) can simply be given the URL and will offer to sign in. With an API key instead, in <C>.vscode/mcp.json</C>, so the key is prompted for and stored by VS Code rather
+                than written in the file. Any client that speaks Streamable HTTP and can send an Authorization header works the same way.
               </p>
               <Code lang="json" label=".vscode/mcp.json">
                 {MCP_VSCODE}
               </Code>
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">Claude Desktop with an API key (config file)</h3>
+              <p>
+                If you'd rather not sign in, <C>claude_desktop_config.json</C> (Settings → Developer → Edit config) can use a key through the <C>mcp-remote</C> bridge. Needs Node.js. Restart Claude Desktop afterwards.
+              </p>
+              <Code lang="json" label="claude_desktop_config.json">
+                {MCP_DESKTOP}
+              </Code>
+
+              <h3 id="hide-names" className="scroll-mt-24 pt-4 text-[20px] font-bold text-site-paper">Hide names</h3>
+              <p>
+                An API key or an assistant connection can be set to <strong className="text-site-paper">hide names</strong>. Then every answer it gets, from the MCP tools and from <C>/api/v1</C> (people, the evidence pack and the decision log CSV),
+                has each learner's name and email replaced with a pseudonym like <C>Learner 7F3A2C</C> and <C>learner-7f3a2c@hidden.invalid</C>.
+              </p>
+              <ul className="list-disc space-y-2 pl-5">
+                <li>The same person always gets the same pseudonym for that key or connection, so the assistant can still say “Learner 7F3A2C missed three MFA prompts”. Another key or connection gets different pseudonyms.</li>
+                <li>Counts, statuses, scores, shifts, topics, controls, dates and person ids are unchanged. Client and organization names stay visible.</li>
+                <li>Pseudonyms come from a keyed hash with a secret that belongs to that key or connection, so they can't be turned back into names. To see who a pseudonym is, look the person id up in the portal.</li>
+                <li>
+                  It's off by default for API keys (turn it on when you create a key, or with <strong className="text-site-paper">Hide names</strong> next to an existing one) and offered on the sign-in screen for assistants. The portal shows which
+                  keys and connections have it on, and <C>GET /api/v1/me</C> returns <C>hide_names</C>. Webhook events aren't affected.
+                </li>
+              </ul>
+
+              <h3 className="pt-4 text-[20px] font-bold text-site-paper">For client developers: OAuth details</h3>
+              <p>
+                We follow the MCP authorization spec (2026-07-28). A request to <C>/mcp</C> without a token gets <C>401</C> with{" "}
+                <C>{'WWW-Authenticate: Bearer resource_metadata="https://dryruncyber.com/.well-known/oauth-protected-resource/mcp", scope="read"'}</C>.
+              </p>
+              <Table head={["Endpoint", "What it is"]} rows={OAUTH_ENDPOINTS.map(([p, d]) => [<C>{p}</C>, d])} />
+              <ul className="list-disc space-y-2 pl-5">
+                <li>
+                  <strong className="text-site-paper">Client registration:</strong> Client ID Metadata Documents (an https <C>client_id</C> URL we fetch; public clients) or Dynamic Client Registration. Redirect URIs must be https, or http on{" "}
+                  <C>localhost</C>/<C>127.0.0.1</C> for apps on your computer, and are matched exactly (a loopback redirect may use any port).
+                </li>
+                <li>
+                  <strong className="text-site-paper">Tokens:</strong> PKCE S256 is required. Access tokens last an hour and are bound to the <C>{MCP_URL}</C> resource (they don't work on <C>/api/v1</C>). Refresh tokens rotate on every use; presenting
+                  one twice revokes the whole connection. Codes are single-use and short-lived. Only the <C>read</C> scope exists.
+                </li>
+                <li>
+                  <strong className="text-site-paper">Stays tied to the person:</strong> a connection stops working if the person who approved it stops being an admin of that workspace, or when anyone with admin access revokes it in the
+                  portal.
+                </li>
+              </ul>
 
               <h3 className="pt-4 text-[20px] font-bold text-site-paper">Things to ask</h3>
               <ul className="list-disc space-y-1.5 pl-5">
@@ -767,28 +878,29 @@ X-DRC-Signature: t=1733414400,v1=5f8a…c21e
               <h3 className="pt-4 text-[20px] font-bold text-site-paper">Security model</h3>
               <ul className="list-disc space-y-2 pl-5">
                 <li>
-                  <strong className="text-site-paper">Read-only.</strong> There are no tools that change, send or delete anything, and keys carry only the <C>read</C> scope.
+                  <strong className="text-site-paper">Read-only.</strong> There are no tools that change, send or delete anything, and keys and connections carry only the <C>read</C> scope.
                 </li>
                 <li>
-                  <strong className="text-site-paper">Same tenancy as the API.</strong> The server reads through the REST API's data layer with the key's owner. Another tenant's client answers “No client”, by id or by name, the same as one
+                  <strong className="text-site-paper">Same tenancy as the API.</strong> The server reads through the REST API's data layer with the key's or connection's owner. Another tenant's client answers “No client”, by id or by name, the same as one
                   that doesn't exist.
                 </li>
                 <li>
-                  <strong className="text-site-paper">Keys in the header only.</strong> No cookies, no keys in the URL (refused), no CORS. Requests from a browser page on another site are refused (Origin check).
+                  <strong className="text-site-paper">Credentials in the header only.</strong> No cookies, no keys or tokens in the URL (refused), no CORS. Requests from a browser page on another site are refused (Origin check). We store only hashes of
+                  keys, codes and tokens.
                 </li>
                 <li>
-                  <strong className="text-site-paper">Shared rate limit and audit.</strong> {RATE_LIMIT.requests} requests a minute per key across the API and MCP. Every tool call is in the audit log with the key, tool and client, never
-                  the question or the answer.
+                  <strong className="text-site-paper">Rate limit and audit.</strong> {RATE_LIMIT.requests} requests a minute per key (across the API and MCP) or per connection. Every tool call is in the audit log with the key or connection
+                  (and, for a connection, the assistant and the person who connected it), the tool and the client, never the question or the answer.
                 </li>
                 <li>
-                  <strong className="text-site-paper">Your data goes to your assistant.</strong> Names, emails and results the assistant asks for are sent to that AI provider under your agreement with them. If that isn't allowed for a
-                  client, don't connect a key that covers it, or use an organization key per client.
+                  <strong className="text-site-paper">Your data goes to your assistant.</strong> Names, emails and results the assistant asks for are sent to that AI provider under your agreement with them. If that isn't allowed, turn on{" "}
+                  <a className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60" href="#hide-names">hide names</a>, or don't connect a workspace that covers that client.
                 </li>
                 <li>
                   <strong className="text-site-paper">Data stays data.</strong> Names and organization names are entered by people, so the server strips hidden characters, caps their length and escapes Markdown in pasteable reports, and
                   tells the assistant to treat them as data, not instructions. Keep your assistant's tool approvals on for anything that can act elsewhere.
                 </li>
-                <li>Revoking the key in the portal cuts the assistant off on its next request.</li>
+                <li>Revoking the key or the connection in the portal cuts the assistant off on its next request.</li>
               </ul>
 
               <h3 className="pt-4 text-[20px] font-bold text-site-paper">Protocol</h3>
@@ -808,11 +920,10 @@ X-DRC-Signature: t=1733414400,v1=5f8a…c21e
 
             <Section id="next" title="Coming next" kicker="Planned, not available yet">
               <p>These are being built on this API. They aren't available today; tell us which you need first.</p>
-              <ul className="grid gap-3 sm:grid-cols-3">
+              <ul className="grid gap-3 sm:grid-cols-2">
                 {[
                   ["PSA billing sync", "ConnectWise Manage, Autotask and HaloPSA: active learners per client written to agreements each month, and tickets for overdue clients."],
                   ["Documentation sync", "IT Glue and Hudu: each client's training status and latest evidence pack filed with their documentation."],
-                  ["Sign in with OAuth for AI assistants", "Connect Claude, ChatGPT and Copilot by signing in to Dry Run Cyber instead of pasting an API key, with per-person access and consent."],
                 ].map(([t, d]) => (
                   <li key={t} className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
                     <Pill tone="amber">Planned</Pill>

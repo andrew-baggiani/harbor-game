@@ -13,6 +13,8 @@ import {
   type Principal,
   type Scope,
 } from "@/server/api/core";
+import { pseudonymizer, type Pseudonymizer } from "@/server/api/pseudonym";
+import { newSalt } from "@/server/oauth/core";
 
 let ready: Promise<void> | null = null;
 
@@ -53,6 +55,9 @@ export function ensureApi(db: D1Database): Promise<void> {
       db.prepare("CREATE TABLE IF NOT EXISTS webhook_marks (kind TEXT NOT NULL, subject TEXT NOT NULL, mark TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, subject))"),
       db.prepare("CREATE TABLE IF NOT EXISTS api_state (k TEXT PRIMARY KEY, v INTEGER NOT NULL)"),
     ]);
+    // "Hide names" (src/server/api/pseudonym.ts): added after the table first shipped, so added to existing tables here.
+    await db.prepare("ALTER TABLE api_keys ADD COLUMN hide_names INTEGER NOT NULL DEFAULT 0").run().catch(() => {});
+    await db.prepare("ALTER TABLE api_keys ADD COLUMN pseudonym_salt TEXT").run().catch(() => {});
   })().catch((err) => {
     ready = null;
     throw err;
@@ -74,6 +79,7 @@ export type KeyRow = {
   created_at: number;
   last_used_at: number | null;
   revoked_at: number | null;
+  hide_names?: number | null;
 };
 
 export type ApiKeyView = {
@@ -85,6 +91,7 @@ export type ApiKeyView = {
   createdAt: number;
   lastUsedAt: number | null;
   revokedAt: number | null;
+  hideNames: boolean;
 };
 
 const view = (r: KeyRow): ApiKeyView => ({
@@ -96,6 +103,7 @@ const view = (r: KeyRow): ApiKeyView => ({
   createdAt: r.created_at,
   lastUsedAt: r.last_used_at,
   revokedAt: r.revoked_at,
+  hideNames: !!r.hide_names,
 });
 
 export const MAX_ACTIVE_KEYS = 20;
@@ -104,7 +112,7 @@ export const MAX_ACTIVE_KEYS = 20;
 export async function createKey(
   db: D1Database,
   owner: Principal,
-  input: { name: string; scopes: Scope[]; userId: string; email: string },
+  input: { name: string; scopes: Scope[]; userId: string; email: string; hideNames?: boolean },
 ): Promise<{ key: string; view: ApiKeyView }> {
   await ensureApi(db);
   const active = await db
@@ -125,12 +133,13 @@ export async function createKey(
     created_at: Date.now(),
     last_used_at: null,
     revoked_at: null,
+    hide_names: input.hideNames ? 1 : 0,
   };
   await db
     .prepare(
-      "INSERT INTO api_keys (id, owner_kind, owner_id, name, key_hash, last4, scopes, created_by, created_by_email, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO api_keys (id, owner_kind, owner_id, name, key_hash, last4, scopes, created_by, created_by_email, created_at, hide_names, pseudonym_salt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(row.id, row.owner_kind, row.owner_id, row.name, await hashApiKey(key), last4, row.scopes, row.created_by, row.created_by_email, row.created_at)
+    .bind(row.id, row.owner_kind, row.owner_id, row.name, await hashApiKey(key), last4, row.scopes, row.created_by, row.created_by_email, row.created_at, row.hide_names, newSalt())
     .run();
   return { key, view: view(row) };
 }
@@ -139,7 +148,7 @@ export async function listKeys(db: D1Database, owner: Principal): Promise<ApiKey
   await ensureApi(db);
   const { results } = await db
     .prepare(
-      "SELECT id, owner_kind, owner_id, name, last4, scopes, created_by, created_by_email, created_at, last_used_at, revoked_at FROM api_keys WHERE owner_kind = ? AND owner_id = ? ORDER BY revoked_at IS NOT NULL, created_at DESC LIMIT 100",
+      "SELECT id, owner_kind, owner_id, name, last4, scopes, created_by, created_by_email, created_at, last_used_at, revoked_at, hide_names FROM api_keys WHERE owner_kind = ? AND owner_id = ? ORDER BY revoked_at IS NOT NULL, created_at DESC LIMIT 100",
     )
     .bind(owner.kind, owner.id)
     .all<KeyRow>();
@@ -156,7 +165,38 @@ export async function revokeKey(db: D1Database, owner: Principal, keyId: string,
   return !!res.meta?.changes;
 }
 
-export type AuthedKey = { id: string; name: string; last4: string; scopes: Scope[]; owner: Principal; createdAt: number; lastUsedAt: number | null };
+/** Turns "hide names" on or off for an active key of this owner. True if the key was found. */
+export async function setKeyHideNames(db: D1Database, owner: Principal, keyId: string, hide: boolean): Promise<boolean> {
+  await ensureApi(db);
+  const res = await db
+    .prepare("UPDATE api_keys SET hide_names = ?, pseudonym_salt = COALESCE(pseudonym_salt, ?) WHERE id = ? AND owner_kind = ? AND owner_id = ? AND revoked_at IS NULL")
+    .bind(hide ? 1 : 0, newSalt(), keyId, owner.kind, owner.id)
+    .run();
+  return !!res.meta?.changes;
+}
+
+/**
+ * A credential that reads the API or MCP: an API key, or an OAuth grant to an AI assistant (src/server/oauth). Both
+ * carry an owner (tenant), scopes, and the "hide names" setting with the salt its pseudonyms come from. `via` is
+ * set for OAuth: which assistant and which person connected it, for the audit log.
+ */
+export type AuthedKey = {
+  id: string;
+  name: string;
+  last4: string;
+  scopes: Scope[];
+  owner: Principal;
+  createdAt: number;
+  lastUsedAt: number | null;
+  hideNames: boolean;
+  pseudonymSalt: string | null;
+  via?: { kind: "oauth"; clientId: string; clientName: string; userId: string; email: string };
+};
+
+/** The pseudonymizer for a credential with "hide names" on, else null. */
+export function hiderFor(key: AuthedKey): Pseudonymizer | null {
+  return key.hideNames ? pseudonymizer(key.pseudonymSalt ?? `missing-salt:${key.id}`) : null;
+}
 
 /** Looks a presented key up by its hash. Null for anything malformed, unknown or revoked. */
 export async function authenticateKey(db: D1Database, presented: string): Promise<AuthedKey | null> {
@@ -165,10 +205,10 @@ export async function authenticateKey(db: D1Database, presented: string): Promis
   const hash = await hashApiKey(presented);
   const row = await db
     .prepare(
-      "SELECT id, owner_kind, owner_id, name, key_hash, last4, scopes, created_at, last_used_at, revoked_at FROM api_keys WHERE key_hash = ?",
+      "SELECT id, owner_kind, owner_id, name, key_hash, last4, scopes, created_at, last_used_at, revoked_at, hide_names, pseudonym_salt FROM api_keys WHERE key_hash = ?",
     )
     .bind(hash)
-    .first<KeyRow & { key_hash: string }>();
+    .first<KeyRow & { key_hash: string; pseudonym_salt: string | null }>();
   // The lookup is by hash; compare again in constant time so nothing depends on how the index matched.
   if (!row || !timingSafeEqual(row.key_hash, hash) || row.revoked_at) return null;
   const now = Date.now();
@@ -183,6 +223,8 @@ export async function authenticateKey(db: D1Database, presented: string): Promis
     owner: { kind: row.owner_kind, id: row.owner_id },
     createdAt: row.created_at,
     lastUsedAt: now,
+    hideNames: !!row.hide_names,
+    pseudonymSalt: row.pseudonym_salt,
   };
 }
 

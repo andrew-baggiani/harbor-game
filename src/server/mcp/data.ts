@@ -3,7 +3,8 @@
 // /api/v1: orgs.partner_id for an MSP key, orgs.id for an organization key), and the portal functions it reuses get
 // the key's own access context, so their permission checks run too.
 import type { D1Database } from "@/server/env";
-import type { AuthedKey } from "@/server/api/store";
+import { hiderFor, type AuthedKey } from "@/server/api/store";
+import { hideRows } from "@/server/api/pseudonym";
 import { clientSummaries, iso, keyAccess, ownedOrg, ownedOrgIds, peopleOf, progressOf, totalLearners, usageOf } from "@/server/api/data";
 import { evidencePack } from "@/server/evidence";
 import { choiceOf } from "@/game/scenarios";
@@ -30,6 +31,8 @@ export function mcpData(db: D1Database, key: AuthedKey, origin: string): McpData
   const owner = key.owner;
   const access = keyAccess(owner, key.id);
   const ownerCol = owner.kind === "partner" ? "partner_id" : "id";
+  // "Hide names": learner names and emails become this credential's pseudonyms before any tool sees them.
+  const hider = hiderFor(key);
 
   /** The subset of ids this key's owner owns, in the order given. */
   async function owned(ids: string[]): Promise<string[]> {
@@ -68,7 +71,7 @@ export function mcpData(db: D1Database, key: AuthedKey, origin: string): McpData
     },
     async people(id) {
       await mustOwn(id);
-      return (await peopleOf(db, access, id)).people;
+      return hideRows(hider, (await peopleOf(db, access, id)).people);
     },
     async progress(id) {
       await mustOwn(id);
@@ -123,7 +126,7 @@ export function mcpData(db: D1Database, key: AuthedKey, origin: string): McpData
           )
           .bind(since, ...part, cap - out.length)
           .all<RiskyDecision>();
-        out.push(...results.map((r) => ({ ...r, name: r.name?.trim() || null })));
+        out.push(...(await hideRows(hider, results.map((r) => ({ ...r, name: r.name?.trim() || null })))));
       }
       return out;
     },

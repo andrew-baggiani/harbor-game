@@ -1,20 +1,34 @@
 // The remote MCP server at https://dryruncyber.com/mcp (Streamable HTTP, JSON responses, no sessions).
-// Authentication, scopes, rate limits and tenancy are the public API's (src/server/api/*): a drc_live_ key in
-// `Authorization: Bearer`, the "read" scope, 120 requests a minute per key (shared with /api/v1), and the key
-// owner's clients only. No cookies are read, keys in the URL are refused, and browsers from other sites are turned
+// Two credentials work, both in `Authorization: Bearer`: an API key (drc_live_, src/server/api/*) or an OAuth access
+// token issued to an AI assistant (drc_at_, src/server/oauth/*), which is audience-bound to this resource. Either way:
+// the "read" scope, 120 requests a minute per credential (an API key's limit is shared with /api/v1), and that
+// owner's clients only. A 401 carries a WWW-Authenticate challenge pointing at the Protected Resource Metadata. No cookies are read, keys in the URL are refused, and browsers from other sites are turned
 // away (Origin check, no CORS). Every tools/call is written to the audit log (tool name and client, no arguments).
 import { getDb, getEnv } from "@/server/env";
 import { newId } from "@/server/crypto";
 import { audit } from "@/server/audit";
 import { authenticateKey, rateLimit } from "@/server/api/store";
-import { bearerToken, hasScope, keyInQuery } from "@/server/api/core";
+import { bearerToken, hasScope, isWellFormedKey, keyInQuery } from "@/server/api/core";
+import { bearerChallenge, canonicalResource, isCredential, mcpResource } from "@/server/oauth/core";
+import { authenticateAccessToken } from "@/server/oauth/store";
 import { lazyTick } from "@/server/api/events";
 import { ERR, handleMessage, type RpcResponse } from "@/server/mcp/protocol";
 import { TOOLS, runTool } from "@/server/mcp/tools";
 import { mcpData } from "@/server/mcp/data";
 
 const MAX_BODY = 64 * 1024;
-const REALM = 'Bearer realm="Dry Run Cyber MCP"';
+
+/**
+ * The credential from the Authorization header: "Bearer <token>", or, for clients that put only the token in the
+ * header (the xAI API's remote MCP `authorization` field is documented as "a token"), the bare value when it is
+ * exactly a well-formed key or access token. Never from the URL.
+ */
+export function credentialFrom(header: string | null): string | null {
+  const t = bearerToken(header);
+  if (t) return t;
+  const raw = (header ?? "").trim();
+  return isWellFormedKey(raw) || isCredential("access", raw) ? raw : null;
+}
 
 function reply(status: number, body: RpcResponse | null, headers: Record<string, string>): Response {
   return new Response(body ? JSON.stringify(body) : null, {
@@ -65,15 +79,26 @@ export async function handleMcp(request: Request): Promise<Response> {
 
     const db = await getDb();
     if (!db) return reply(503, rpcError(ERR.INTERNAL, "The database isn't connected here."), base);
-    const token = bearerToken(request.headers.get("authorization"));
-    if (!token) return reply(401, rpcError(ERR.INVALID_REQUEST, "Send your Dry Run Cyber API key as Authorization: Bearer drc_live_..."), { ...base, "www-authenticate": REALM });
-    const key = await authenticateKey(db, token);
-    if (!key) return reply(401, rpcError(ERR.INVALID_REQUEST, "That API key isn't valid or has been revoked."), { ...base, "www-authenticate": `${REALM}, error="invalid_token"` });
-    if (!hasScope(key.scopes, "read")) return reply(403, rpcError(ERR.INVALID_REQUEST, 'This key doesn\'t have the "read" scope.'), { ...base, "www-authenticate": `${REALM}, error="insufficient_scope", scope="read"` });
+    const token = credentialFrom(request.headers.get("authorization"));
+    if (!token)
+      return reply(401, rpcError(ERR.INVALID_REQUEST, "Sign in to Dry Run Cyber from your assistant (OAuth), or send an API key as Authorization: Bearer drc_live_..."), {
+        ...base,
+        "www-authenticate": bearerChallenge(url.origin),
+      });
+    const oauth = isCredential("access", token);
+    // OAuth tokens are only accepted if they were issued for this resource (the audience), on this origin.
+    const key = oauth ? await authenticateAccessToken(db, token, canonicalResource(mcpResource(url.origin))!) : await authenticateKey(db, token);
+    if (!key)
+      return reply(401, rpcError(ERR.INVALID_REQUEST, oauth ? "That sign-in has expired or was revoked. Reconnect from your assistant." : "That API key isn't valid or has been revoked."), {
+        ...base,
+        "www-authenticate": bearerChallenge(url.origin, { error: "invalid_token" }),
+      });
+    if (!hasScope(key.scopes, "read"))
+      return reply(403, rpcError(ERR.INVALID_REQUEST, 'This credential doesn\'t have the "read" scope.'), { ...base, "www-authenticate": bearerChallenge(url.origin, { error: "insufficient_scope", scope: "read" }) });
     const rl = await rateLimit(db, key.id);
     Object.assign(base, { "x-ratelimit-limit": String(rl.limit), "x-ratelimit-remaining": String(rl.remaining), "x-ratelimit-reset": String(rl.resetAt) });
     if (!rl.allowed)
-      return reply(429, rpcError(ERR.INVALID_REQUEST, `Rate limit is ${rl.limit} requests a minute per key (shared with the REST API). Try again after the reset.`), {
+      return reply(429, rpcError(ERR.INVALID_REQUEST, `Rate limit is ${rl.limit} requests a minute per ${key.via ? "connection" : "key (shared with the REST API)"}. Try again after the reset.`), {
         ...base,
         "retry-after": String(Math.max(1, rl.resetAt - Math.floor(Date.now() / 1000))),
       });
@@ -95,11 +120,11 @@ export async function handleMcp(request: Request): Promise<Response> {
     });
     if (out.method === "tools/call" && out.tool)
       await audit(db, request, {
-        userId: null,
-        email: null,
+        userId: key.via?.userId ?? null,
+        email: key.via?.email ?? null,
         area: "mcp",
         action: `tools/call ${out.tool}`,
-        target: `key=${key.id} ${key.owner.kind}=${key.owner.id}${client ? ` client=${client}` : ""}${(out.body?.result as { isError?: boolean } | undefined)?.isError ? " error" : ""}`,
+        target: `${key.via ? `grant=${key.id} app=${key.via.clientName.replace(/\s+/g, "_").slice(0, 40)}` : `key=${key.id}`} ${key.owner.kind}=${key.owner.id}${client ? ` client=${client}` : ""}${(out.body?.result as { isError?: boolean } | undefined)?.isError ? " error" : ""}`,
         status: out.status,
       });
     return reply(out.status, out.body, base);
