@@ -94,7 +94,7 @@ export function SiteNav() {
         <nav
           id="site-menu"
           aria-label="Menu"
-          className="site-menu absolute inset-x-0 top-full max-h-[calc(100dvh-64px)] overflow-y-auto border-y border-white/[0.06] bg-site-ink/95 px-5 pb-4 pt-1 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.7)] backdrop-blur-xl lg:hidden"
+          className="site-menu absolute inset-x-0 top-full h-[calc(100dvh-64px)] overflow-y-auto border-t border-white/[0.06] bg-site-ink px-5 pb-6 pt-1 lg:hidden"
         >
           <ul className="grid text-[17px]">
             {[...LINKS, { href: "/login", label: "Sign in" }].map((l) => (
