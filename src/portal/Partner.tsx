@@ -590,13 +590,13 @@ function AddClient({ open, onClose, partnerId, onCreated }: { open: boolean; onC
           <label htmlFor="cn" className="block text-sm font-semibold">
             Client name
           </label>
-          <input id="cn" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Freight" className={`mt-2 ${field}`} />
+          <input id="cn" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kittredge Freight" className={`mt-2 ${field}`} />
         </div>
         <div>
           <label htmlFor="cd" className="block text-sm font-semibold">
             Email domain <span className="font-normal text-site-dim">(needed for free pilots)</span>
           </label>
-          <input id="cd" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="acmefreight.com" className={`mt-2 ${field}`} />
+          <input id="cd" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="kittredgefreight.com" className={`mt-2 ${field}`} />
           <p className="mt-2 text-sm text-site-dim">During a free pilot, invites go only to addresses at this domain.</p>
         </div>
         {err ? (

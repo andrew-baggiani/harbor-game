@@ -13,7 +13,7 @@
 @import "@fontsource/barlow/latin-500.css";
 @import "@fontsource/barlow/latin-600.css";
 @import "@fontsource-variable/archivo/wdth.css";
-@import "@fontsource-variable/instrument-sans/wdth.css";
+@import "@fontsource-variable/figtree/wght.css";
 
 @theme {
   --font-sans: "Source Sans 3", "Segoe UI", sans-serif;
@@ -24,7 +24,7 @@
   --font-ui: "Barlow", "Segoe UI", sans-serif;
   /* Public site (Dry Run Cyber brand). */
   --font-site: "Archivo Variable", "Archivo", "Segoe UI", sans-serif;
-  --font-text: "Instrument Sans Variable", "Instrument Sans", "Segoe UI", sans-serif;
+  --font-text: "Figtree Variable", "Figtree", "Segoe UI", sans-serif;
   --color-site-ink: #101319;
   --color-site-ink-2: #171b24;
   --color-site-rule: #262c3a;
@@ -124,7 +124,7 @@
 }
 
 /* ---------- Public site ---------- */
-/* Type system: Archivo (wide) for display, Instrument Sans for reading, and the game's own HUD face
+/* Type system: Archivo (wide) for display, Figtree for reading, and the game's own HUD face
    (Barlow Condensed) for buttons and labels, so the site speaks in the same voice as the game. */
 .site {
   font-family: var(--font-text);

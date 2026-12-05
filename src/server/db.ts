@@ -253,7 +253,7 @@ export async function createOrg(
     const domain = (input.domain ?? "").toLowerCase();
     if (!domain || !domain.includes(".") || !isBusinessEmail(`x@${domain}`))
       throw new Forbidden(
-        "Add the client's email domain (like acmefreight.com). During the pilot, invites go only to addresses at that domain.",
+        "Add the client's email domain (like kittredgefreight.com). During the pilot, invites go only to addresses at that domain.",
       );
     input = { ...input, domain };
   }

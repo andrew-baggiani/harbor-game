@@ -13,7 +13,7 @@ type Client = {
 };
 const CLIENTS: Client[] = [
   { name: "Pinecrest Credit Union", done: 9, of: 13, tone: "amber", label: "Due in 2 days" },
-  { name: "Acme Freight", done: 3, of: 5, tone: "violet", label: "In progress" },
+  { name: "Kittredge Freight", done: 3, of: 5, tone: "violet", label: "In progress" },
   { name: "Summit Orthopedics", done: 1, of: 4, tone: "alarm", label: "Overdue" },
 ];
 const START_DONE = 14;
@@ -24,13 +24,13 @@ type Ev = { id: number; who: string; what: string; org: string; at: number; fini
 const POOL: Omit<Ev, "id" | "at">[] = [
   { who: "Quinn F.", what: "made the right call on the USB drop", org: "Pinecrest Credit Union" },
   { who: "Jamal D.", what: "finished Monday", org: "Summit Orthopedics", finished: true },
-  { who: "Maria O.", what: "reported the phishing email", org: "Acme Freight" },
+  { who: "Maria O.", what: "reported the phishing email", org: "Kittredge Freight" },
   { who: "Dev P.", what: "called the CFO back before paying", org: "Pinecrest Credit Union" },
-  { who: "Ana R.", what: "refused the MFA push she didn't start", org: "Acme Freight" },
+  { who: "Ana R.", what: "refused the MFA push she didn't start", org: "Kittredge Freight" },
   { who: "Luis M.", what: "finished Monday", org: "Pinecrest Credit Union", finished: true },
   { who: "Kim S.", what: "kept the courier at the door", org: "Summit Orthopedics" },
-  { who: "Tom B.", what: "caught the wrong Mark before sending", org: "Acme Freight" },
-  { who: "Priya K.", what: "finished Monday", org: "Acme Freight", finished: true },
+  { who: "Tom B.", what: "caught the wrong Mark before sending", org: "Kittredge Freight" },
+  { who: "Priya K.", what: "finished Monday", org: "Kittredge Freight", finished: true },
 ];
 const SEED: Ev[] = [
   { id: -1, ...POOL[0]!, at: -60_000 },
