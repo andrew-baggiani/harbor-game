@@ -578,7 +578,7 @@ function TryOne() {
               </div>
               <div className="space-y-3 px-5 py-5 leading-relaxed text-site-mist">
                 <p>
-                  Quick one before I walk into the board meeting. Northgate Freight moved banks.
+                  Quick one before I walk into the board meeting. Tollbrook Freight moved banks.
                 </p>
                 <p>
                   Please update their details and release{" "}
@@ -598,7 +598,7 @@ function TryOne() {
                   <div className="rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-[14px]">
                     <p className="text-site-dim">New account</p>
                     <p className="num mt-0.5 font-semibold text-site-paper">
-                      Northgate Freight · account ending 7731
+                      Tollbrook Freight · account ending 7731
                     </p>
                   </div>
                 </div>
