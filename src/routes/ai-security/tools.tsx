@@ -95,7 +95,7 @@ function Directory() {
       }
     >
       {/* ---------------------------------------------------------------- filters */}
-      <section aria-label="Filter tools" className="no-print z-20 -mx-5 mt-8 border-y border-white/[0.06] bg-site-ink/92 px-5 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:-mx-10 md:px-10 lg:sticky lg:top-[88px]">
+      <section aria-label="Filter tools" className="no-print z-20 -mx-5 mt-5 border-y border-white/[0.06] bg-site-ink/92 px-5 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:-mx-10 md:px-10 lg:sticky lg:top-[88px]">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <label className="relative block xl:w-[300px]">
             <span className="sr-only">Search tools</span>
@@ -108,7 +108,7 @@ function Directory() {
             {CATS.map((c) => {
               const on = f.cats.includes(c);
               return (
-                <button key={c} type="button" aria-pressed={on} onClick={() => setF({ ...f, cats: on ? f.cats.filter((x) => x !== c) : [...f.cats, c] })} className={`shrink-0 rounded-full px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-inset transition ${on ? "bg-site-violet/25 text-site-paper ring-site-violet/70" : "text-site-mist ring-white/12 hover:text-site-paper"}`}>
+                <button key={c} type="button" aria-pressed={on} onClick={() => setF({ ...f, cats: on ? f.cats.filter((x) => x !== c) : [...f.cats, c] })} className={`min-h-[44px] shrink-0 rounded-full px-3 py-1.5 text-[13.5px] font-semibold ring-1 sm:min-h-0 ring-inset transition ${on ? "bg-site-violet/25 text-site-paper ring-site-violet/70" : "text-site-mist ring-white/12 hover:text-site-paper"}`}>
                   {CATEGORY_LABEL[c]}
                 </button>
               );
@@ -154,7 +154,7 @@ function Directory() {
             <ul className="divide-y divide-white/[0.06] rounded-2xl ring-1 ring-inset ring-white/[0.08]">
               {list.map((t) => (
                 <li key={t.id} id={`row-${t.id}`} className="scroll-mt-64">
-                  <button type="button" onClick={() => pick(t.id)} aria-current={t.id === sel ? "true" : undefined} className="ledger-row grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left md:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_7rem] md:items-center md:gap-3">
+                  <button type="button" onClick={() => pick(t.id)} aria-current={t.id === sel ? "true" : undefined} className="ledger-row grid w-full grid-cols-1 gap-1.5 px-3.5 py-3 text-left sm:gap-2 sm:px-4 sm:py-3.5 md:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_7rem] md:items-center md:gap-3">
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-[16px] font-bold leading-snug text-site-paper">{t.name}</span>
@@ -193,7 +193,7 @@ function Directory() {
 
       {sheet ? <MobileSheet tool={tool} onClose={() => setSheet(false)} /> : null}
 
-      <section aria-labelledby="dir-src" className="mt-20 max-w-[60rem] border-t border-white/[0.06] pt-10">
+      <section aria-labelledby="dir-src" className="mt-12 max-w-[60rem] sm:mt-20 border-t border-white/[0.06] pt-10">
         <h2 id="dir-src" className="text-xl font-bold">
           How we check
         </h2>
@@ -218,7 +218,7 @@ function Cell({ label, children }: { label: string; children: ReactNode }) {
 
 function Toggle({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="inline-flex items-center gap-2 text-site-mist hover:text-site-paper">
+    <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="inline-flex min-h-[44px] items-center gap-2 text-site-mist hover:text-site-paper sm:min-h-0">
       <span aria-hidden="true" className={`relative h-5 w-9 rounded-full transition ${on ? "bg-site-violet" : "bg-white/12"}`}>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-site-paper transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
       </span>

@@ -64,7 +64,7 @@ function Handout() {
       fit={[["AI rules", 5.8317], ["for staff", 6.9764]]}
       lede={<p>Fill in the client's approved and blocked tools, print it, and put it on every desk and in the onboarding pack. It fits on one letter or A4 page.</p>}
     >
-      <div className="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="mt-6 grid items-start gap-6 sm:mt-10 sm:gap-10 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <form className="no-print space-y-4" onSubmit={(e) => e.preventDefault()} aria-label="Handout details">
           {canImport ? (
             <button type="button" className={`${btn.ghost} w-full !py-2.5`} onClick={importAssessment}>

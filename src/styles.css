@@ -1443,3 +1443,13 @@ html.reveal-on .site .section-head {
   .site .chap-body { display: none; margin-top: 12px; }
   .site .chap[data-open] .chap-body { display: block; }
 }
+
+/* Client risk assessment on phones: each action folds to its title and why; steps open on tap. */
+.site .act-more { display: none; }
+@media (max-width: 767px) {
+  .site .act-more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: -8px; font-size: 14px; font-weight: 600; color: var(--color-site-violet-hi); }
+  .site .act-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .act-body { display: none; }
+  .site .act-body[data-open] { display: block; }
+}
+@media print { .site .act-body { display: block !important; } }

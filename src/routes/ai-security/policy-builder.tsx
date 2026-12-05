@@ -153,7 +153,7 @@ function Builder() {
       <div className="no-print">
         <SiteNav />
       </div>
-      <main id="main" className="mx-auto max-w-[1320px] px-6 pb-28 pt-8 md:px-10 lg:pt-12">
+      <main id="main" className="mx-auto max-w-[1320px] px-6 pb-14 pt-5 sm:pb-28 sm:pt-8 md:px-10 lg:pt-12">
         <div className="no-print">
           <a href="/ai-security" className={`${btn.quiet} -ml-2`}>
             <Back size={16} /> The MSP field guide to securing AI
@@ -168,7 +168,7 @@ function Builder() {
               <div className="mt-5 max-w-[560px]">
                 <FitType as="h1" id="builder-title" label="AI usage policy builder" lines={[["AI usage", 6.0531], ["policy builder", 10.5003]]} />
               </div>
-              <p className="mt-4 text-lg leading-relaxed text-site-mist">
+              <p className="mt-3 text-[16px] leading-relaxed text-site-mist sm:mt-4 sm:text-lg">
                 A branded AI acceptable use policy and a one-page summary for staff, for a client or for your own MSP. It checks your choices as you go,
                 including whether patient data is only allowed in tools that offer a BAA.
               </p>
@@ -197,7 +197,7 @@ function Builder() {
           </div>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+        <div className="mt-6 grid grid-cols-1 items-start gap-6 sm:mt-10 sm:gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
           <form className="no-print space-y-5" onSubmit={(e) => e.preventDefault()}>
             {found ? (
               <div className="rounded-2xl bg-site-violet/[0.1] p-5 ring-1 ring-inset ring-site-violet/40">
