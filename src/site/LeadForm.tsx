@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Arrow, btn } from "@/portal/ui";
 
 type Kind = "waitlist" | "demo" | "partner" | "trial";
 
@@ -107,7 +108,7 @@ export function LeadForm({ kind, roles }: { kind: Kind; roles?: string[] }) {
       )}
       <label className="block text-sm font-semibold sm:col-span-2" htmlFor={id("seats")}>
         {c.seatsLabel}
-        <input id={id("seats")} name="seats" type="number" min={1} max={100000} inputMode="numeric" className={`${field} sm:max-w-[12rem]`} />
+        <input id={id("seats")} name="seats" type="number" min={1} max={100000} inputMode="numeric" className={`${field} block sm:max-w-[12rem]`} />
       </label>
       <label className="block text-sm font-semibold sm:col-span-2" htmlFor={id("message")}>
         {c.messageLabel} <span className="font-normal text-site-dim">(optional)</span>
@@ -124,9 +125,10 @@ export function LeadForm({ kind, roles }: { kind: Kind; roles?: string[] }) {
         <button
           type="submit"
           disabled={state === "sending"}
-          className="rounded-xl bg-site-violet px-5 py-3 font-semibold text-site-paper transition hover:bg-site-violet-hi disabled:opacity-60"
+          className={`${btn.primary} w-full !px-6 !py-3.5 sm:w-auto`}
         >
           {state === "sending" ? "Sending…" : c.button}
+          {state === "sending" ? null : <Arrow size={16} />}
         </button>
       </div>
     </form>

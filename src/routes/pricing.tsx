@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
 import { FitType } from "@/site/FitType";
 import { LeadForm } from "@/site/LeadForm";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTween, usd } from "@/site/motion";
 import { QUOTE_FROM, TEAM_TIERS, teamTier } from "@/content/pricing";
 import { Arrow, btn } from "@/portal/ui";
@@ -188,7 +188,7 @@ function TeamCalc() {
             Per learner, per month. Minimum 5 learners. The whole team pays its tier's rate.
           </p>
         </div>
-        <div className="flex flex-col justify-between gap-6 rounded-2xl bg-white/[0.02] p-5 ring-1 ring-white/[0.06] sm:p-6">
+        <div className="flex flex-col gap-8 self-start rounded-2xl bg-white/[0.02] p-5 ring-1 ring-white/[0.06] sm:p-6 lg:p-8">
           {quote ? (
             <div>
               <p className="text-[14px] text-site-dim">{QUOTE_FROM} people and up</p>
@@ -213,6 +213,23 @@ function TeamCalc() {
                 </span>{" "}
                 at list
               </p>
+              <div className="mt-6 space-y-2.5" aria-hidden="true">
+                <div className="flex items-center gap-3 text-[13px] text-site-dim">
+                  <span className="w-16 shrink-0">List</span>
+                  <span className="h-2.5 flex-1 rounded-full bg-white/[0.06]">
+                    <span className="block h-full w-full rounded-full bg-white/20" />
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-[13px] text-site-dim">
+                  <span className="w-16 shrink-0">Founding</span>
+                  <span className="h-2.5 flex-1 rounded-full bg-white/[0.06]">
+                    <span
+                      className="block h-full rounded-full bg-site-mint shadow-[0_0_16px_rgba(25,245,165,.45)] transition-[width] duration-500"
+                      style={{ width: `${(tier.founding / tier.list) * 100}%` }}
+                    />
+                  </span>
+                </div>
+              </div>
               {tier.from > TEAM_TIERS[0].from ? (
                 <p className="mt-3 inline-flex rounded-full bg-site-mint/10 px-3 py-1 text-[13.5px] font-semibold text-site-mint ring-1 ring-site-mint/25">
                   Volume rate saves {usd(Math.round(base - list))} a year at list
@@ -246,7 +263,8 @@ function Pricing() {
       <SkipLink />
       <SiteNav />
       <main id="main">
-        <section className="mx-auto max-w-[1320px] px-6 pb-10 pt-14 sm:pt-20 md:px-10">
+        <section className="mx-auto grid max-w-[1320px] gap-12 px-6 pb-14 pt-14 sm:pt-20 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-end lg:gap-20">
+          <div>
           <div className="max-w-[640px]">
             <FitType
               as="h1"
@@ -264,6 +282,8 @@ function Pricing() {
             Training your team actually finishes, for less than most of what they skip today. Per
             learner, billed yearly, with no 3-year lock-in.
           </p>
+          </div>
+          <Receipt />
         </section>
 
         <section aria-label="Plans" className="mx-auto max-w-[1320px] px-6 md:px-10">
@@ -301,13 +321,10 @@ function Pricing() {
                 </ul>
                 <a
                   href={p.cta.href}
-                  className={`mt-8 inline-flex justify-center rounded-xl px-5 py-3 font-semibold transition ${
-                    i === 0
-                      ? "bg-site-violet text-site-paper hover:bg-site-violet-hi"
-                      : "border border-site-rule hover:border-white/40"
-                  }`}
+                  className={`${i === 0 ? btn.primary : btn.ghost} mt-8 w-full !py-3.5`}
                 >
                   {p.cta.label}
+                  {i === 0 ? <Arrow size={16} /> : null}
                 </a>
               </div>
             ))}
@@ -316,57 +333,7 @@ function Pricing() {
 
         <TeamCalc />
 
-        <section
-          id="trial"
-          aria-labelledby="trial-title"
-          className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 md:px-10"
-        >
-          <span id="waitlist" className="block scroll-mt-24" aria-hidden="true" />
-          <div className="grid gap-10 border-t border-site-rule pt-14 lg:grid-cols-[1fr_1.4fr]">
-            <div>
-              <h2
-                id="trial-title"
-                className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
-              >
-                Start your free trial.
-              </h2>
-              <p className="mt-4 text-lg leading-relaxed text-site-mist">
-                14 days for up to 10 people, with the admin portal and training records. No card to
-                start. Buy from your portal when you're ready, at the founding price of $1.49 per
-                learner, locked for two years.
-              </p>
-            </div>
-            <LeadForm
-              kind="trial"
-              roles={["Business owner", "HR or people ops", "IT or security", "Other"]}
-            />
-          </div>
-        </section>
-
-        <section
-          id="demo"
-          aria-labelledby="demo-title"
-          className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 md:px-10"
-        >
-          <div className="grid gap-10 border-t border-site-rule pt-14 lg:grid-cols-[1fr_1.4fr]">
-            <div>
-              <h2
-                id="demo-title"
-                className="display section-head text-[34px] sm:text-[44px] lg:text-[52px]"
-              >
-                See it first.
-              </h2>
-              <p className="mt-4 text-lg leading-relaxed text-site-mist">
-                Twenty minutes: we play a shift together, then walk through the admin portal and a
-                real training record.
-              </p>
-            </div>
-            <LeadForm
-              kind="demo"
-              roles={["Business owner", "HR or people ops", "IT or security", "MSP", "Other"]}
-            />
-          </div>
-        </section>
+        <StartPanel />
 
         <section
           aria-labelledby="faq-title"
@@ -395,5 +362,137 @@ function Pricing() {
       </main>
       <SiteFooter />
     </div>
+  );
+}
+
+/** What the Teams plan buys, as a slip from the night desk's printer. Every line is from the plan above. */
+function Receipt() {
+  return (
+    <figure className="receipt" aria-label="What the Teams plan includes">
+      <div className="receipt-paper">
+        <p className="hud flex justify-between text-[12px] tracking-[0.18em] text-[#6b6455]">
+          <span>Dry Run Cyber</span>
+          <span>Teams</span>
+        </p>
+        <p className="mt-1 text-[12.5px] text-[#6b6455]">Per learner, per month, billed yearly</p>
+        <ul className="receipt-lines">
+          <li>Every shift, plus a new one each month</li>
+          <li>Training record per person</li>
+          <li>Reminders, due dates and progress</li>
+          <li>No 3-year term</li>
+        </ul>
+        <dl className="receipt-total">
+          <div>
+            <dt>List</dt>
+            <dd className="line-through decoration-[#9a9282]">$1.99</dd>
+          </div>
+          <div className="receipt-big">
+            <dt>Founding, from</dt>
+            <dd>$1.49</dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-center text-[12.5px] text-[#6b6455]">
+          Locked for 2 years · Minimum 5 learners
+        </p>
+      </div>
+    </figure>
+  );
+}
+
+const START_TABS = [
+  {
+    key: "trial",
+    title: "Start your free trial.",
+    body: "14 days for up to 10 people, with the admin portal and training records. No card to start. Buy from your portal when you're ready, at the founding price of $1.49 per learner, locked for two years.",
+  },
+  {
+    key: "demo",
+    title: "See it first.",
+    body: "Twenty minutes: we play a shift together, then walk through the admin portal and a real training record.",
+  },
+] as const;
+
+/** The trial and the demo in one place: two tabs that follow the #trial / #demo links from anywhere on the site. */
+function StartPanel() {
+  const uid = useId();
+  const [tab, setTab] = useState<"trial" | "demo">("trial");
+  useEffect(() => {
+    const sync = () => {
+      if (location.hash === "#demo") setTab("demo");
+      else if (location.hash === "#trial" || location.hash === "#waitlist") setTab("trial");
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  return (
+    <section
+      id="trial"
+      aria-label="Start a free trial or book a demo"
+      className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 md:px-10"
+    >
+      <span id="waitlist" className="block scroll-mt-24" aria-hidden="true" />
+      <span id="demo" className="block scroll-mt-24" aria-hidden="true" />
+      <div className="start-panel grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-14">
+        <div>
+          <div role="tablist" aria-label="How you'd like to start" className="grid gap-2">
+            {START_TABS.map((t) => (
+              <button
+                key={t.key}
+                id={`${uid}-${t.key}-tab`}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.key}
+                aria-controls={`${uid}-${t.key}`}
+                tabIndex={tab === t.key ? 0 : -1}
+                onClick={() => setTab(t.key)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                    e.preventDefault();
+                    const next = tab === "trial" ? "demo" : "trial";
+                    setTab(next);
+                    document.getElementById(`${uid}-${next}-tab`)?.focus();
+                  }
+                }}
+                className="start-tab display section-head text-left text-[30px] sm:text-[40px] lg:text-[46px]"
+              >
+                {t.title}
+              </button>
+            ))}
+          </div>
+          {START_TABS.map((t) =>
+            tab === t.key ? (
+              <p key={t.key} className="mt-6 max-w-[30rem] text-lg leading-relaxed text-site-mist">
+                {t.body}
+              </p>
+            ) : null,
+          )}
+        </div>
+        <div className="start-form">
+          <div
+            id={`${uid}-trial`}
+            role="tabpanel"
+            aria-labelledby={`${uid}-trial-tab`}
+            hidden={tab !== "trial"}
+          >
+            <LeadForm
+              kind="trial"
+              roles={["Business owner", "HR or people ops", "IT or security", "Other"]}
+            />
+          </div>
+          <div
+            id={`${uid}-demo`}
+            role="tabpanel"
+            aria-labelledby={`${uid}-demo-tab`}
+            hidden={tab !== "demo"}
+          >
+            <LeadForm
+              kind="demo"
+              roles={["Business owner", "HR or people ops", "IT or security", "MSP", "Other"]}
+            />
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

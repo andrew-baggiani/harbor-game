@@ -153,9 +153,9 @@ export function SiteFooter() {
           <div>
             <a href="/" aria-label="Dry Run Cyber home" className="inline-flex">
               <img
-                src="/brand/dry-run-cyber-icon-white.svg"
+                src="/brand/logo-horizontal.svg"
                 alt=""
-                className="h-8 w-8 opacity-80"
+                className="h-9 w-auto"
               />
             </a>
             <p className="mt-4 max-w-[22rem] text-[15px] leading-relaxed text-site-mist">
@@ -186,6 +186,9 @@ export function SiteFooter() {
               </ul>
             </nav>
           ))}
+        </div>
+        <div aria-hidden="true" className="foot-mark mx-auto max-w-[1320px] px-6 md:px-10">
+          <span>Dry Run</span>
         </div>
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.05] px-6 pb-24 pt-6 text-[13px] text-site-dim sm:pb-8 md:px-10">
           <span>© {new Date().getFullYear()} Dry Run Cyber LLC</span>
