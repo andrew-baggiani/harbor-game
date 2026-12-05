@@ -167,7 +167,7 @@ export const VISITORS: Visitor[] = [
     name: "Dev Okafor",
     role: "Night logistics · his badge is clipped on, the reader blinks green",
     says: "Evening. Left my thermos on fourteen. Two minutes and I'm gone.",
-    body: "night-desk.glb",
+    body: "ped-b.glb",
     height: 1.8,
     x: 0.35,
     z: -15.85,
