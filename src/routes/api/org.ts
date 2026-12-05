@@ -101,7 +101,8 @@ export const Route = createFileRoute("/api/org")({
             const devLinks: Record<string, string> = {};
             let provider = "log";
             for (const u of added) {
-              const token = await createMagicLink(db, u.id, body.next && NEXT_OK.test(body.next) ? body.next : await landing(db, body.orgId));
+              // The link carries the invite: signing in through it is how someone with an existing account accepts.
+              const token = await createMagicLink(db, u.id, body.next && NEXT_OK.test(body.next) ? body.next : await landing(db, body.orgId), u.membershipId);
               const link = `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`;
               const sent = await sendMagicLink(ctx.env, u.email, link, "invite", org?.name, brand?.name);
               provider = sent.provider;
@@ -119,9 +120,9 @@ export const Route = createFileRoute("/api/org")({
             const org = await assertOrgAdmin(db, access, body.orgId);
             const wanted = new Set((body.emails ?? "").split(/[\s,;]+/).map((e) => normEmail(e)).filter(Boolean) as string[]);
             const { results: team } = await db
-              .prepare("SELECT u.id, u.email FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? AND m.role = 'learner'")
+              .prepare("SELECT u.id, u.email, m.id AS membership_id, m.status FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? AND m.role = 'learner'")
               .bind(body.orgId)
-              .all<{ id: string; email: string }>();
+              .all<{ id: string; email: string; membership_id: string; status: string }>();
             const origin = new URL(request.url).origin;
             const reminded: string[] = [];
             const skipped: string[] = [];
@@ -138,7 +139,7 @@ export const Route = createFileRoute("/api/org")({
                 skipped.push(u.email);
                 continue;
               }
-              const token = await createMagicLink(db, u.id, body.next && NEXT_OK.test(body.next) ? body.next : await landing(db, body.orgId));
+              const token = await createMagicLink(db, u.id, body.next && NEXT_OK.test(body.next) ? body.next : await landing(db, body.orgId), u.status === "pending" ? u.membership_id : null);
               const link = `${origin}/api/auth/verify?token=${encodeURIComponent(token)}`;
               const sent = await sendMagicLink(ctx.env, u.email, link, "invite", org.name, (await brandForOrg(db, body.orgId))?.name);
               if (sent.provider === "log" && isLocal(request)) devLinks[u.email] = link;

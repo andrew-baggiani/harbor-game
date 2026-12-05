@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { playOrg } from "@/game/playOrg";
 import { useEffect, useState } from "react";
 import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
 import { readFinds, readWeek, type WeekRecord } from "@/game/weekplay/progress";
@@ -61,7 +62,8 @@ function WeekHub() {
   const [mode, setMode] = useState<Mode>("game");
   const [server, setServer] = useState<{ done: string[]; all: boolean; plan: { program: Program; start: number } | null }>({ done: [], all: false, plan: null });
   useEffect(() => {
-    fetch("/api/me", { credentials: "same-origin" })
+    const org = playOrg();
+    fetch(`/api/me${org ? `?org=${encodeURIComponent(org)}` : ""}`, { credentials: "same-origin" })
       .then((r) => (r.ok ? (r.json() as Promise<Me>) : null))
       .then((me) => me?.user && setServer({ done: me.done ?? [], all: !!me.allShifts, plan: me.program ?? null }))
       .catch(() => {});

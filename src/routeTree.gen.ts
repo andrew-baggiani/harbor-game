@@ -57,6 +57,7 @@ import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
 import { Route as ApiLeaderboardRouteImport } from './routes/api/leaderboard'
 import { Route as ApiLeadsRouteImport } from './routes/api/leads'
 import { Route as ApiMeRouteImport } from './routes/api/me'
+import { Route as ApiMembershipsRouteImport } from './routes/api/memberships'
 import { Route as ApiOrgRouteImport } from './routes/api/org'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiPartnerRouteImport } from './routes/api/partner'
@@ -332,6 +333,11 @@ const ApiMeRoute = ApiMeRouteImport.update({
   path: '/api/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMembershipsRoute = ApiMembershipsRouteImport.update({
+  id: '/api/memberships',
+  path: '/api/memberships',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOrgRoute = ApiOrgRouteImport.update({
   id: '/api/org',
   path: '/api/org',
@@ -542,6 +548,7 @@ export interface FileRoutesByFullPath {
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
+  '/api/memberships': typeof ApiMembershipsRoute
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
@@ -622,6 +629,7 @@ export interface FileRoutesByTo {
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
+  '/api/memberships': typeof ApiMembershipsRoute
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
@@ -705,6 +713,7 @@ export interface FileRoutesById {
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
+  '/api/memberships': typeof ApiMembershipsRoute
   '/api/org': typeof ApiOrgRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/partner': typeof ApiPartnerRoute
@@ -789,6 +798,7 @@ export interface FileRouteTypes {
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
+    | '/api/memberships'
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
@@ -869,6 +879,7 @@ export interface FileRouteTypes {
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
+    | '/api/memberships'
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
@@ -951,6 +962,7 @@ export interface FileRouteTypes {
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
+    | '/api/memberships'
     | '/api/org'
     | '/api/owner'
     | '/api/partner'
@@ -1034,6 +1046,7 @@ export interface RootRouteChildren {
   ApiLeaderboardRoute: typeof ApiLeaderboardRoute
   ApiLeadsRoute: typeof ApiLeadsRoute
   ApiMeRoute: typeof ApiMeRoute
+  ApiMembershipsRoute: typeof ApiMembershipsRoute
   ApiOrgRoute: typeof ApiOrgRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
   ApiPartnerRoute: typeof ApiPartnerRoute
@@ -1402,6 +1415,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/memberships': {
+      id: '/api/memberships'
+      path: '/api/memberships'
+      fullPath: '/api/memberships'
+      preLoaderRoute: typeof ApiMembershipsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/org': {
       id: '/api/org'
       path: '/api/org'
@@ -1719,6 +1739,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLeaderboardRoute: ApiLeaderboardRoute,
   ApiLeadsRoute: ApiLeadsRoute,
   ApiMeRoute: ApiMeRoute,
+  ApiMembershipsRoute: ApiMembershipsRoute,
   ApiOrgRoute: ApiOrgRoute,
   ApiOwnerRoute: ApiOwnerRoute,
   ApiPartnerRoute: ApiPartnerRoute,

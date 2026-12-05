@@ -1,8 +1,11 @@
 import { noteChoice } from "@/game/world";
+import { playOrg } from "@/game/playOrg";
 
 // Sends the learner's scored choices to the org's decision log. Only runs for signed-in learners;
 // anonymous play never leaves the browser. The server scores the choice from scenario content.
 let learner: Promise<boolean> | null = null;
+/** The org this play is filed under (from /api/me, honoring the org picked in the portal). */
+let orgId: string | null = null;
 // Made on first use: Workers forbid random values at module scope during server render.
 let runId = "";
 
@@ -15,9 +18,13 @@ function newRun() {
 /** Call once when the game mounts. Caches whether a learner session exists. */
 export function checkLearner(): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
-  learner ??= fetch("/api/me", { credentials: "same-origin" })
+  const picked = playOrg();
+  learner ??= fetch(`/api/me${picked ? `?org=${encodeURIComponent(picked)}` : ""}`, { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : null))
-    .then((me: { learnerOrg?: string | null } | null) => !!me?.learnerOrg)
+    .then((me: { learnerOrg?: string | null } | null) => {
+      orgId = me?.learnerOrg ?? null;
+      return !!me?.learnerOrg;
+    })
     .catch(() => false);
   return learner;
 }
@@ -38,7 +45,7 @@ function send(body: Record<string, unknown>) {
         keepalive: true,
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: payload,
+        body: orgId ? JSON.stringify({ ...JSON.parse(payload), orgId }) : payload,
       }).catch(() => {});
     }),
   );

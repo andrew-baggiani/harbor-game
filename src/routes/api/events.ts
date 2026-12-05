@@ -16,7 +16,7 @@ export const Route = createFileRoute("/api/events")({
         guard(async () => {
           const ctx = await requireAccess(request);
           if (ctx instanceof Response) return ctx;
-          const body = await readJson<{ runId?: string; choiceId?: string; complete?: boolean; shift?: string; timing?: unknown; sort?: unknown }>(request);
+          const body = await readJson<{ runId?: string; choiceId?: string; complete?: boolean; shift?: string; timing?: unknown; sort?: unknown; orgId?: unknown }>(request);
           if (!body?.runId || (!body.choiceId && !body.complete)) return bad("runId and choiceId (or complete) required");
           const out = await recordEvent(ctx.db, ctx.access, {
             runId: body.runId,
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/api/events")({
             shift: typeof body.shift === "string" ? body.shift : undefined,
             timing: body.timing,
             sort: body.sort,
+            orgId: typeof body.orgId === "string" ? body.orgId : null,
           }, isOwner(ctx.env, ctx.access));
           // Monday choices can plant (or start over) the learner's week. Never blocks the record.
           if (body.choiceId && out.recorded) await worldChoice(ctx.db, ctx.access.user.id, body.choiceId, body.runId).catch(() => {});

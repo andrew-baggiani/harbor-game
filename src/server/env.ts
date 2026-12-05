@@ -48,5 +48,10 @@ export async function getEnv(): Promise<Env> {
 }
 
 export async function getDb(): Promise<D1Database | null> {
-  return (await getEnv()).DB ?? null;
+  const db = (await getEnv()).DB ?? null;
+  if (db) {
+    const { ensureSchema } = await import("@/server/schema");
+    await ensureSchema(db);
+  }
+  return db;
 }

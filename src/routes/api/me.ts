@@ -14,7 +14,10 @@ export const Route = createFileRoute("/api/me")({
         const ctx = await context(request);
         if (ctx instanceof Response || !ctx.access) return json({ user: null });
         const { user, memberships } = ctx.access;
-        const learnerOrg = memberships.some((m) => m.role === "learner") ? homeOrg(ctx.access) : null;
+        // ?org= picks which of the person's learner orgs the screens (and the decision log) are for.
+        const learnerOrgs = memberships.filter((m) => m.role === "learner" && m.org_id).map((m) => m.org_id as string);
+        const asked = new URL(request.url).searchParams.get("org");
+        const learnerOrg = asked && learnerOrgs.includes(asked) ? asked : learnerOrgs.length ? homeOrg(ctx.access) : null;
         const owner = isOwner(ctx.env, ctx.access);
         return json({
           user: { id: user.id, email: user.email },
@@ -26,6 +29,7 @@ export const Route = createFileRoute("/api/me")({
           // Their org's training program and the day their schedule started.
           program: learnerOrg ? await learnerProgram(ctx.db, user.id, learnerOrg) : null,
           learnerOrg,
+          learnerOrgs,
           // The MSP's own name and logo, for the learner's screens.
           brand: await brandForOrg(ctx.db, learnerOrg),
           memberships: memberships.map((m) => ({

@@ -8,12 +8,14 @@ export type Membership = {
   displayName: string | null;
 };
 export type Brand = { name: string; logo: string | null };
-export type Me = { user: { id: string; email: string } | null; learnerOrg?: string | null; memberships?: Membership[]; canPlay?: boolean; owner?: boolean; done?: string[]; allShifts?: boolean; program?: { program: import("@/content/week/program").Program; start: number } | null; brand?: Brand | null };
+export type Me = { user: { id: string; email: string } | null; learnerOrg?: string | null; learnerOrgs?: string[]; memberships?: Membership[]; canPlay?: boolean; owner?: boolean; done?: string[]; allShifts?: boolean; program?: { program: import("@/content/week/program").Program; start: number } | null; brand?: Brand | null };
 export type Learner = {
   userId: string;
   email: string;
   displayName: string | null;
   role: string;
+  /** Invited, but they already had an account and haven't accepted yet. */
+  pending?: boolean;
   monday: "Not started" | "In progress" | "Complete";
   score: number;
   lastActive: number | null;

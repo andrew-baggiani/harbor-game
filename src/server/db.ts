@@ -61,6 +61,10 @@ export function normEmail(email: string): string | null {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254 ? e : null;
 }
 
+export async function findUser(db: D1Database, email: string): Promise<User | null> {
+  return db.prepare("SELECT id, email, name FROM users WHERE email = ?").bind(email).first<User>();
+}
+
 export async function findOrCreateUser(db: D1Database, email: string): Promise<User> {
   const existing = await db
     .prepare("SELECT id, email, name FROM users WHERE email = ?")
@@ -75,42 +79,53 @@ export async function findOrCreateUser(db: D1Database, email: string): Promise<U
   return user;
 }
 
+/** A one-time sign-in link. `membershipId`: the pending invite it accepts when used (invites only). */
 export async function createMagicLink(
   db: D1Database,
   userId: string,
   next: string,
+  membershipId: string | null = null,
 ): Promise<string> {
   const token = newToken();
   await db
     .prepare(
-      "INSERT INTO magic_links (token_hash, user_id, next_path, expires_at) VALUES (?, ?, ?, ?)",
+      "INSERT INTO magic_links (token_hash, user_id, next_path, expires_at, membership_id) VALUES (?, ?, ?, ?, ?)",
     )
-    .bind(await sha256(token), userId, next, now() + MAGIC_TTL)
+    .bind(await sha256(token), userId, next, now() + MAGIC_TTL, membershipId)
     .run();
   return token;
+}
+
+type MagicRow = { user_id: string; next_path: string | null; expires_at: number; used_at: number | null; membership_id: string | null };
+
+/** The sign-in link behind a token, if still usable, without using it up (for the "Sign in as …?" page). */
+export async function peekMagicLink(db: D1Database, token: string): Promise<{ userId: string; email: string; next: string } | null> {
+  const row = await db
+    .prepare(
+      "SELECT l.user_id, l.next_path, l.expires_at, l.used_at, u.email FROM magic_links l JOIN users u ON u.id = l.user_id WHERE l.token_hash = ?",
+    )
+    .bind(await sha256(token))
+    .first<MagicRow & { email: string }>();
+  if (!row || row.used_at || row.expires_at < now()) return null;
+  return { userId: row.user_id, email: row.email, next: row.next_path ?? "/portal" };
 }
 
 export async function consumeMagicLink(
   db: D1Database,
   token: string,
-): Promise<{ userId: string; next: string } | null> {
+): Promise<{ userId: string; next: string; membershipId: string | null } | null> {
   const hash = await sha256(token);
   const row = await db
-    .prepare("SELECT user_id, next_path, expires_at, used_at FROM magic_links WHERE token_hash = ?")
+    .prepare("SELECT user_id, next_path, expires_at, used_at, membership_id FROM magic_links WHERE token_hash = ?")
     .bind(hash)
-    .first<{
-      user_id: string;
-      next_path: string | null;
-      expires_at: number;
-      used_at: number | null;
-    }>();
+    .first<MagicRow>();
   if (!row || row.used_at || row.expires_at < now()) return null;
   const res = await db
     .prepare("UPDATE magic_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL")
     .bind(now(), hash)
     .run();
   if (!res.meta?.changes) return null;
-  return { userId: row.user_id, next: row.next_path ?? "/portal" };
+  return { userId: row.user_id, next: row.next_path ?? "/portal", membershipId: row.membership_id };
 }
 
 export async function createSession(
@@ -162,7 +177,7 @@ export async function loadAccess(db: D1Database, user: User): Promise<Access> {
          FROM memberships m
          LEFT JOIN orgs o ON o.id = m.org_id
          LEFT JOIN partners p ON p.id = m.partner_id
-        WHERE m.user_id = ?
+        WHERE m.user_id = ? AND m.status = 'active'
         ORDER BY m.created_at`,
     )
     .bind(user.id)
@@ -217,7 +232,7 @@ export function assertPartnerAdmin(a: Access, partnerId: string) {
   if (!partnerIds(a).includes(partnerId)) throw new Forbidden("Not an admin of this partner");
 }
 
-/** The org a learner's decisions are filed under: their first org membership. */
+/** The default org for a learner's screens (their first active learner membership). Events name their org explicitly. */
 export function homeOrg(a: Access): string | null {
   return (
     a.memberships.find((m) => m.org_id && m.role === "learner")?.org_id ??
@@ -481,7 +496,7 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
   const org = await assertOrgAdmin(db, a, orgId);
   const { results: people } = await db
     .prepare(
-      `SELECT u.id AS user_id, u.email, m.display_name, m.role, m.created_at
+      `SELECT u.id AS user_id, u.email, m.display_name, m.role, m.created_at, m.status
          FROM memberships m JOIN users u ON u.id = m.user_id
         WHERE m.org_id = ? ORDER BY m.created_at`,
     )
@@ -492,6 +507,7 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
       display_name: string | null;
       role: Role;
       created_at: number;
+      status: string;
     }>();
   const { results: allEvents } = await db
     .prepare("SELECT user_id, run_id, kind, points, ts, shift FROM events WHERE org_id = ?")
@@ -578,6 +594,8 @@ export async function orgDetail(db: D1Database, a: Access, orgId: string) {
       email: p.email,
       displayName: p.display_name,
       role: p.role,
+      /** Invited, but the person (who already had an account) hasn't accepted yet. */
+      pending: p.status === "pending",
       monday: b?.status ?? "Not started",
       score: b?.score ?? 0,
       lastActive: b?.last ?? null,
@@ -697,10 +715,14 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
   }
   const problem = await seatProblem(db, orgId, fresh);
   if (problem) throw new Forbidden(problem);
-  const added: User[] = [];
+  // Someone who already has an account joins only with their consent: their membership waits ("pending") until they
+  // sign in through this invite's link or accept it in the portal. A brand-new address has nothing elsewhere to
+  // protect, so it starts active.
+  const added: (User & { membershipId: string; pending: boolean })[] = [];
   const already: string[] = [];
   for (const email of emails) {
-    const user = await findOrCreateUser(db, email);
+    const existed = await findUser(db, email);
+    const user = existed ?? (await findOrCreateUser(db, email));
     const exists = await db
       .prepare("SELECT id FROM memberships WHERE user_id = ? AND org_id = ? AND role = 'learner'")
       .bind(user.id, orgId)
@@ -709,20 +731,23 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
       already.push(email);
       continue;
     }
+    const membershipId = newId("m_");
+    const pending = !!existed;
     await db
       .prepare(
-        "INSERT INTO memberships (id, user_id, org_id, role, created_at) VALUES (?, ?, ?, 'learner', ?)",
+        "INSERT INTO memberships (id, user_id, org_id, role, created_at, status) VALUES (?, ?, ?, 'learner', ?, ?)",
       )
-      .bind(newId("m_"), user.id, orgId, now())
+      .bind(membershipId, user.id, orgId, now(), pending ? "pending" : "active")
       .run();
-    added.push(user);
+    added.push({ ...user, membershipId, pending });
   }
+  const active = added.filter((u) => !u.pending);
   // New people join the org's program straight away (the partner's default if the org hasn't set one), so their
   // schedule starts the day they're invited.
   const campaign =
     (await mainCampaign(db, orgId)) ?? (await writeProgram(db, orgId, await orgProgram(db, orgId)));
   if (campaign) {
-    for (const u of added) {
+    for (const u of active) {
       await db
         .prepare(
           "INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, invited_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -731,12 +756,76 @@ export async function addLearners(db: D1Database, a: Access, orgId: string, emai
         .run();
     }
   }
-  // Webhooks (learner.enrolled, feeds PSA billing counts). Loaded lazily: the API modules import this file.
-  if (added.length) {
+  // Webhooks (learner.enrolled, feeds PSA billing counts) for memberships that are active now; pending ones are
+  // announced when accepted (activateMembership). Loaded lazily: the API modules import this file.
+  if (active.length) {
     const { learnersEnrolled } = await import("@/server/api/events");
-    await learnersEnrolled(db, await getEnv(), orgId, added);
+    await learnersEnrolled(db, await getEnv(), orgId, active.map((u) => ({ id: u.id, email: u.email })));
   }
   return { added, already };
+}
+
+/**
+ * The person accepts a pending invite (by signing in through its link, or in the portal): the membership becomes
+ * active, their program clock starts, and learner.enrolled goes out. Only their own membership, only once.
+ */
+export async function activateMembership(db: D1Database, userId: string, membershipId: string): Promise<boolean> {
+  const m = await db
+    .prepare("SELECT id, org_id, role FROM memberships WHERE id = ? AND user_id = ? AND status = 'pending'")
+    .bind(membershipId, userId)
+    .first<{ id: string; org_id: string | null; role: string }>();
+  if (!m) return false;
+  const res = await db.prepare("UPDATE memberships SET status = 'active' WHERE id = ? AND status = 'pending'").bind(m.id).run();
+  if (!res.meta?.changes || !m.org_id) return !!res.meta?.changes;
+  const campaign = (await mainCampaign(db, m.org_id)) ?? (await writeProgram(db, m.org_id, await orgProgram(db, m.org_id)));
+  if (campaign)
+    await db
+      .prepare("INSERT OR IGNORE INTO assignments (id, org_id, campaign_id, user_id, invited_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(newId("as_"), m.org_id, campaign.id, userId, now(), now())
+      .run();
+  const who = await db.prepare("SELECT email FROM users WHERE id = ?").bind(userId).first<{ email: string }>();
+  const { learnersEnrolled } = await import("@/server/api/events");
+  await learnersEnrolled(db, await getEnv(), m.org_id, [{ id: userId, email: who?.email ?? "" }]);
+  return true;
+}
+
+/** A person's own learner memberships (active and pending), for "Your organizations". */
+export async function myOrgs(db: D1Database, userId: string) {
+  const { results } = await db
+    .prepare(
+      `SELECT m.id, m.org_id, m.status, m.created_at, o.name AS org_name, p.name AS partner_name
+         FROM memberships m JOIN orgs o ON o.id = m.org_id LEFT JOIN partners p ON p.id = o.partner_id
+        WHERE m.user_id = ? AND m.role = 'learner' ORDER BY m.created_at`,
+    )
+    .bind(userId)
+    .all<{ id: string; org_id: string; status: string; created_at: number; org_name: string; partner_name: string | null }>();
+  return results.map((r) => ({
+    membershipId: r.id,
+    orgId: r.org_id,
+    orgName: r.org_name,
+    partnerName: r.partner_name,
+    status: r.status === "pending" ? ("pending" as const) : ("active" as const),
+    since: r.created_at,
+  }));
+}
+
+/** Leave an org as a learner (or decline its invite). The decision log it already holds stays with that org. */
+export async function leaveOrg(db: D1Database, userId: string, membershipId: string) {
+  const m = await db
+    .prepare("SELECT id, org_id, status FROM memberships WHERE id = ? AND user_id = ? AND role = 'learner'")
+    .bind(membershipId, userId)
+    .first<{ id: string; org_id: string; status: string }>();
+  if (!m) throw new Forbidden("That membership isn't yours.");
+  await db.batch([
+    db.prepare("DELETE FROM memberships WHERE id = ?").bind(m.id),
+    db.prepare("DELETE FROM assignments WHERE org_id = ? AND user_id = ?").bind(m.org_id, userId),
+  ]);
+  if (m.status === "active") {
+    const who = await db.prepare("SELECT email FROM users WHERE id = ?").bind(userId).first<{ email: string }>();
+    const { learnerRemoved } = await import("@/server/api/events");
+    await learnerRemoved(db, await getEnv(), m.org_id, { id: userId, email: who?.email ?? null });
+  }
+  return { ok: true };
 }
 
 /** Saves an org's program on its main campaign (creating it if needed). */
@@ -945,6 +1034,8 @@ export type EventInput = {
   timing?: unknown;
   /** Sunday's sort: the answers, scored on the server. */
   sort?: unknown;
+  /** The org whose shift is being played. */
+  orgId?: string | null;
 };
 
 /** Shifts this person has finished (passed), in either the game or the click-through. */
@@ -1033,9 +1124,23 @@ function cleanTiming(
 }
 
 /** Scored on the server from the scenario content: the client only says which choice it made. */
+/**
+ * Which org an event is filed under: the one named by the client (the org whose shift is being played), which must be
+ * one of the person's own active learner memberships. Without one, only an unambiguous single membership will do.
+ */
+export function eventOrg(a: Access, requested: string | null | undefined): string {
+  const mine = a.memberships.filter((m) => m.role === "learner" && m.org_id).map((m) => m.org_id as string);
+  if (requested) {
+    if (!mine.includes(requested)) throw new Forbidden("Not a learner in that org");
+    return requested;
+  }
+  if (mine.length === 1) return mine[0];
+  if (!mine.length) throw new Forbidden("Not a learner in any org");
+  throw new Forbidden("Say which org this is for (orgId)");
+}
+
 export async function recordEvent(db: D1Database, a: Access, input: EventInput, owner = false) {
-  const orgId = homeOrg(a);
-  if (!orgId) throw new Forbidden("Not a learner in any org");
+  const orgId = eventOrg(a, input.orgId);
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.runId)) throw new Forbidden("Bad run id");
   const ts = now();
   const actor = {
