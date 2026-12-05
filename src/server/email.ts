@@ -1,8 +1,13 @@
 import type { Env } from "@/server/env";
+import { cleanName, quoteData } from "@/server/rules/text";
 
 export type SendResult = { sent: boolean; provider: "resend" | "log" };
 
-/** Magic-link email. Resend when RESEND_API_KEY is set; otherwise the link is only logged. */
+/**
+ * Magic-link email. Resend when RESEND_API_KEY is set; otherwise the link is only logged (locally).
+ * Org and brand names are typed by customers, so they never go in the subject. In the body they appear quoted,
+ * cleaned of links, email addresses and phone numbers, and capped (src/server/rules/text.ts).
+ */
 export async function sendMagicLink(
   env: Env,
   to: string,
@@ -11,20 +16,17 @@ export async function sendMagicLink(
   orgName?: string,
   brandName?: string | null,
 ): Promise<SendResult> {
-  // An MSP that set its brand sends invites under its own name; Dry Run Cyber stays as the platform.
-  const subject =
-    purpose === "invite"
-      ? brandName
-        ? `${brandName}: your security training is ready`
-        : `You're invited to Dry Run Cyber${orgName ? ` by ${orgName}` : ""}`
-      : "Your Dry Run Cyber sign-in link";
+  const org = quoteData(orgName, 60, "");
+  const brand = cleanName(brandName, 40);
+  const subject = purpose === "invite" ? "Your Dry Run Cyber security training is ready" : "Your Dry Run Cyber sign-in link";
   const lead =
     purpose === "invite"
-      ? brandName
-        ? `${brandName} has set up security training for ${orgName ?? "your team"}. You play it as a first-person night shift: real calls, real consequences, about twenty minutes.`
-        : `${orgName ?? "Your team"} has set you up with Dry Run Cyber, security awareness training you play as a first-person night shift.`
+      ? brand
+        ? `Your IT provider (shown in your portal as ${quoteData(brand, 40)}) has set up security training${org ? ` for ${org}` : " for your team"} on Dry Run Cyber. You play it as a first-person night shift: real calls, real consequences, about twenty minutes.`
+        : `You've been invited to Dry Run Cyber${org ? ` by the workspace ${org}` : ""}: security awareness training you play as a first-person night shift. If you weren't expecting this, you can ignore it: nothing happens unless you open the link.`
       : "Here's your link to sign in to Dry Run Cyber.";
-  const from = purpose === "invite" && brandName ? `${brandName.replace(/[<>",]/g, "")} via Dry Run Cyber <hello@dryruncyber.com>` : "Dry Run Cyber <hello@dryruncyber.com>";
+  // An MSP that set its brand sends invites under its own (cleaned) name; Dry Run Cyber stays as the platform.
+  const from = purpose === "invite" && brand ? `${brand.replace(/[<>",;:()@]/g, "")} via Dry Run Cyber <hello@dryruncyber.com>` : "Dry Run Cyber <hello@dryruncyber.com>";
   return sendLinkEmail(env, to, link, { subject, lead, button: purpose === "invite" ? "Start your shift" : "Sign in", from });
 }
 
