@@ -66,14 +66,21 @@ const DAY = 86_400_000;
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
 
 /** A customer-entered value, made safe to show as a plain value: one line, no hidden characters, capped. */
-export function clean(value: unknown, max = 120): string {
+function plain(value: unknown, max: number): string {
   const s = String(value ?? "").replace(INVISIBLE, " ").replace(/\s+/g, " ").trim();
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
+/** A customer-entered value, made safe to show as a plain value: one line, no hidden characters, capped, and with the
+ *  characters that make links, images and HTML escaped, so a learner-entered name can't turn into a clickable link or
+ *  markup when the assistant renders its answer as Markdown. Ordinary punctuation stays readable. */
+export function clean(value: unknown, max = 120): string {
+  return plain(value, max).replace(/([\\`[\]<>])/g, "\\$1");
+}
+
 /** The same, for Markdown we hand back to paste somewhere: no links, emphasis, headings or HTML from the data. */
 export function md(value: unknown, max = 120): string {
-  return clean(value, max).replace(/([\\`*_{}[\]()<>#+!|~])/g, "\\$1");
+  return plain(value, max).replace(/([\\`*_{}[\]()<>#+!|~])/g, "\\$1");
 }
 
 /* ------------------------------------------------------------------ arguments and cursors */

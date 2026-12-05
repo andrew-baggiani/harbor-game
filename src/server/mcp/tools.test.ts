@@ -310,6 +310,9 @@ test("clean and md neutralise customer-entered text", () => {
   assert.equal(clean("a\u202eb\u200b\nc\td"), "a b c d");
   assert.equal(clean("x".repeat(200), 10).length, 10);
   assert.equal(md("[x](y) *b* <i>"), "\\[x\\]\\(y\\) \\*b\\* \\<i\\>");
+  // Plain summaries keep ordinary punctuation but can't form a link or a tag.
+  assert.equal(clean("[Sam](https://evil.example) <b>"), "\\[Sam\\](https://evil.example) \\<b\\>");
+  assert.equal(clean("O'Neil (Finance)"), "O'Neil (Finance)");
 });
 
 test("topics group the scenario skills an MSP asks about", () => {
