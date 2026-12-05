@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { blip } from "@/game/audio";
 import { detailBoxes, floorMood, walker, OFFICE_Y } from "@/game/layout";
+import { playbook } from "@/game/playbook";
+import { drawMonitorSticker, drawPlaybookPoster } from "@/game/playbookArt";
 
 /**
  * Floor 14 set dressing, drawn in code on top of the modeled and baked floor. Shared by Monday and every
@@ -227,7 +229,9 @@ function drawWhiteboard(g: CanvasRenderingContext2D, slips: number) {
   g.fillText("don't bite", 1000, 300);
   g.fillStyle = "#555";
   g.font = `22px ${HAND}`;
-  g.fillText("IT is ext 4100. Not the number in the email.", 36, 390);
+  // The company's own helpdesk number when its playbook has one (src/game/playbook.ts), read when the floor loads.
+  const desk = playbook().helpdeskPhone;
+  g.fillText(desk ? `IT is ${desk.length > 22 ? desk.slice(0, 22) : desk}. Not the number in the email.` : "IT is ext 4100. Not the number in the email.", 36, 390);
   g.fillText("- J.", 980, 390);
   // tray shadow
   g.fillStyle = "rgba(0,0,0,0.08)";
@@ -767,6 +771,38 @@ function Walls() {
   );
 }
 
+/* ------------------------------------------------------------------ the company's playbook on the walls */
+
+/**
+ * "Your playbook" props: the helpdesk sticker on your monitor, and the same poster by the elevators and in the
+ * kitchen. Textures are drawn once, when the floor mounts, from the playbook loaded before the shift started
+ * (src/site/PlaybookGate.tsx). The meshes are always there, filled or generic, with the same material settings as the
+ * floor's other printed signs, so a playbook adds no shader and the world warm-up compiles them with everything else.
+ */
+function PlaybookProps() {
+  const pb = playbook();
+  const sticker = useMemo(() => canvasTexture(440, 200, (g) => drawMonitorSticker(g, pb)), [pb]);
+  const poster = useMemo(() => canvasTexture(600, 840, (g) => drawPlaybookPoster(g, pb)), [pb]);
+  return (
+    <group>
+      {/* on the bezel of your monitor, bottom left as you sit (the password sticky is bottom right) */}
+      <mesh geometry={PLANE} position={[-5.585, 51.553, -1.583]} rotation={[0, Math.PI, 0]} scale={[0.11, 0.05, 1]}>
+        <meshStandardMaterial map={sticker} roughness={0.6} />
+      </mesh>
+      {/* north wall, left of the floor directory, facing the elevators */}
+      <B p={[-1.32, 52.05, -16.587]} s={[0.54, 0.74, 0.02]} c="#0d0f12" r={0.4} />
+      <mesh geometry={PLANE} position={[-1.32, 52.05, -16.574]} scale={[0.5, 0.7, 1]}>
+        <meshStandardMaterial map={poster} roughness={0.5} emissive="#ffffff" emissiveMap={poster} emissiveIntensity={0.2} />
+      </mesh>
+      {/* kitchen, east wall between the dish rack and the fridge */}
+      <B p={[9.962, 52.3, -12.62]} s={[0.02, 0.66, 0.48]} c="#0d0f12" r={0.4} />
+      <mesh geometry={PLANE} position={[9.949, 52.3, -12.62]} rotation={[0, -Math.PI / 2, 0]} scale={[0.44, 0.62, 1]}>
+        <meshStandardMaterial map={poster} roughness={0.5} emissive="#ffffff" emissiveMap={poster} emissiveIntensity={0.2} />
+      </mesh>
+    </group>
+  );
+}
+
 /* ------------------------------------------------------------------ pass 3: floor furniture */
 
 const FURNITURE = [
@@ -1239,6 +1275,7 @@ export function FloorDetail() {
       <Desks />
       <DeskFan x={d08Fan.x} z={d08Fan.z} />
       <Walls />
+      <PlaybookProps />
       <Rug />
       <Sofa />
       <CoffeeTable />

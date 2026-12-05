@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PlaybookNote } from "@/game/PlaybookNote";
 import { AppScreen } from "@/game/apps/AppScreen";
 import { sayLine, sayLineNext, stopVoices, unlockAudio } from "@/game/audio";
 import type { Course, Step, StepChoice } from "@/game/course/steps";
@@ -154,6 +155,7 @@ export function Decision({ step, n, total, onDone }: { step: Step; n: number; to
               <div className="mt-5">
                 <Verdict score={picked.score} />
                 <p className="mt-3 leading-relaxed text-[#e8e2d4]">{picked.debrief}</p>
+                <PlaybookNote scenarioId={step.id} className="mt-3" />
                 {picked.score < 100 && best.id !== picked.id && (
                   <div className="mt-4 rounded-xl border border-[#2c6b4c] bg-[#0d1f18] p-4">
                     <p className="font-game text-xs tracking-[0.16em] text-[#8fe0b4]">THE SAFER MOVE</p>

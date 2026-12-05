@@ -867,6 +867,7 @@ function takeCar(index: number) {
   world.barkT = 4.5;
   caption.who = "Narrator";
   caption.text = "Company car. Hold the up arrow to drive. Left and right steer. It won't slide off the dock.";
+  caption.note = "";
   caption.t = 5;
   useHarbor.getState().setBark({ who: "Narrator", text: caption.text });
   blip(160);

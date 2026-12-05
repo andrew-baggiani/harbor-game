@@ -1,4 +1,6 @@
 import { voiceFor, type VoiceKind } from "@/game/story";
+import { mondayChoiceLine } from "@/content/playbook";
+import { playbook } from "@/game/playbook";
 
 let ctx: AudioContext | null = null;
 let engine: { sub: OscillatorNode; tone: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
@@ -343,7 +345,9 @@ function start(id: string, rank: LineRank, thenId?: string) {
   unlockAudio();
   caption.who = extra?.who ?? speaker[id] ?? (id.startsWith("debrief-") ? "Narrator · debrief" : "Harbor");
   caption.text = line.text;
-  caption.t = Math.min(16, 5 + line.text.length / 18);
+  // A debrief can carry the company's own procedure underneath (src/content/playbook.ts): shown, not spoken.
+  caption.note = id.startsWith("debrief-") ? mondayChoiceLine(playbook(), id.slice("debrief-".length)) : "";
+  caption.t = Math.min(16, 5 + (line.text.length + caption.note.length * 0.8) / 18);
   const audio = context();
   if (!audio) {
     speak(line, gen);
@@ -429,7 +433,7 @@ function speak(line: { text: string; kind: VoiceKind }, gen: number) {
   run();
 }
 
-export const caption = { who: "", text: "", t: 0 };
+export const caption = { who: "", text: "", t: 0, note: "" };
 
 const speaker: Record<string, string> = {
   brief: "Narrator",

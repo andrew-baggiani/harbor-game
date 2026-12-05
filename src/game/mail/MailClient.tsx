@@ -11,6 +11,8 @@ import {
   type MailResult,
   type Message,
 } from "@/game/mail/mailLogic";
+import { reportControl } from "@/content/playbook";
+import { playbook } from "@/game/playbook";
 
 // Inbox version of the Monday mail beat.
 // The player investigates instead of picking from a menu:
@@ -52,6 +54,9 @@ export function MailClient({ content, variant, onDone, showSummary = true, embed
   const [, force] = useState(0);
 
   const open = messages.find((m) => m.id === openId) ?? null;
+  // The report control follows the company's own method (its playbook): the Report button, forwarding to its security
+  // address, or calling its helpdesk. Same action, same scoring: only the words change.
+  const reportAs = useMemo(() => reportControl(playbook(), content.report_label), [content.report_label]);
 
   useEffect(() => {
     if (!toast) return;
@@ -89,7 +94,7 @@ export function MailClient({ content, variant, onDone, showSummary = true, embed
     if (open.kind === "phish") {
       tracker.current.reportedPhish = true;
       setGone((g) => new Set(g).add(open.id));
-      setToast("Reported to Security. Everyone who got this mail is now warned.");
+      setToast(reportAs.done);
       window.setTimeout(end, 1400);
     } else {
       tracker.current.reportedLegit.add(open.id);
@@ -168,8 +173,9 @@ export function MailClient({ content, variant, onDone, showSummary = true, embed
           >
             Delete
           </Tool>
-          <Tool disabled={!open} onClick={report} accent>
-            ⚑ {content.report_label}
+          <Tool disabled={!open} onClick={report} accent title={reportAs.title} testId="mail-report">
+            {reportAs.label === content.report_label || /^Report/.test(reportAs.label) ? "⚑" : "↪"}{" "}
+            <span className="inline-block max-w-[16rem] truncate align-bottom">{reportAs.label}</span>
           </Tool>
           <span className="mx-1 h-6 w-px bg-black/10" />
           <Tool onClick={() => setMarking((v) => !v)} active={marking}>
@@ -348,18 +354,24 @@ function Tool({
   disabled,
   accent,
   active,
+  title,
+  testId,
 }: {
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
   accent?: boolean;
   active?: boolean;
+  title?: string;
+  testId?: string;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
+      title={title}
+      data-testid={testId}
       className={`min-h-9 rounded px-3 text-sm disabled:opacity-35 ${
         accent
           ? "bg-[#b3261e] text-white"

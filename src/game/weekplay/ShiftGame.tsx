@@ -84,6 +84,9 @@ import { falloutLine, promptLine } from "@/content/week/voices";
 import { runOrder } from "@/game/runOrder";
 import { blip, sayLine, sayLineNext, stopVoices, unlockAudio } from "@/game/audio";
 import { isMusicOn, playSfx, setBed, setBedFor, toggleMusic, warmSounds } from "@/game/sound";
+import { helpdeskShort, scenarioLine } from "@/content/playbook";
+import { playbook } from "@/game/playbook";
+import { PlaybookNote, PlaybookRecap } from "@/game/PlaybookNote";
 
 type Phase = "intro" | "play" | "panel" | "wrap" | "debrief" | "check" | "result";
 type Tone = "good" | "bad" | "note";
@@ -356,7 +359,7 @@ export function ShiftGame({
             ? "Thanks for calling it in. We're resetting your password and checking your laptop now. That's exactly the call we want."
             : "Nothing odd on our end right now. Thanks for checking in; call any time something feels off.";
       setCallNote(line);
-      if (via === "hotline") pushBark("IT Service Desk · ext 4100", line, "good");
+      if (via === "hotline") pushBark(helpdeskShort(playbook()) || "IT Service Desk · ext 4100", line, "good");
     },
     [world, shift.id, stage, pushBark],
   );
@@ -618,6 +621,12 @@ export function ShiftGame({
     const steps: FalloutStep[] = beat.timeline?.[choice.id] ?? [];
     if (choice.ok) pushBark(beat.scenario.prompt.who, choice.debrief, false);
     else if (!steps.length) pushBark(beat.scenario.prompt.who, choice.debrief, true);
+    {
+      // The company's own procedure for this decision (its playbook), a beat after the feedback. Wording only.
+      const pb = playbook();
+      const own = scenarioLine(pb, id);
+      if (own) timers.current.push(window.setTimeout(() => pushBark(pb.companyName ? `At ${pb.companyName}` : "At your company", own, "good"), 1600));
+    }
     steps.forEach((step, i) => {
       timers.current.push(
         window.setTimeout(() => {
@@ -961,7 +970,12 @@ export function ShiftGame({
               className="rounded-full border border-[#7fd6a8]/50 px-3 py-1 text-xs text-[#bfeed4] hover:bg-[#7fd6a8]/10"
               title="Call the IT service desk about anything that seems off, your own mistakes included"
             >
-              Call IT · 4100
+              {(() => {
+                // The company's helpdesk when its playbook names one; the floor's own extension otherwise.
+                const pb = playbook();
+                const who = pb.helpdeskName ? (pb.helpdeskName.length > 22 ? `${pb.helpdeskName.slice(0, 21)}…` : pb.helpdeskName) : "IT";
+                return `Call ${who} · ${pb.helpdeskPhone || (pb.helpdeskName ? "" : "4100")}`.replace(/ · $/, "");
+              })()}
             </button>
           )}
           <button
@@ -1475,6 +1489,7 @@ function Debrief({
                 </ul>
               )}
               {c && <p className="mt-2 text-[15px] text-[#d8d2c4]">{c.debrief}</p>}
+              {c && <PlaybookNote scenarioId={b.scenario.id} className="mt-2" />}
               {c && !c.ok && right && (
                 <p className="mt-1 text-sm text-[#8fe0b4]">
                   Next time: {right.label.toLowerCase()}.
@@ -1484,6 +1499,7 @@ function Debrief({
           );
         })}
       </ol>
+      <PlaybookRecap className="mt-6" />
       <WeekStory world={world} stage={stage} day={shift.id} />
       <p className="mt-5 text-sm text-[#a8a59c]">
         On the decisions: {minutes(time.onTask)}. Exploring: {minutes(time.exploring)}. Exploring is

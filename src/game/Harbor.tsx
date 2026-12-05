@@ -1,4 +1,5 @@
 import { saveMonday, startMondaySaves } from "@/game/mondaySave";
+import { PlaybookRecap } from "@/game/PlaybookNote";
 import { ChangeCharacter } from "@/game/PlayerPicker";
 import { watchAway } from "@/game/save";
 import { walker } from "@/game/layout";
@@ -439,7 +440,7 @@ function Hud({
   const driving = useHarbor((s) => s.driving);
   const coarse = useCoarse();
   const [speed, setSpeed] = useState(0);
-  const [spoken, setSpoken] = useState({ who: "", text: "" });
+  const [spoken, setSpoken] = useState({ who: "", text: "", note: "" });
   const [pick, setPick] = useState(0);
   useEffect(() => {
     void checkLearner();
@@ -454,7 +455,8 @@ function Hud({
       // Same caption: hand React the same object, so the whole HUD doesn't re-render eight times a second.
       const who = caption.t > 0 ? caption.who : "";
       const text = caption.t > 0 ? caption.text : "";
-      setSpoken((prev) => (prev.who === who && prev.text === text ? prev : { who, text }));
+      const note = caption.t > 0 ? caption.note : "";
+      setSpoken((prev) => (prev.who === who && prev.text === text && prev.note === note ? prev : { who, text, note }));
     }, 120);
     return () => window.clearInterval(id);
   }, []);
@@ -614,6 +616,11 @@ function Hud({
           <div className="mt-4 max-w-md border-l-2 border-[#c4a574] bg-[#0c0d0f]/80 px-3.5 py-2.5 backdrop-blur-sm">
             <p className="font-game text-[11px] tracking-[0.2em] text-[#c4a574] uppercase">{spoken.who}</p>
             <p className="mt-1 text-sm leading-snug text-[#f4f0e6]">{spoken.text}</p>
+            {spoken.note ? (
+              <p data-playbook-note className="mt-2 border-t border-white/10 pt-2 text-sm leading-snug text-[#f0d29a]">
+                {spoken.note}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -843,6 +850,7 @@ function Hud({
                   </ul>
                 </div>
               )}
+              <PlaybookRecap className="mt-6" />
               <SharpEye />
               <OrgBoard />
               <div className="mt-7 flex flex-wrap items-start gap-3 border-t border-white/10 pt-5">

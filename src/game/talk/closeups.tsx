@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { playbook } from "@/game/playbook";
 
 /**
  * Close-ups for the 👁 options in Monday's conversations. Picking "Look at his lanyard" pulls up the thing
@@ -367,6 +368,13 @@ function ShieldTray() {
   );
 }
 
+function badgeHelpRow(): [string, string] {
+  const pb = playbook();
+  if (!pb.helpdeskName && !pb.helpdeskPhone) return ["IT help desk", "ext 4100"];
+  const name = (pb.helpdeskName || "IT helpdesk").slice(0, 24);
+  return [name, (pb.helpdeskPhone || pb.helpdeskEmail || "").slice(0, 20)];
+}
+
 function BadgeBack() {
   return (
     <Frame bg="#2a2d33">
@@ -381,7 +389,8 @@ function BadgeBack() {
       </text>
       <line x1="204" y1="206" x2="436" y2="206" stroke="#d9d4c7" />
       {[
-        ["IT help desk", "ext 4100"],
+        // The phone card on the badge: the company's own helpdesk first when its playbook names one.
+        badgeHelpRow(),
         ["Security desk", "ext 4000"],
         ["Facilities", "ext 4200"],
       ].map(([k, v], i) => (

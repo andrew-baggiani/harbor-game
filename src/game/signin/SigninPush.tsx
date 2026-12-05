@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { helpdeskShort } from "@/content/playbook";
+import { playbook } from "@/game/playbook";
 import { blip } from "@/game/audio";
 import type { Fallout } from "@/game/fallout";
 
@@ -159,7 +161,11 @@ export function SigninPush({ content, fallout, onDone }: Props) {
               className="mt-6 min-h-12 w-full rounded-xl bg-[#b3261e] text-sm"
               onClick={() => setStage("reported")}
             >
-              {content.after_deny.report_label}
+              {(() => {
+                // The company's helpdesk when its playbook names one. Same button, same choice.
+                const desk = helpdeskShort(playbook());
+                return desk ? `Report it to ${desk}` : content.after_deny.report_label;
+              })()}
             </button>
             <button type="button" className="mt-3 w-full text-xs text-white/50" onClick={() => finish("signin-ignore")}>
               {content.after_deny.skip_label}
