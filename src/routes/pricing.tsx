@@ -27,9 +27,11 @@ const PLANS = [
   {
     name: "Teams",
     who: "For owners, HR and IT training their own company",
-    price: "$1.99",
+    price: "$1.49",
+    was: "$1.99",
+    badge: "Founding price, locked for 2 years",
     unit: "per learner, per month, billed yearly. Less per learner from 50 people",
-    note: "Founding price for teams that start now: from $1.49, locked for 2 years",
+    note: null,
     points: [
       "Every shift, plus a new one each month",
       "Training record per person, mapped to NIST, CIS, HIPAA and CMMC",
@@ -43,6 +45,8 @@ const PLANS = [
     who: "For MSPs training their clients",
     price: "$1.25",
     unit: "per active learner, per month, billed monthly to you",
+    was: null,
+    badge: null,
     note: "25 free seats for your own team (NFR)",
     points: [
       "One portal for every client, with completion at a glance",
@@ -57,6 +61,8 @@ const PLANS = [
     who: "For larger companies and anyone paying by invoice",
     price: "Let's talk",
     unit: "volume pricing, invoice or purchase order",
+    was: null,
+    badge: null,
     note: null,
     points: [
       "Everything in Teams",
@@ -200,39 +206,28 @@ function TeamCalc() {
             </div>
           ) : (
             <div>
-              <p className="text-[14px] text-site-dim">
-                Founding price, {tier.from}–{tier.to} tier, locked for 2 years
+              <p className="hud inline-flex items-center gap-2 text-[12.5px] tracking-[0.14em] text-[#d9bd8c]">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#d9bd8c]" />
+                Founding price, locked for 2 years
               </p>
-              <p className="display mt-1 text-[44px] !leading-none tabular-nums text-site-mint sm:text-[52px]">
-                {usd(Math.round(shownFounding))}
+              <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="display text-[44px] !leading-none tabular-nums sm:text-[56px]">
+                  {usd(Math.round(shownFounding))}
+                </span>
+                <span className="text-[22px] font-semibold tabular-nums text-site-dim line-through decoration-site-dim decoration-2">
+                  <span className="sr-only">was </span>
+                  {usd(Math.round(shownList))}
+                </span>
               </p>
               <p className="mt-2 text-site-mist">
-                a year, {usd(tier.founding, true)} per person a month ·{" "}
-                <span className="line-through decoration-site-dim">
-                  {usd(Math.round(shownList))}
-                </span>{" "}
-                at list
+                a year for {n} people, {usd(tier.founding, true)} per person a month
               </p>
-              <div className="mt-6 space-y-2.5" aria-hidden="true">
-                <div className="flex items-center gap-3 text-[13px] text-site-dim">
-                  <span className="w-16 shrink-0">List</span>
-                  <span className="h-2.5 flex-1 rounded-full bg-white/[0.06]">
-                    <span className="block h-full w-full rounded-full bg-white/20" />
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-[13px] text-site-dim">
-                  <span className="w-16 shrink-0">Founding</span>
-                  <span className="h-2.5 flex-1 rounded-full bg-white/[0.06]">
-                    <span
-                      className="block h-full rounded-full bg-site-mint shadow-[0_0_16px_rgba(25,245,165,.45)] transition-[width] duration-500"
-                      style={{ width: `${(tier.founding / tier.list) * 100}%` }}
-                    />
-                  </span>
-                </div>
-              </div>
+              <p className="mt-4 inline-flex rounded-full bg-site-mint/10 px-3 py-1 text-[14px] font-semibold tabular-nums text-site-mint ring-1 ring-site-mint/25">
+                You save {usd(Math.round(shownList - shownFounding))} a year
+              </p>
               {tier.from > TEAM_TIERS[0].from ? (
-                <p className="mt-3 inline-flex rounded-full bg-site-mint/10 px-3 py-1 text-[13.5px] font-semibold text-site-mint ring-1 ring-site-mint/25">
-                  Volume rate saves {usd(Math.round(base - list))} a year at list
+                <p className="mt-2 text-[14px] text-site-dim">
+                  The volume rate alone saves {usd(Math.round(base - list))} a year at list
                 </p>
               ) : null}
             </div>
@@ -301,12 +296,24 @@ function Pricing() {
                 ) : null}
                 <h2 className="text-xl font-semibold">{p.name}</h2>
                 <p className="mt-1 text-[15px] text-site-dim">{p.who}</p>
-                <p className="mt-7">
+                {p.badge ? (
+                  <p className="hud mt-6 inline-flex w-fit items-center gap-2 rounded-full bg-[#c4a574]/10 px-3 py-1 text-[12.5px] tracking-[0.14em] text-[#d9bd8c] ring-1 ring-[#c4a574]/35">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#d9bd8c]" />
+                    {p.badge}
+                  </p>
+                ) : null}
+                <p className={`flex items-baseline gap-3 ${p.badge ? "mt-3" : "mt-7"}`}>
                   <span
                     className={`display leading-none ${/\d/.test(p.price) ? "text-[56px] lg:text-[64px]" : "text-[44px] lg:text-[48px]"}`}
                   >
                     {p.price}
                   </span>
+                  {p.was ? (
+                    <span className="text-[22px] font-semibold text-site-dim line-through decoration-site-dim decoration-2">
+                      <span className="sr-only">was </span>
+                      {p.was}
+                    </span>
+                  ) : null}
                 </p>
                 <p className="mt-3 text-[15px] text-site-mist">{p.unit}</p>
                 {p.note ? (
@@ -387,12 +394,12 @@ function Receipt() {
             <dd className="line-through decoration-[#9a9282]">$1.99</dd>
           </div>
           <div className="receipt-big">
-            <dt>Founding, from</dt>
+            <dt>Founding</dt>
             <dd>$1.49</dd>
           </div>
         </dl>
         <p className="mt-3 text-center text-[12.5px] text-[#6b6455]">
-          Locked for 2 years · Minimum 5 learners
+          Locked for 2 years. Less from 50 people.
         </p>
       </div>
     </figure>
