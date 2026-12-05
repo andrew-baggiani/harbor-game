@@ -643,6 +643,28 @@ export function HarborWorld() {
       const opts = scene === f14Baked.scene ? { exposure: F14_EXPOSURE } : {};
       bakedReady.push(applyBakedLighting(scene, MODEL_BASE, opts).catch(() => undefined));
     }
+    // The tower's lit-window cells came in a flat cool grey (#b0bcc6 glow), which read as blank grey slabs above the
+    // canopy in the end shot. Warm, dimmer office light reads as lit windows at night. Same material type: no recompile.
+    const warmWindow = new Map<THREE.Material, THREE.Material>();
+    for (const root of [...baked, block.scene, shaft.scene]) {
+      root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+        let tower = false;
+        for (let o: THREE.Object3D | null = mesh; o; o = o.parent) if (o.name.startsWith("Harbor_Tower")) tower = true;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (!tower || !mat.emissive || mat.emissive.getHex() !== 0xb0bcc6) return;
+        let warm = warmWindow.get(mat) as THREE.MeshStandardMaterial | undefined;
+        if (!warm) {
+          warm = mat.clone();
+          warm.color.set("#3a3126");
+          warm.emissive.set("#e8c48a");
+          warm.emissiveIntensity = 0.3;
+          warmWindow.set(mat, warm);
+        }
+        mesh.material = warm;
+      });
+    }
     const cabRoot = byName(cab.scene, "Elevator_Cab");
     const cabShell = byName(cabBaked.scene, "Elevator_Cab_Shell_Baked");
     if (cabRoot && cabShell) cabRoot.add(cabShell);

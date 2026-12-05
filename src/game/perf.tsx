@@ -94,7 +94,7 @@ export const debugOn = () => typeof window !== "undefined" && new URLSearchParam
 
 /** Drives rendering for a frameloop="demand" canvas, and adapts quality to what the machine can do. */
 export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
-  const { invalidate, setDpr, gl, scene } = useThree();
+  const { invalidate, setDpr, gl, scene, camera } = useThree();
   const level = usePerf((s) => s.level);
   const frames = useRef(0);
   const debug = useRef(debugOn());
@@ -156,6 +156,20 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
           return `${(p as unknown as { name: string }).name}#${(h >>> 0).toString(36)}`;
         }),
       lights: () => visibleLights(scene),
+      // What's under a screen point (normalised -1..1): nearest visible meshes, for tracking down stray geometry.
+      pick: (nx: number, ny: number) => {
+        const rc = new THREE.Raycaster();
+        rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        return rc
+          .intersectObjects(scene.children, true)
+          .filter((h) => (h.object as THREE.Mesh).isMesh && h.object.visible)
+          .slice(0, 4)
+          .map((h) => {
+            const path: string[] = [];
+            for (let o: THREE.Object3D | null = h.object; o && path.length < 5; o = o.parent) path.push(o.name || o.type);
+            return `${path.join(" < ")} @${h.distance.toFixed(1)}m [${h.point.toArray().map((v) => v.toFixed(1)).join(",")}]`;
+          });
+      },
       // Debugging looks: meshes whose name (or parent's) matches, with their material settings; and hide/show them.
       find: (re: string) => {
         const rx = new RegExp(re);
