@@ -5,6 +5,7 @@ import type { OrgTab } from "@/portal/Org";
 import { ProgramEditor } from "@/portal/ProgramEditor";
 import { DEFAULT_PROGRAM, type Program } from "@/content/week/program";
 import { BillingCard } from "@/portal/Billing";
+import { IntegrationsPanel } from "@/portal/Integrations";
 import { TRACK_LIST } from "@/game/week";
 import {
   Arrow,
@@ -42,7 +43,7 @@ import {
   type Tone,
 } from "@/portal/ui";
 
-export type PartnerSection = "overview" | "clients" | "evidence" | "program" | "settings";
+export type PartnerSection = "overview" | "clients" | "evidence" | "program" | "settings" | "integrations";
 
 type Props = {
   partnerId: string;
@@ -63,6 +64,7 @@ export function PartnerHome(props: Props) {
       {props.section === "evidence" ? <Evidence {...props} /> : null}
       {props.section === "program" ? <DefaultProgram partnerId={props.partnerId} /> : null}
       {props.section === "settings" ? <PartnerSettings partnerId={props.partnerId} /> : null}
+      {props.section === "integrations" ? <PartnerIntegrations partnerId={props.partnerId} /> : null}
       <AddClient open={adding} onClose={() => setAdding(false)} partnerId={props.partnerId} onCreated={(id) => { props.reload(); props.openOrg(id); }} />
     </>
   );
@@ -675,6 +677,26 @@ function PartnerSettings({ partnerId }: { partnerId: string }) {
       <PageHead title="Brand and billing" lede="How your clients see you, and how you pay for their seats." />
       <BrandCard partnerId={partnerId} />
       <BillingCard partnerId={partnerId} />
+    </div>
+  );
+}
+
+/** API keys and webhooks: the base the PSA, documentation and MCP integrations build on. */
+function PartnerIntegrations({ partnerId }: { partnerId: string }) {
+  return (
+    <div className="space-y-6">
+      <PageHead
+        title="API & webhooks"
+        lede={
+          <>
+            Read your clients' training status, usage and evidence from your own tools, and get told when something changes.{" "}
+            <a href="/developers" target="_blank" rel="noreferrer" className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60">
+              Developer docs
+            </a>
+          </>
+        }
+      />
+      <IntegrationsPanel scope={{ partnerId }} />
     </div>
   );
 }

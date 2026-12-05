@@ -1,6 +1,7 @@
 // One organization: people, leaderboard, training plan, settings.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BillingCard } from "@/portal/Billing";
+import { IntegrationsPanel } from "@/portal/Integrations";
 import { ProgramEditor } from "@/portal/ProgramEditor";
 import { PACES, programDone } from "@/content/week/program";
 import { AGENTS_ENTRY, AI_ENTRY, TRACK_LIST, WEEK } from "@/game/week";
@@ -883,6 +884,19 @@ function Settings({ orgId, d, onDone }: { orgId: string; d: OrgDetail; onDone: (
         </dl>
       </Panel>
       {d.org.partnerId ? null : <BillingCard orgId={orgId} />}
+      {/* Direct customers get their own API access; an MSP's clients are covered by the MSP's keys. */}
+      {d.org.partnerId ? null : (
+        <div id="integrations" className="space-y-3 pt-4">
+          <h2 className="text-xl font-bold">API & webhooks</h2>
+          <p className="text-[15px] text-site-mist">
+            Read your training status and evidence from your own tools, and get told when something changes.{" "}
+            <a href="/developers" target="_blank" rel="noreferrer" className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60">
+              Developer docs
+            </a>
+          </p>
+          <IntegrationsPanel scope={{ orgId }} />
+        </div>
+      )}
     </div>
   );
 }

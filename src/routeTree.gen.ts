@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as CoverageRouteImport } from './routes/coverage'
+import { Route as DevelopersRouteImport } from './routes/developers'
 import { Route as DrillsRouteImport } from './routes/drills'
 import { Route as EvidenceRouteImport } from './routes/evidence'
 import { Route as GlossaryRouteImport } from './routes/glossary'
@@ -46,6 +47,7 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiEvidenceRouteImport } from './routes/api/evidence'
 import { Route as ApiExportRouteImport } from './routes/api/export'
+import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
 import { Route as ApiLeaderboardRouteImport } from './routes/api/leaderboard'
 import { Route as ApiLeadsRouteImport } from './routes/api/leads'
 import { Route as ApiMeRouteImport } from './routes/api/me'
@@ -72,6 +74,7 @@ import { Route as ApiAuthRequestRouteImport } from './routes/api/auth.request'
 import { Route as ApiAuthSignoutRouteImport } from './routes/api/auth.signout'
 import { Route as ApiAuthVerifyRouteImport } from './routes/api/auth.verify'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe.webhook'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiAuthOauthCallbackRouteImport } from './routes/api/auth.oauth.callback'
 import { Route as ApiAuthOauthStartRouteImport } from './routes/api/auth.oauth.start'
 
@@ -88,6 +91,11 @@ const CardRoute = CardRouteImport.update({
 const CoverageRoute = CoverageRouteImport.update({
   id: '/coverage',
   path: '/coverage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevelopersRoute = DevelopersRouteImport.update({
+  id: '/developers',
+  path: '/developers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DrillsRoute = DrillsRouteImport.update({
@@ -260,6 +268,11 @@ const ApiExportRoute = ApiExportRouteImport.update({
   path: '/api/export',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiIntegrationsRoute = ApiIntegrationsRouteImport.update({
+  id: '/api/integrations',
+  path: '/api/integrations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLeaderboardRoute = ApiLeaderboardRouteImport.update({
   id: '/api/leaderboard',
   path: '/api/leaderboard',
@@ -390,6 +403,11 @@ const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   path: '/api/stripe/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthOauthCallbackRoute = ApiAuthOauthCallbackRouteImport.update({
   id: '/api/auth/oauth/callback',
   path: '/api/auth/oauth/callback',
@@ -405,6 +423,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/card': typeof CardRoute
   '/coverage': typeof CoverageRoute
+  '/developers': typeof DevelopersRoute
   '/drills': typeof DrillsRouteWithChildren
   '/evidence': typeof EvidenceRoute
   '/glossary': typeof GlossaryRoute
@@ -438,6 +457,7 @@ export interface FileRoutesByFullPath {
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
+  '/api/integrations': typeof ApiIntegrationsRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
@@ -465,6 +485,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
   '/api/auth/oauth/start': typeof ApiAuthOauthStartRoute
 }
@@ -472,6 +493,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/card': typeof CardRoute
   '/coverage': typeof CoverageRoute
+  '/developers': typeof DevelopersRoute
   '/evidence': typeof EvidenceRoute
   '/glossary': typeof GlossaryRoute
   '/leads': typeof LeadsRoute
@@ -503,6 +525,7 @@ export interface FileRoutesByTo {
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
+  '/api/integrations': typeof ApiIntegrationsRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
@@ -530,6 +553,7 @@ export interface FileRoutesByTo {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
   '/api/auth/oauth/start': typeof ApiAuthOauthStartRoute
 }
@@ -538,6 +562,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/card': typeof CardRoute
   '/coverage': typeof CoverageRoute
+  '/developers': typeof DevelopersRoute
   '/drills': typeof DrillsRouteWithChildren
   '/evidence': typeof EvidenceRoute
   '/glossary': typeof GlossaryRoute
@@ -571,6 +596,7 @@ export interface FileRoutesById {
   '/api/events': typeof ApiEventsRoute
   '/api/evidence': typeof ApiEvidenceRoute
   '/api/export': typeof ApiExportRoute
+  '/api/integrations': typeof ApiIntegrationsRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
   '/api/leads': typeof ApiLeadsRoute
   '/api/me': typeof ApiMeRoute
@@ -598,6 +624,7 @@ export interface FileRoutesById {
   '/api/auth/signout': typeof ApiAuthSignoutRoute
   '/api/auth/verify': typeof ApiAuthVerifyRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/auth/oauth/callback': typeof ApiAuthOauthCallbackRoute
   '/api/auth/oauth/start': typeof ApiAuthOauthStartRoute
 }
@@ -607,6 +634,7 @@ export interface FileRouteTypes {
     | '/'
     | '/card'
     | '/coverage'
+    | '/developers'
     | '/drills'
     | '/evidence'
     | '/glossary'
@@ -640,6 +668,7 @@ export interface FileRouteTypes {
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
+    | '/api/integrations'
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
@@ -667,6 +696,7 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/stripe/webhook'
+    | '/api/v1/$'
     | '/api/auth/oauth/callback'
     | '/api/auth/oauth/start'
   fileRoutesByTo: FileRoutesByTo
@@ -674,6 +704,7 @@ export interface FileRouteTypes {
     | '/'
     | '/card'
     | '/coverage'
+    | '/developers'
     | '/evidence'
     | '/glossary'
     | '/leads'
@@ -705,6 +736,7 @@ export interface FileRouteTypes {
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
+    | '/api/integrations'
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
@@ -732,6 +764,7 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/stripe/webhook'
+    | '/api/v1/$'
     | '/api/auth/oauth/callback'
     | '/api/auth/oauth/start'
   id:
@@ -739,6 +772,7 @@ export interface FileRouteTypes {
     | '/'
     | '/card'
     | '/coverage'
+    | '/developers'
     | '/drills'
     | '/evidence'
     | '/glossary'
@@ -772,6 +806,7 @@ export interface FileRouteTypes {
     | '/api/events'
     | '/api/evidence'
     | '/api/export'
+    | '/api/integrations'
     | '/api/leaderboard'
     | '/api/leads'
     | '/api/me'
@@ -799,6 +834,7 @@ export interface FileRouteTypes {
     | '/api/auth/signout'
     | '/api/auth/verify'
     | '/api/stripe/webhook'
+    | '/api/v1/$'
     | '/api/auth/oauth/callback'
     | '/api/auth/oauth/start'
   fileRoutesById: FileRoutesById
@@ -807,6 +843,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CardRoute: typeof CardRoute
   CoverageRoute: typeof CoverageRoute
+  DevelopersRoute: typeof DevelopersRoute
   DrillsRoute: typeof DrillsRouteWithChildren
   EvidenceRoute: typeof EvidenceRoute
   GlossaryRoute: typeof GlossaryRoute
@@ -840,6 +877,7 @@ export interface RootRouteChildren {
   ApiEventsRoute: typeof ApiEventsRoute
   ApiEvidenceRoute: typeof ApiEvidenceRoute
   ApiExportRoute: typeof ApiExportRoute
+  ApiIntegrationsRoute: typeof ApiIntegrationsRoute
   ApiLeaderboardRoute: typeof ApiLeaderboardRoute
   ApiLeadsRoute: typeof ApiLeadsRoute
   ApiMeRoute: typeof ApiMeRoute
@@ -863,6 +901,7 @@ export interface RootRouteChildren {
   ApiAuthSignoutRoute: typeof ApiAuthSignoutRoute
   ApiAuthVerifyRoute: typeof ApiAuthVerifyRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiAuthOauthCallbackRoute: typeof ApiAuthOauthCallbackRoute
   ApiAuthOauthStartRoute: typeof ApiAuthOauthStartRoute
 }
@@ -888,6 +927,13 @@ declare module '@tanstack/react-router' {
       path: '/coverage'
       fullPath: '/coverage'
       preLoaderRoute: typeof CoverageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/developers': {
+      id: '/developers'
+      path: '/developers'
+      fullPath: '/developers'
+      preLoaderRoute: typeof DevelopersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/drills': {
@@ -1128,6 +1174,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiExportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/integrations': {
+      id: '/api/integrations'
+      path: '/api/integrations'
+      fullPath: '/api/integrations'
+      preLoaderRoute: typeof ApiIntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/leaderboard': {
       id: '/api/leaderboard'
       path: '/api/leaderboard'
@@ -1310,6 +1363,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/oauth/callback': {
       id: '/api/auth/oauth/callback'
       path: '/api/auth/oauth/callback'
@@ -1356,6 +1416,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CardRoute: CardRoute,
   CoverageRoute: CoverageRoute,
+  DevelopersRoute: DevelopersRoute,
   DrillsRoute: DrillsRouteWithChildren,
   EvidenceRoute: EvidenceRoute,
   GlossaryRoute: GlossaryRoute,
@@ -1389,6 +1450,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEventsRoute: ApiEventsRoute,
   ApiEvidenceRoute: ApiEvidenceRoute,
   ApiExportRoute: ApiExportRoute,
+  ApiIntegrationsRoute: ApiIntegrationsRoute,
   ApiLeaderboardRoute: ApiLeaderboardRoute,
   ApiLeadsRoute: ApiLeadsRoute,
   ApiMeRoute: ApiMeRoute,
@@ -1412,6 +1474,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSignoutRoute: ApiAuthSignoutRoute,
   ApiAuthVerifyRoute: ApiAuthVerifyRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
   ApiAuthOauthCallbackRoute: ApiAuthOauthCallbackRoute,
   ApiAuthOauthStartRoute: ApiAuthOauthStartRoute,
 }

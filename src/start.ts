@@ -46,7 +46,8 @@ function crossSite(request: Request): boolean {
   if (
     !url.pathname.startsWith("/api/") ||
     !UNSAFE.has(request.method) ||
-    NO_ORIGIN_CHECK.has(url.pathname)
+    NO_ORIGIN_CHECK.has(url.pathname) ||
+    bearerApi(request, url)
   )
     return false;
   const site = request.headers.get("sec-fetch-site");
@@ -60,6 +61,16 @@ function crossSite(request: Request): boolean {
   }
 }
 
+/**
+ * The public API (/api/v1/*) authenticates with an API key in the Authorization header and never reads cookies
+ * (src/server/api/v1.ts), so a cross-site page can't ride a session there: the origin check, which exists for
+ * cookie sessions, doesn't apply. Only for that path, and only when a Bearer key is actually sent; everything else
+ * under /api/ keeps the check.
+ */
+function bearerApi(request: Request, url: URL): boolean {
+  return url.pathname.startsWith("/api/v1/") && /^Bearer\s+\S/i.test(request.headers.get("authorization") ?? "");
+}
+
 const apiGuard = createMiddleware({ type: "request" }).server(async ({ request, next }) => {
   if (crossSite(request)) {
     return new Response(JSON.stringify({ error: "Cross-site requests aren't allowed." }), {
@@ -67,7 +78,9 @@ const apiGuard = createMiddleware({ type: "request" }).server(async ({ request, 
       headers: { "content-type": "application/json", "cache-control": "no-store" },
     }) as never;
   }
-  const isPost = request.method === "POST" && new URL(request.url).pathname.startsWith("/api/");
+  const path = new URL(request.url).pathname;
+  // The public API isn't a portal admin action; its key and webhook changes are audited where they happen.
+  const isPost = request.method === "POST" && path.startsWith("/api/") && !path.startsWith("/api/v1/");
   // Read the body for the audit log from a copy, before the handler consumes the original.
   const body = isPost ? request.clone().json() : null;
   const result = await next();

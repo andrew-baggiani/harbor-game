@@ -3,6 +3,7 @@
 import { defineTask } from "nitro/task";
 import { getEnv } from "@/server/env";
 import { runMonthlyReports } from "@/server/report";
+import { monthlyEvidence } from "@/server/api/events";
 
 export default defineTask({
   meta: { name: "reports:monthly", description: "Monthly training report to partners and direct customers" },
@@ -10,6 +11,8 @@ export default defineTask({
     const env = await getEnv();
     if (!env.DB) return { result: "no database binding (preview or local), skipped" };
     const out = await runMonthlyReports(env.DB, env);
-    return { result: `${out.partners} partners, ${out.direct} direct customers, ${out.sent} reports sent` };
+    // A fresh month of record: evidence.ready to every client someone subscribed to it for.
+    const evidence = await monthlyEvidence(env.DB, env).catch(() => 0);
+    return { result: `${out.partners} partners, ${out.direct} direct customers, ${out.sent} reports sent, ${evidence} evidence.ready events` };
   },
 });
