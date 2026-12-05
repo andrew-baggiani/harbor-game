@@ -16,7 +16,7 @@ export function page(opts: {
         .join("")
     : "";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>${esc(opts.title)} · Dry Run Cyber</title>
+<meta name="robots" content="noindex"><meta name="referrer" content="same-origin"><title>${esc(opts.title)} · Dry Run Cyber</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101319;color:#f4f0e6;font:16px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
 main{max-width:440px;margin:24px;padding:32px;border:1px solid #2a2f3a;border-radius:16px;background:#151922}
 h1{font-size:24px;margin:0 0 8px}p{color:#c9c4b8;margin:0 0 20px;overflow-wrap:anywhere}
@@ -28,7 +28,7 @@ ${opts.link ? `<a class="b" href="${esc(opts.link.href)}">${esc(opts.link.label)
 <small>Dry Run Cyber</small></main></body></html>`;
   return new Response(html, {
     status: opts.status ?? 200,
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" },
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin", "x-robots-tag": "noindex" },
   });
 }
 
