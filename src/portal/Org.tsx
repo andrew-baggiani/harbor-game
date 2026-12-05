@@ -36,6 +36,7 @@ import {
   Search,
   Sheet,
   Switch,
+  Trash,
   Trophy,
   Users,
   ago,
@@ -434,7 +435,18 @@ function People({
   const [filter, setFilter] = useState<Filter>("all");
   const [tracksFor, setTracksFor] = useState<Learner | null>(null);
   const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [removing, setRemoving] = useState<Learner[] | null>(null);
   const toast = useToast();
+  // People who are also admins of this org (their admin row sits beside their learner row).
+  const adminIds = new Set(d.learners.filter((l) => l.role === "org_admin").map((l) => l.userId));
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   // Status against the whole program: finished means every required shift, not just Monday.
   const status = (p: Learner): Learner["monday"] => {
     const fin = [
@@ -585,7 +597,25 @@ function People({
           </div>
         ) : null}
 
-        <div className="hidden grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_128px_112px] gap-4 border-t border-white/[0.06] px-6 py-2.5 md:grid" aria-hidden="true">
+        {selected.size ? (
+          <div className="mx-4 mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/10 sm:mx-5" data-testid="bulk-bar">
+            <p className="flex-1 text-[14.5px]">
+              <b className="num">{selected.size}</b> selected
+            </p>
+            <button type="button" className={btn.quiet} onClick={() => setSelected(new Set())}>
+              Clear
+            </button>
+            <button
+              type="button"
+              className={`${btn.ghost} !py-2 text-sm text-site-alarm`}
+              onClick={() => setRemoving(people.filter((p) => selected.has(p.userId)))}
+            >
+              <Trash size={16} /> Remove selected
+            </button>
+          </div>
+        ) : null}
+
+        <div className="hidden grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_128px_150px] gap-4 border-t border-white/[0.06] px-6 py-2.5 md:grid" aria-hidden="true">
           <Hud className="!text-[11.5px] text-site-dim">Person</Hud>
           <Hud className="!text-[11.5px] text-site-dim">Shifts</Hud>
           <Hud className="!text-[11.5px] text-site-dim">Status</Hud>
@@ -598,13 +628,23 @@ function People({
             return (
               <li
                 key={p.userId}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3.5 transition hover:bg-white/[0.02] [grid-template-areas:'who_status''dots_act''time_time'] sm:px-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_128px_112px] md:px-6 md:[grid-template-areas:'who_dots_status_act''time_dots_status_act']"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3.5 transition hover:bg-white/[0.02] [grid-template-areas:'who_status''dots_act''time_time'] sm:px-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_128px_150px] md:px-6 md:[grid-template-areas:'who_dots_status_act''time_dots_status_act']"
               >
                 <div className="flex min-w-0 items-center gap-3 [grid-area:who]">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0 cursor-pointer accent-[#8b2cf5]"
+                    aria-label={`Select ${name}`}
+                    checked={selected.has(p.userId)}
+                    onChange={() => toggle(p.userId)}
+                  />
                   <Avatar name={name} size={36} />
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{name}</div>
-                    <div className="truncate text-[13px] text-site-dim">{p.email}</div>
+                    <div className="truncate text-[13px] text-site-dim">
+                      {p.email}
+                      {adminIds.has(p.userId) ? <span className="ml-1.5 rounded bg-white/[0.07] px-1.5 py-px text-[11px] font-semibold text-site-mist">Admin</span> : null}
+                    </div>
                   </div>
                 </div>
                 <div className="[grid-area:dots] md:self-center">
@@ -650,6 +690,15 @@ function People({
                   >
                     {p.tracks?.length ? `${p.tracks.length} track${p.tracks.length > 1 ? "s" : ""}` : "Tracks"}
                   </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${name}`}
+                    title="Remove from training"
+                    onClick={() => setRemoving([p])}
+                    className={`${btn.quiet} !px-2.5 hover:!text-site-alarm`}
+                  >
+                    <Trash size={17} />
+                  </button>
                 </div>
               </li>
             );
@@ -678,6 +727,18 @@ function People({
         </p>
       </Panel>
 
+      <RemoveSheet
+        orgId={orgId}
+        orgName={d.org.name}
+        people={removing}
+        adminIds={adminIds}
+        onClose={() => setRemoving(null)}
+        onDone={(ids) => {
+          setSelected((s) => new Set([...s].filter((x) => !ids.includes(x))));
+          setRemoving(null);
+          onChanged();
+        }}
+      />
       <TrackSheet
         orgId={orgId}
         person={tracksFor}
@@ -690,6 +751,87 @@ function People({
         <ActivityFeed scope={`org=${encodeURIComponent(orgId)}`} />
       </div>
     </div>
+  );
+}
+
+/** Confirm step for removing one or more people. Their decisions stay in the evidence record. */
+function RemoveSheet({
+  orgId,
+  orgName,
+  people,
+  adminIds,
+  onClose,
+  onDone,
+}: {
+  orgId: string;
+  orgName: string;
+  people: Learner[] | null;
+  adminIds: Set<string>;
+  onClose: () => void;
+  onDone: (removedIds: string[]) => void;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [alsoAdmin, setAlsoAdmin] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    setAlsoAdmin(false);
+    setErr(null);
+  }, [people]);
+  const list = people ?? [];
+  const admins = list.filter((p) => adminIds.has(p.userId));
+  const one = list.length === 1 ? personName(list[0].email, list[0].displayName) : null;
+  async function confirm() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ removed: { userId: string }[]; skipped: { email: string | null; reason: string }[] }>("/api/people", {
+        action: "remove",
+        orgId,
+        userIds: list.map((p) => p.userId),
+        includeAdmin: alsoAdmin,
+      });
+      if (r.skipped.length) setErr(r.skipped.map((s) => `${s.email ?? "Someone"}: ${s.reason}`).join(" "));
+      if (r.removed.length) {
+        toast(r.removed.length === 1 ? `${one ?? "1 person"} removed. Their training record stays in the evidence pack.` : `${r.removed.length} people removed. Their training records stay in the evidence pack.`);
+        if (!r.skipped.length) onDone(r.removed.map((x) => x.userId));
+      }
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setBusy(false);
+  }
+  return (
+    <Sheet open={!!people} onClose={onClose} title={one ? `Remove ${one}?` : `Remove ${list.length} people?`} hint={`From ${orgName}'s training.`}>
+      <ul className="space-y-2 text-[14.5px] text-site-mist">
+        <li className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-site-mint" /> They stop counting as active learners (and in billing sync) right away.</li>
+        <li className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-site-mint" /> No more reminders or due dates for them.</li>
+        <li className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-site-mint" /> Every decision they made stays in the decision log and evidence pack.</li>
+      </ul>
+      {list.length > 1 ? (
+        <ul className="mt-5 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-white/[0.07] bg-black/20 px-3.5 py-2.5 text-sm">
+          {list.map((p) => (
+            <li key={p.userId} className="truncate">{personName(p.email, p.displayName)} <span className="text-site-dim">{p.email}</span></li>
+          ))}
+        </ul>
+      ) : null}
+      {admins.length ? (
+        <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/[0.07] bg-black/20 px-3.5 py-3 text-sm">
+          <input type="checkbox" className="mt-1 accent-[#8b2cf5]" checked={alsoAdmin} onChange={(e) => setAlsoAdmin(e.target.checked)} />
+          <span>
+            Also remove their admin access{admins.length > 1 ? ` (${admins.length} are admins)` : ""}
+            <span className="mt-0.5 block text-[12.5px] text-site-dim">The organization's last admin can't be removed.</span>
+          </span>
+        </label>
+      ) : null}
+      {err ? <p className="mt-4 text-sm text-site-alarm" role="alert">{err}</p> : null}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <button type="button" className={btn.ghost} onClick={onClose}>Cancel</button>
+        <button type="button" className={`${btn.primary} !bg-[#c2334d] hover:!bg-[#d9405b]`} disabled={busy || !list.length} onClick={confirm} data-testid="confirm-remove">
+          <Trash size={16} /> {busy ? "Removing…" : list.length === 1 ? "Remove" : `Remove ${list.length}`}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
