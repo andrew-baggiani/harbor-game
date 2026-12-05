@@ -49,6 +49,11 @@ export function rewindBusy(): boolean {
   return !!live && performance.now() - live.t0 < live.dur;
 }
 
+if (typeof window !== "undefined") {
+  // Test hook: is a flashback up, and the last one shown.
+  (window as unknown as { __drcRewind?: unknown }).__drcRewind = { busy: () => rewindBusy(), last: () => live };
+}
+
 /** Reset between runs. */
 export function clearRewind() {
   live = null;
@@ -121,6 +126,7 @@ export function RewindOverlay() {
       />
       {!calm && <div className="drc-rewind-band absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-white/10 to-transparent" />}
       <div className="absolute inset-0 shadow-[inset_0_0_160px_60px_rgba(7,9,14,0.85)]" />
+      <div className="absolute inset-x-0 top-[14%] h-[34%] bg-gradient-to-b from-transparent via-[#07090e]/55 to-transparent" />
       <div className="absolute left-1/2 top-[22%] w-[min(40rem,calc(100%-2.5rem))] -translate-x-1/2 text-center">
         <p className="font-game text-[11px] tracking-[0.34em] text-[#c4a574] uppercase">
           <span aria-hidden="true" className="mr-2 inline-block">◂◂</span>

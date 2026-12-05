@@ -1931,6 +1931,9 @@ const _marker = new THREE.Vector3();
 const _endPos = new THREE.Vector3();
 const _endLook = new THREE.Vector3();
 const endShot = { on: false, yaw: 0, k: 0 };
+/** The end shot: from the far kerb, the lit lobby and the HARBOR canopy, you and whoever is out front (window.__drcEndPose
+ *  overrides, for tests). Aimed left of the doors so they sit in the right two-thirds, clear of the report. */
+const END_POSE = { pos: [5, 3.1, 11.5], look: [-2.5, 3.4, -1] };
 
 /** Inside the cab for the ride: from stepping in until stepping back out. */
 function cabCamWanted() {
@@ -2057,14 +2060,13 @@ export function Rig() {
       calmCache ??= reducedMotion();
       const k = calmCache ? 1 : Math.min(1, world.endT / 3.4);
       const e = k * k * (3 - 2 * k);
-      // From the street, looking up at the tower with floor fourteen's lights near the top of the frame; aimed a little
-      // left of it so the tower stands in the right two-thirds, clear of the report on the left.
       const drift = calmCache ? 0 : Math.sin(world.endT * 0.11);
-      _endPos.set(16 + drift * 1.6, 2.6 + (calmCache ? 0 : Math.sin(world.endT * 0.07) * 0.4), 24 - drift * 0.8);
+      const pose = (window as unknown as { __drcEndPose?: { pos: number[]; look: number[] } }).__drcEndPose ?? END_POSE;
+      _endPos.set(pose.pos[0] + drift * 1.4, pose.pos[1] + (calmCache ? 0 : Math.sin(world.endT * 0.07) * 0.5), pose.pos[2] - drift * 0.6);
       _followLook.set(focusX, lookY, focusZ);
       camera.position.lerp(_endPos, e);
-      camera.position.y += Math.sin(Math.PI * e) * 4;
-      _endLook.set(-6, 31, -9);
+      camera.position.y += Math.sin(Math.PI * e) * 2.5;
+      _endLook.set(pose.look[0], pose.look[1], pose.look[2]);
       _followLook.lerp(_endLook, e);
       camera.lookAt(_followLook);
       endShot.k = e;
@@ -2084,7 +2086,7 @@ export function Rig() {
       world.markerOn = false;
     }
     // A wide lens in the elevator cab (it's a small box).
-    const fov = ending ? 48 - 10 * endShot.k : world.driving ? 60 : 48 + 24 * cabCam.k - 5 * ce;
+    const fov = ending ? 48 : world.driving ? 60 : 48 + 24 * cabCam.k - 5 * ce;
     if (Math.abs(camera.fov - fov) > 0.08) {
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
       camera.updateProjectionMatrix();
