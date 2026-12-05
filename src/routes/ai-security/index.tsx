@@ -55,7 +55,7 @@ function Guide() {
       <SiteNav />
       <SourcesProvider sources={SOURCES}>
         <header className="hero-glow relative">
-          <div className="relative mx-auto max-w-[1240px] px-6 pb-14 pt-10 md:px-10 lg:pb-20 lg:pt-16">
+          <div className="relative mx-auto max-w-[1320px] px-6 pb-14 pt-10 md:px-10 lg:pb-20 lg:pt-16">
             <div className="flex flex-wrap gap-2">
               <Pill tone="mint">Free guide</Pill>
               <Pill tone="dim">Updated November 17, 2026</Pill>
@@ -77,7 +77,7 @@ function Guide() {
           </div>
         </header>
 
-        <div className="mx-auto grid max-w-[1240px] gap-12 px-6 pb-28 md:px-10 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-16">
+        <div className="mx-auto grid max-w-[1320px] gap-12 px-6 pb-28 md:px-10 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-16">
           <nav aria-label="Chapters" className="hidden lg:block">
             <div className="sticky top-24">
               <p className="text-sm font-semibold text-site-dim">In this guide</p>

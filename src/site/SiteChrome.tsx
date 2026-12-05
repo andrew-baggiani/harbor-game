@@ -111,38 +111,81 @@ export function SiteNav() {
   );
 }
 
+const FOOTER: [string, [string, string][]][] = [
+  [
+    "The training",
+    [
+      ["How it works", "/#night"],
+      ["The whole week", "/week"],
+      ["Sample record", "/sample-record"],
+      ["Control coverage", "/coverage"],
+    ],
+  ],
+  [
+    "For MSPs",
+    [
+      ["Partner program", "/partners"],
+      ["Pricing", "/pricing"],
+      ["Partner sign in", "/login"],
+    ],
+  ],
+  [
+    "Resources",
+    [
+      ["AI security guide", "/ai-security"],
+      ["Privacy", "/privacy"],
+      ["Terms", "/terms"],
+    ],
+  ],
+];
+
 export function SiteFooter() {
   return (
     <>
       <NoWidows />
 
       <footer className="border-t border-white/[0.06]">
-        <div className="mx-auto flex max-w-[1240px] flex-col items-start gap-4 px-6 py-8 pb-24 text-sm text-site-dim sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pb-8 md:px-10">
-          <img src="/brand/dry-run-cyber-icon-white.svg" alt="" className="h-6 w-6 opacity-60" />
-          <span>© {new Date().getFullYear()} Dry Run Cyber</span>
-          <a href="mailto:hello@dryruncyber.com" className="hover:text-site-paper">
-            hello@dryruncyber.com
-          </a>
-          <span className="flex flex-wrap gap-x-6 gap-y-2">
-            <a href="/ai-security" className="hover:text-site-paper">
-              AI security guide
+        <div className="mx-auto grid max-w-[1320px] gap-10 px-6 pb-10 pt-14 md:px-10 lg:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,0.6fr))] lg:gap-12 lg:pt-20">
+          <div>
+            <a href="/" aria-label="Dry Run Cyber home" className="inline-flex">
+              <img
+                src="/brand/dry-run-cyber-icon-white.svg"
+                alt=""
+                className="h-8 w-8 opacity-80"
+              />
             </a>
-            <a href="/coverage" className="hover:text-site-paper">
-              Control coverage
+            <p className="mt-4 max-w-[22rem] text-[15px] leading-relaxed text-site-mist">
+              Security awareness training played as a night shift, with a record your clients can
+              hand an auditor.
+            </p>
+            <a
+              href="mailto:hello@dryruncyber.com"
+              className="mt-4 inline-block text-[15px] text-site-paper underline decoration-white/20 underline-offset-4 hover:decoration-white/60"
+            >
+              hello@dryruncyber.com
             </a>
-            <a href="/sample-record" className="hover:text-site-paper">
-              Sample record
-            </a>
-            <a href="/privacy" className="hover:text-site-paper">
-              Privacy
-            </a>
-            <a href="/terms" className="hover:text-site-paper">
-              Terms
-            </a>
-            <a href="/login" className="hover:text-site-paper">
-              Partner sign in
-            </a>
-          </span>
+          </div>
+          {FOOTER.map(([title, links]) => (
+            <nav key={title} aria-label={title}>
+              <p className="text-[13px] font-semibold text-site-paper">{title}</p>
+              <ul className="mt-3.5 space-y-2.5 text-[14.5px]">
+                {links.map(([label, href]) => (
+                  <li key={href}>
+                    <a
+                      href={href}
+                      className="text-site-dim transition-colors hover:text-site-paper"
+                    >
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.05] px-6 pb-24 pt-6 text-[13px] text-site-dim sm:pb-8 md:px-10">
+          <span>© {new Date().getFullYear()} Dry Run Cyber LLC</span>
+          <span>Made for MSPs and the people they protect.</span>
         </div>
       </footer>
     </>
