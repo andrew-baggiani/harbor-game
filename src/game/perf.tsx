@@ -156,6 +156,44 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
           return `${(p as unknown as { name: string }).name}#${(h >>> 0).toString(36)}`;
         }),
       lights: () => visibleLights(scene),
+      // Debugging looks: meshes whose name (or parent's) matches, with their material settings; and hide/show them.
+      find: (re: string) => {
+        const rx = new RegExp(re);
+        const out: unknown[] = [];
+        scene.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || !rx.test(`${m.name} ${m.parent?.name ?? ""}`)) return;
+          const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshPhysicalMaterial;
+          out.push({
+            name: m.name,
+            parent: m.parent?.name,
+            visible: m.visible,
+            type: mat.type,
+            color: mat.color?.getHexString(),
+            emissive: mat.emissive?.getHexString(),
+            ei: mat.emissiveIntensity,
+            opacity: mat.opacity,
+            transparent: mat.transparent,
+            map: !!mat.map,
+            emap: !!mat.emissiveMap,
+            lightMap: !!mat.lightMap,
+            env: mat.envMapIntensity,
+            rough: mat.roughness,
+          });
+        });
+        return out;
+      },
+      show: (re: string, on: boolean) => {
+        const rx = new RegExp(re);
+        let n = 0;
+        scene.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh && rx.test(`${o.name} ${o.parent?.name ?? ""}`)) {
+            o.visible = on;
+            n++;
+          }
+        });
+        return n;
+      },
       // What the frame draws, by top-level model: visible meshes, unique materials, triangles. For finding draw calls.
       census: () => {
         const out: Record<string, { meshes: number; materials: number; tris: number; shadow: number }> = {};

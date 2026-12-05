@@ -56,9 +56,11 @@ export function BakedRoom({ file }: { file: string }) {
         if (p.transmission > 0) {
           p.transmission = 0;
           p.transparent = true;
-          // Big storefront panes over a night street: mostly see-through, a faint reflection. At 0.18 with the full
-          // env map they laid a pale lavender veil over the whole skyline.
-          p.opacity = view ? 0.18 : /Glass/.test(`${mesh.name} ${mesh.parent?.name ?? ""}`) ? 0.07 : 0.18;
+          // The big window panes (glass_clear) over a night street: nearly clear with a faint tint. At 0.18 they caught
+          // the room's warm light and laid a pale lavender veil over the whole skyline. Jars and the like keep 0.18.
+          const pane = /glass_clear/.test(p.name) || /Glass/.test(`${mesh.name} ${mesh.parent?.name ?? ""}`);
+          p.opacity = pane ? 0.05 : 0.18;
+          if (pane) p.color.multiplyScalar(0.4);
           p.envMapIntensity = Math.min(p.envMapIntensity ?? 1, 0.35);
           p.depthWrite = false;
         }
