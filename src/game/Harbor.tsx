@@ -728,6 +728,13 @@ function Hud({
         </div>
       ) : null}
       {report ? (
+        // Letterbox bars for the end shot (the camera cranes out to the tower behind the report).
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+          <div className="drc-bar-top absolute inset-x-0 top-0 h-[7dvh] bg-[#05060a]" />
+          <div className="drc-bar-bottom absolute inset-x-0 bottom-0 h-[7dvh] bg-[#05060a]" />
+        </div>
+      ) : null}
+      {report ? (
         <div className="absolute inset-0 z-40 flex items-end justify-start bg-gradient-to-t from-[#07090e]/85 via-[#07090e]/55 to-[#07090e]/10 p-4 md:items-center md:bg-gradient-to-r md:from-[#07090e]/85 md:via-[#07090e]/40 md:to-transparent md:p-10">
           <div className="drc-rise w-full max-h-[70dvh] max-w-lg overflow-y-auto border border-white/10 bg-[#0c0d0f]/95 shadow-2xl backdrop-blur md:max-h-[calc(100dvh-5rem)]">
             <div className="h-px bg-gradient-to-r from-transparent via-[#c4a574]/80 to-transparent" />

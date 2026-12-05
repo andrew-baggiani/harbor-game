@@ -142,6 +142,27 @@ export function PerfDriver({ maxDpr = 1.5 }: { maxDpr?: number }) {
           return `${(p as unknown as { name: string }).name}#${(h >>> 0).toString(36)}`;
         }),
       lights: () => visibleLights(scene),
+      // What the frame draws, by top-level model: visible meshes, unique materials, triangles. For finding draw calls.
+      census: () => {
+        const out: Record<string, { meshes: number; materials: number; tris: number; shadow: number }> = {};
+        const mats: Record<string, Set<string>> = {};
+        for (const top of scene.children) {
+          if (!top.visible) continue;
+          top.traverseVisible((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            const key = (top.name || top.type) + ":" + (o.parent === top ? "" : (top.children.find((c) => c === o || c.getObjectById(o.id))?.name ?? ""));
+            const r = (out[key] ??= { meshes: 0, materials: 0, tris: 0, shadow: 0 });
+            r.meshes += 1;
+            if (m.castShadow) r.shadow += 1;
+            const g = m.geometry;
+            r.tris += ((g.index ? g.index.count : (g.attributes.position?.count ?? 0)) / 3) * ((m as THREE.InstancedMesh).count ?? 1);
+            (mats[key] ??= new Set()).add(Array.isArray(m.material) ? "multi" : m.material.uuid);
+            r.materials = mats[key].size;
+          });
+        }
+        return out;
+      },
     };
   }, [gl, scene]);
 

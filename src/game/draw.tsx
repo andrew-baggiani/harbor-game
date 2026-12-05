@@ -1928,6 +1928,9 @@ export const cineVignette: { current: { darkness: number } | null } = { current:
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 let calmCache: boolean | null = null;
 const _marker = new THREE.Vector3();
+const _endPos = new THREE.Vector3();
+const _endLook = new THREE.Vector3();
+const endShot = { on: false, yaw: 0, k: 0 };
 
 /** Inside the cab for the ride: from stepping in until stepping back out. */
 function cabCamWanted() {
@@ -1946,7 +1949,10 @@ export function Rig() {
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     step(dt);
-    const aerial = world.ending;
+    // The end of the shift used to cut straight to a wide shot. Now the follow camera is worked out as usual and the
+    // wide shot cranes in over it (see below), so `aerial` stays off for the follow pose.
+    const ending = world.ending;
+    const aerial = false;
     // Orbit on smoothed angles, not a lerped position: a lerped position cuts a chord through the
     // player when you swing the view, which reads as the camera lurching in and out.
     if (world.snap || !Number.isFinite(orbit.yaw)) {
@@ -2038,7 +2044,34 @@ export function Rig() {
       _followLook.set(focusX, lookY, focusZ);
       applyFocus(camera, _followLook, gl.domElement);
     }
-    const spot = focus.phase !== "off" ? null : markerNow();
+    if (ending) {
+      // The end shot: a slow crane up and out from behind you to the harbor-side view of the tower, then a gentle
+      // drift, like a photo mode under the report. Reduced motion: straight to the still wide shot.
+      if (!endShot.on) {
+        endShot.on = true;
+        endShot.yaw = orbit.yaw;
+      }
+      calmCache ??= reducedMotion();
+      const k = calmCache ? 1 : Math.min(1, world.endT / 3.4);
+      const e = k * k * (3 - 2 * k);
+      const yawE = endShot.yaw + (calmCache ? 0 : Math.sin(world.endT * 0.09) * 0.14);
+      const ax = 27;
+      const ay = 16;
+      const az = 6;
+      const horizE = 34 * (1 - 0.12 * 0.32);
+      _endPos.set(ax - Math.cos(yawE) * horizE, Math.max(0.55, ay + 0.4 + 0.12 * 34 * 0.95), az - Math.sin(yawE) * horizE);
+      _followLook.set(focusX, lookY, focusZ);
+      camera.position.lerp(_endPos, e);
+      camera.position.y += Math.sin(Math.PI * e) * 5;
+      _endLook.set(ax, ay - 0.12 * 1.4, az);
+      _followLook.lerp(_endLook, e);
+      camera.lookAt(_followLook);
+      endShot.k = e;
+    } else {
+      endShot.on = false;
+      endShot.k = 0;
+    }
+    const spot = focus.phase !== "off" || ending ? null : markerNow();
     if (spot) {
       const p = _marker.set(spot.x, spot.y + 2.2, spot.z).project(camera);
       world.markerSx = p.x * 0.5 + 0.5;
@@ -2050,7 +2083,7 @@ export function Rig() {
       world.markerOn = false;
     }
     // A wide lens in the elevator cab (it's a small box).
-    const fov = aerial ? 38 : world.driving ? 60 : 48 + 24 * cabCam.k - 5 * ce;
+    const fov = ending ? 48 - 10 * endShot.k : world.driving ? 60 : 48 + 24 * cabCam.k - 5 * ce;
     if (Math.abs(camera.fov - fov) > 0.08) {
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
       camera.updateProjectionMatrix();

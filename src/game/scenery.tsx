@@ -917,6 +917,19 @@ export function HarborWorld() {
  * lobby again on the way down: a freeze of a second or more each time. compile() walks hidden objects too, so the
  * floors you can't see yet are included.
  */
+/** Where the tower is in getting ready: models downloading, shaders compiling, or ready to play without hitches. */
+export type WarmPhase = "loading" | "compiling" | "ready";
+let warmPhase: WarmPhase = "loading";
+const warmSubs = new Set<() => void>();
+const emitWarm = () => warmSubs.forEach((f) => f());
+export function worldPhase(): WarmPhase {
+  return warmPhase;
+}
+export function onWorldPhase(f: () => void): () => void {
+  warmSubs.add(f);
+  return () => warmSubs.delete(f);
+}
+
 function WorldWarmup() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -927,7 +940,14 @@ function WorldWarmup() {
       void Promise.allSettled(bakedReady).then(() => {
         if (cancelled) return;
         keepLights(scene);
-        if (!(window as any).__noWarm) compileForPlay(gl, scene, camera).catch(() => undefined);
+        warmPhase = "compiling";
+        emitWarm();
+        const done = () => {
+          warmPhase = "ready";
+          emitWarm();
+        };
+        if (!(window as any).__noWarm) compileForPlay(gl, scene, camera).then(done, done);
+        else done();
       });
     }, 1200);
     return () => {

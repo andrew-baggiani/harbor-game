@@ -1223,3 +1223,10 @@ html.reveal-on .site .section-head {
 .drc-rewind-band { animation: drc-rewind-band 0.9s linear infinite; top: 0; }
 @keyframes drc-rewind-band { from { transform: translateY(110vh); } to { transform: translateY(-20vh); } }
 @media (prefers-reduced-motion: reduce) { .drc-rewind-lines, .drc-rewind-band { animation: none; } }
+
+/* Letterbox for Monday's end shot (Harbor.tsx). */
+.drc-bar-top { animation: drc-bar-top 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.drc-bar-bottom { animation: drc-bar-bottom 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes drc-bar-top { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes drc-bar-bottom { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .drc-bar-top, .drc-bar-bottom { animation: none; } }
