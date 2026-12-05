@@ -7,6 +7,8 @@ import { RoundedBox, useTexture } from "@react-three/drei";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import * as THREE from "three";
 import { BLOCKS, DOOR, OFFICE_Y, SKYLINE, TOWER, type Block } from "@/game/layout";
+import { setEngine, setRing, setWalking } from "@/game/audio";
+import { setBed } from "@/game/sound";
 import { insideTower, markerNow, step, trafficCars, useSpot as spotInReach } from "@/game/sim";
 import { Beam } from "@/game/Beam";
 import { facadeMaterial, sidewalkMaterial } from "@/game/shade";
@@ -1279,6 +1281,17 @@ function CourierBadge() {
 }
 
 export function People() {
+  // Leaving Monday (the menu, the portal) unmounts the world but not the audio graph: the room tone and music loops
+  // kept playing on the next page, and a running car engine kept humming. Hush them on the way out.
+  useEffect(
+    () => () => {
+      setBed(null, null);
+      setEngine(0, false);
+      setRing(false);
+      setWalking(false, 0);
+    },
+    [],
+  );
   const player = useRef<THREE.Group>(null);
   const guy = useRef<THREE.Group>(null);
   const bodyYaw = useRef(Math.PI / 2);
