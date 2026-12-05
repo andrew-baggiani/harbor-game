@@ -1422,11 +1422,22 @@ function Walker({
   scale: number;
 }) {
   const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  const side = useRef(0);
+  useFrame(({ clock }, raw) => {
     if (!ref.current) return;
     const t = (clock.elapsedTime * speed) % (span * 2);
     const along = t < span ? t : span * 2 - t;
-    ref.current.position.set(origin + along, 0, z);
+    const x = origin + along;
+    // Step round the player instead of walking straight through them (they stand on this pavement at the start).
+    const dx = Math.abs(x - world.px);
+    const dz = z - world.pz;
+    let want = 0;
+    if (world.py < 2 && !world.driving && dx < 1.8 && Math.abs(dz) < 1.1) {
+      const near = Math.min(1, (1.8 - dx) / 0.8);
+      want = (dz >= 0 ? 1 : -1) * (1.1 - Math.abs(dz)) * near;
+    }
+    side.current += (want - side.current) * (1 - Math.exp(-4 * Math.min(raw, 0.05)));
+    ref.current.position.set(x, 0, z + side.current);
     ref.current.rotation.y = t < span ? Math.PI / 2 : -Math.PI / 2;
   });
   return (

@@ -180,6 +180,8 @@ type Live = {
   titleH: number;
   /** Sideways nudge (screen units) that keeps a world card inside the frame on narrow screens. */
   shift: number;
+  /** Downward nudge (screen units) that keeps a card clear of the HUD in the top-left corner. */
+  lift: number;
   tone: CardTone;
 };
 
@@ -327,6 +329,7 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
         scale,
         widths: { kicker: w(k), title: w(ti), sub: w(su) },
         shift: 0,
+        lift: 0,
         titleH: ti.textRenderInfo
           ? ti.textRenderInfo.blockBounds[3] - ti.textRenderInfo.blockBounds[1]
           : 1,
@@ -399,10 +402,24 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
     tmp.copy(c.pos).project(cam);
     let nudge = 0;
     if (tmp.z < 1) {
-      if (tmp.x + hw > 0.94) nudge = 0.94 - hw - tmp.x;
-      else if (tmp.x - hw < -0.94) nudge = -0.94 + hw - tmp.x;
+      // A card turned up to 30 degrees off the camera has its near end in perspective, wider than it measures flat:
+      // leave room for that, or its first letters hang off the edge (HARBOR TOWER on a phone).
+      const edge = hw * (c.facing ? 1 : 1.18);
+      if (tmp.x + edge > 0.94) nudge = 0.94 - edge - tmp.x;
+      else if (tmp.x - edge < -0.94) nudge = -0.94 + edge - tmp.x;
     }
     c.shift += (nudge - c.shift) * (c.t < 0.1 ? 1 : 1 - Math.exp(-6 * dt));
+    // And keep it off the HUD: the objective and steps across the top, and the talk panel under them on the left. A
+    // title anchored high (the tower's name over its door) used to print straight through them.
+    const halfViewV = dist * Math.tan(THREE.MathUtils.degToRad(cam.fov || 50) / 2);
+    let drop = 0;
+    if (tmp.z < 1 && !c.facing) {
+      const top = tmp.y + ((1 + L.gapAbove + L.kicker * 1.4) * scale) / halfViewV;
+      const left = tmp.x + c.shift - hw;
+      const roof = left < -0.36 ? 0.34 : 0.6;
+      if (top > roof) drop = top - roof;
+    }
+    c.lift += (drop - c.lift) * (c.t < 0.1 ? 1 : 1 - Math.exp(-6 * dt));
     g.position.copy(c.pos);
     // Never closer than a few metres: walk right up to a title (or make a call standing at a desk) and it keeps its
     // distance along the line of sight instead of filling the screen at a slant.
@@ -414,6 +431,8 @@ function CardSlot({ slot, warm }: { slot: Slot; warm: React.MutableRefObject<War
     }
     tmp.set(1, 0, 0).applyQuaternion(cam.quaternion);
     g.position.addScaledVector(tmp, c.shift * halfView);
+    tmp.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    g.position.addScaledVector(tmp, -c.lift * halfViewV);
     camera.getWorldDirection(tmp2);
     g.position.addScaledVector(tmp2, -settle * 0.5 * scale);
     g.position.y += leave * 0.18 * scale;
