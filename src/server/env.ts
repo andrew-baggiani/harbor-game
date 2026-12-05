@@ -34,6 +34,8 @@ export type Env = {
   WEBHOOK_SECRETS_KEY?: string;
   /** Local development only ("1"): lets webhooks point at a receiver on 127.0.0.1. Never set in production. */
   DRC_DEV_LOCAL_WEBHOOKS?: string;
+  /** Local development only ("1"): lets an OAuth client's metadata document be served from http://127.0.0.1. Never set in production. */
+  DRC_DEV_LOCAL_OAUTH?: string;
 };
 
 export async function getEnv(): Promise<Env> {

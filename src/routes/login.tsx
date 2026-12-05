@@ -64,8 +64,8 @@ function LoginPage() {
         as <span className="text-site-paper">{me.user.email}</span>
       </p>
       <div className="mt-7 flex flex-wrap gap-3">
-        <a href="/portal" className={`${btn.primary} !px-5 !py-3`}>
-          Open the portal <Arrow size={17} />
+        <a href={next} className={`${btn.primary} !px-5 !py-3`}>
+          {next === "/portal" ? "Open the portal" : "Continue"} <Arrow size={17} />
         </a>
         <button
           type="button"

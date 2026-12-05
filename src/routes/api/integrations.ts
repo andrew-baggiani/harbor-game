@@ -5,7 +5,8 @@ import { audit } from "@/server/audit";
 import { bad, json, readJson } from "@/server/http";
 import type { D1Database } from "@/server/env";
 import { EVENT_TYPES, ISSUABLE_SCOPES, maskKey, RATE_LIMIT, type Principal } from "@/server/api/core";
-import { createKey, listKeys, MAX_ACTIVE_KEYS, revokeKey } from "@/server/api/store";
+import { createKey, listKeys, MAX_ACTIVE_KEYS, revokeKey, setKeyHideNames } from "@/server/api/store";
+import { listConnections, revokeConnection } from "@/server/oauth/store";
 import { cleanEvents, createEndpoint, deleteEndpoint, listEndpoints, MAX_ENDPOINTS, recentDeliveries, sendTest, updateEndpoint } from "@/server/api/webhooks";
 
 // The portal's "API & webhooks" screen: API keys and webhook endpoints for an MSP (all its clients) or a
@@ -43,6 +44,7 @@ export const Route = createFileRoute("/api/integrations")({
             keys: (await listKeys(ctx.db, owner)).map((k) => ({ ...k, display: maskKey(k.last4) })),
             webhooks: await listEndpoints(ctx.db, owner),
             deliveries: await recentDeliveries(ctx.db, owner, 50),
+            connections: await listConnections(ctx.db, owner),
             events: EVENT_TYPES,
             limits: { keys: MAX_ACTIVE_KEYS, endpoints: MAX_ENDPOINTS, requestsPerMinute: RATE_LIMIT.requests },
           });
@@ -51,7 +53,7 @@ export const Route = createFileRoute("/api/integrations")({
         guard(async () => {
           const ctx = await requireAccess(request);
           if (ctx instanceof Response) return ctx;
-          const b = (await readJson<{ action?: string; partnerId?: string; orgId?: string; id?: string; name?: string; url?: string; events?: unknown; active?: boolean }>(request)) ?? {};
+          const b = (await readJson<{ action?: string; partnerId?: string; orgId?: string; id?: string; name?: string; url?: string; events?: unknown; active?: boolean; hideNames?: boolean }>(request)) ?? {};
           const { db, env, access } = ctx;
           const owner = await ownerFor(db, access, b);
           const log = (action: string, target: string, status = 200) => audit(db, request, { ...who(access), area: "integrations", action, target: `${tag(owner)} ${target}`, status });
@@ -60,8 +62,8 @@ export const Route = createFileRoute("/api/integrations")({
               case "createKey": {
                 const name = (b.name ?? "").trim().slice(0, 60);
                 if (!name) return bad("Name the key after what will use it, like “ConnectWise billing sync”.");
-                const out = await createKey(db, owner, { name, scopes: [...ISSUABLE_SCOPES], ...who(access) });
-                await log("api_key.create", `key=${out.view.id} last4=${out.view.last4}`);
+                const out = await createKey(db, owner, { name, scopes: [...ISSUABLE_SCOPES], ...who(access), hideNames: b.hideNames === true });
+                await log("api_key.create", `key=${out.view.id} last4=${out.view.last4} hide_names=${b.hideNames === true}`);
                 // The only time the key is ever returned.
                 return json({ key: out.key, created: { ...out.view, display: maskKey(out.view.last4) } });
               }
@@ -70,6 +72,18 @@ export const Route = createFileRoute("/api/integrations")({
                 const ok = await revokeKey(db, owner, b.id, access.user.id);
                 await log("api_key.revoke", `key=${b.id}`, ok ? 200 : 404);
                 return ok ? json({ ok: true }) : bad("That key isn't active here.", 404);
+              }
+              case "setKeyHideNames": {
+                if (!b.id || typeof b.hideNames !== "boolean") return bad("id and hideNames required");
+                const ok = await setKeyHideNames(db, owner, b.id, b.hideNames);
+                await log("api_key.hide_names", `key=${b.id} hide_names=${b.hideNames}`, ok ? 200 : 404);
+                return ok ? json({ ok: true }) : bad("That key isn't active here.", 404);
+              }
+              case "revokeConnection": {
+                if (!b.id) return bad("id required");
+                const ok = await revokeConnection(db, owner, b.id, access.user.id);
+                await log("oauth.revoke", `grant=${b.id}`, ok ? 200 : 404);
+                return ok ? json({ ok: true }) : bad("That assistant isn't connected here.", 404);
               }
               case "createWebhook": {
                 const events = cleanEvents(b.events);

@@ -6,7 +6,8 @@ import { getDb, getEnv, type D1Database, type Env } from "@/server/env";
 import { newId } from "@/server/crypto";
 import { Forbidden, exportEvents } from "@/server/db";
 import { evidencePack } from "@/server/evidence";
-import { authenticateKey, rateLimit, type AuthedKey } from "@/server/api/store";
+import { authenticateKey, hiderFor, rateLimit, type AuthedKey } from "@/server/api/store";
+import { hideRows } from "@/server/api/pseudonym";
 import { bearerToken, decodeCursor, encodeCursor, hasScope, keyInQuery, maskKey, page, parseLimit, type Scope } from "@/server/api/core";
 import { clientSummaries, iso, keyAccess, ownedOrg, ownedOrgIds, peopleOf, progressOf, totalLearners, usageOf } from "@/server/api/data";
 import { API_VERSION, listEndpoints, recentDeliveries } from "@/server/api/webhooks";
@@ -72,6 +73,7 @@ async function me(ctx: Ctx) {
     name: key.name,
     key: maskKey(key.last4),
     scopes: key.scopes,
+    hide_names: key.hideNames,
     created_at: iso(key.createdAt),
     owner: { type: key.owner.kind === "partner" ? "partner" : "organization", id: key.owner.id, name: owner?.name ?? null },
     api_version: API_VERSION,
@@ -91,7 +93,7 @@ async function people(ctx: Ctx, id: string) {
   const { limit, after } = paging(ctx.url);
   const status = ctx.url.searchParams.get("status");
   if (status && !["complete", "in_progress", "not_started"].includes(status)) throw new ApiError(400, "invalid_request", "status must be complete, in_progress or not_started.");
-  const { people } = await peopleOf(ctx.db, keyAccess(ctx.key.owner, ctx.key.id), id);
+  const people = await hideRows(hiderFor(ctx.key), (await peopleOf(ctx.db, keyAccess(ctx.key.owner, ctx.key.id), id)).people);
   const p = page(status ? people.filter((x) => x.status === status) : people, after, limit);
   return list(p.data, p.hasMore, p.nextCursor, { client_id: id });
 }
@@ -134,7 +136,7 @@ async function evidenceJson(ctx: Ctx, id: string) {
     generated_at: iso(pack.generatedAt),
     period: { from: iso(pack.period.from), to: iso(pack.period.to) },
     totals: pack.totals,
-    people: pack.people.map((p) => ({ ...p, last_activity_at: iso(p.lastActive), lastActive: undefined })),
+    people: (await hideRows(hiderFor(ctx.key), pack.people)).map((p) => ({ ...p, last_activity_at: iso(p.lastActive), lastActive: undefined })),
     scenarios: pack.scenarios,
     controls: pack.controls,
   };
@@ -148,7 +150,7 @@ const cell = (v: unknown) => {
 
 async function decisionsCsv(ctx: Ctx, id: string): Promise<{ csv: string; filename: string }> {
   await client(ctx, id);
-  const rows = await exportEvents(ctx.db, keyAccess(ctx.key.owner, ctx.key.id), id);
+  const rows = await hideRows(hiderFor(ctx.key), await exportEvents(ctx.db, keyAccess(ctx.key.owner, ctx.key.id), id));
   const head = ["timestamp", "email", "shift", "kind", "scenario", "choice", "good", "points", "controls", "run"];
   const lines = rows.map((r) =>
     [new Date(r.ts).toISOString(), r.email, r.shift, r.kind, r.scenario_id, r.choice_id, r.good === null ? "" : r.good ? "yes" : "no", r.points, r.controls, r.run_id].map(cell).join(","),

@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/site/portal-api";
 import { copyText } from "@/site/guide/kit";
-import { Alert, Bolt, Check, ConfirmButton, Copy, EmptyState, Lock, Panel, PanelHead, Pill, Plus, Skeleton, ago, btn, field, shortDate, useToast, type Tone } from "@/portal/ui";
+import { Alert, Bolt, Check, ConfirmButton, Copy, EmptyState, Lock, Panel, PanelHead, Pill, Plus, Skeleton, Switch, ago, btn, field, shortDate, useToast, type Tone } from "@/portal/ui";
 
-type Key = { id: string; name: string; last4: string; display: string; scopes: string[]; createdBy: string | null; createdAt: number; lastUsedAt: number | null; revokedAt: number | null };
+type Key = { id: string; name: string; last4: string; display: string; scopes: string[]; createdBy: string | null; createdAt: number; lastUsedAt: number | null; revokedAt: number | null; hideNames: boolean };
+type Connection = { id: string; clientName: string; clientKind: "dcr" | "cimd"; clientId: string; redirectHost: string | null; connectedBy: string; createdAt: number; lastUsedAt: number | null; expiresAt: number; hideNames: boolean; scopes: string[] };
 type Hook = { id: string; url: string; events: string[]; active: boolean; secretLast4: string; createdAt: number; lastStatus: number | null; lastError: string | null; lastAttemptAt: number | null; lastSuccessAt: number | null; failures: number };
 type Delivery = { id: string; endpointId: string; eventId: string; type: string; status: "pending" | "sending" | "delivered" | "failed" | "cancelled"; attempts: number; lastStatus: number | null; lastError: string | null; createdAt: number; deliveredAt: number | null; nextAttemptAt: number | null };
-type Data = { keys: Key[]; webhooks: Hook[]; deliveries: Delivery[]; events: string[]; limits: { keys: number; endpoints: number; requestsPerMinute: number } };
+type Data = { keys: Key[]; connections: Connection[]; webhooks: Hook[]; deliveries: Delivery[]; events: string[]; limits: { keys: number; endpoints: number; requestsPerMinute: number } };
 
 export type IntegrationScope = { partnerId: string; orgId?: undefined } | { orgId: string; partnerId?: undefined };
 
@@ -44,6 +45,7 @@ export function IntegrationsPanel({ scope, intro }: { scope: IntegrationScope; i
     <div className="space-y-6">
       {intro}
       <Keys scope={scope} d={d} reload={load} />
+      <Assistants scope={scope} d={d} reload={load} />
       <Webhooks scope={scope} d={d} reload={load} />
       <DeliveryLog d={d} />
     </div>
@@ -92,19 +94,30 @@ function OnceBox({ label, value, onDone, children }: { label: string; value: str
 function Keys({ scope, d, reload }: { scope: IntegrationScope; d: Data; reload: () => void }) {
   const toast = useToast();
   const [name, setName] = useState("");
+  const [hideNames, setHideNames] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const active = d.keys.filter((k) => !k.revokedAt);
+  async function toggleHide(k: Key) {
+    try {
+      await api("/api/integrations", { action: "setKeyHideNames", id: k.id, hideNames: !k.hideNames, ...scopeBody(scope) });
+      toast(!k.hideNames ? `“${k.name}” now sees pseudonyms instead of learner names and emails.` : `“${k.name}” sees learner names and emails again.`);
+      reload();
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  }
   const revoked = d.keys.filter((k) => k.revokedAt);
   async function create(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ key: string }>("/api/integrations", { action: "createKey", name, ...scopeBody(scope) });
+      const r = await api<{ key: string }>("/api/integrations", { action: "createKey", name, hideNames, ...scopeBody(scope) });
       setFresh(r.key);
       setName("");
+      setHideNames(false);
       reload();
     } catch (error) {
       setErr((error as Error).message);
@@ -144,6 +157,9 @@ function Keys({ scope, d, reload }: { scope: IntegrationScope; d: Data; reload: 
           <button type="submit" disabled={busy || !name.trim()} className={btn.primary}>
             <Plus size={16} /> {busy ? "Creating…" : "Create key"}
           </button>
+          <div className="rounded-xl border border-white/[0.07] bg-black/20 px-3.5 py-3 sm:col-span-2">
+            <Switch checked={hideNames} onChange={setHideNames} label="Hide names" hint="Learner names and emails come back as stable pseudonyms (like “Learner 7F3A2C”). Counts, statuses, topics, dates and client names stay. Good for AI assistants." />
+          </div>
           {err ? <p className="text-sm text-site-alarm sm:col-span-2" role="alert">{err}</p> : null}
         </form>
       )}
@@ -159,6 +175,10 @@ function Keys({ scope, d, reload }: { scope: IntegrationScope; d: Data; reload: 
                 </p>
               </div>
               <Pill tone="mint">Read only</Pill>
+              {k.hideNames ? <Pill tone="violet">Names hidden</Pill> : <Pill tone="dim">Names shown</Pill>}
+              <button type="button" className={btn.quiet} onClick={() => toggleHide(k)} aria-label={`${k.hideNames ? "Show" : "Hide"} names for ${k.name}`}>
+                {k.hideNames ? "Show names" : "Hide names"}
+              </button>
               <ConfirmButton
                 className={`${btn.quiet} text-site-alarm hover:text-site-alarm`}
                 confirm="Revoke now"
@@ -193,6 +213,62 @@ function Keys({ scope, d, reload }: { scope: IntegrationScope; d: Data; reload: 
           </ul>
         </details>
       ) : null}
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------------------ connected AI assistants (OAuth) */
+
+function Assistants({ scope, d, reload }: { scope: IntegrationScope; d: Data; reload: () => void }) {
+  const toast = useToast();
+  return (
+    <Panel>
+      <PanelHead
+        title="Connected AI assistants"
+        hint="Assistants an admin connected by signing in (Claude, ChatGPT, Grok and other MCP clients). Each reads this workspace's training data, read-only. Revoking cuts it off on its next request."
+        action={<Pill tone="dim">{d.connections.length} connected</Pill>}
+      />
+      {d.connections.length ? (
+        <ul className="mt-4 divide-y divide-white/[0.06] border-t border-white/[0.06]" data-testid="connections">
+          {d.connections.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{c.clientName}</p>
+                <p className="mt-0.5 text-[13px] text-site-dim">
+                  Connected by {c.connectedBy} · {shortDate(c.createdAt)} · {c.lastUsedAt ? `last used ${ago(c.lastUsedAt)}` : "not used yet"}
+                  {c.redirectHost ? ` · returns to ${c.redirectHost}` : ""}
+                </p>
+              </div>
+              <Pill tone="mint">Read only</Pill>
+              {c.hideNames ? <Pill tone="violet">Names hidden</Pill> : <Pill tone="dim">Names shown</Pill>}
+              <ConfirmButton
+                className={`${btn.quiet} text-site-alarm hover:text-site-alarm`}
+                confirm="Revoke now"
+                busyLabel="Revoking…"
+                onConfirm={async () => {
+                  try {
+                    await api("/api/integrations", { action: "revokeConnection", id: c.id, ...scopeBody(scope) });
+                    toast(`Disconnected “${c.clientName}”. It stops working on its next request.`);
+                    reload();
+                  } catch (e) {
+                    toast((e as Error).message, "err");
+                  }
+                }}
+              >
+                Revoke
+              </ConfirmButton>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 text-sm text-site-dim">
+          None yet. Add <code className="font-mono text-[12.5px] text-site-mist">https://dryruncyber.com/mcp</code> as a connector in your assistant and sign in; see the{" "}
+          <a className="text-site-paper underline decoration-white/25 underline-offset-4 hover:decoration-white/60" href="/developers#mcp">
+            setup guide
+          </a>
+          .
+        </p>
+      )}
     </Panel>
   );
 }
