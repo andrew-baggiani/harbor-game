@@ -9,6 +9,9 @@ test("keeps same-site paths with query and hash", () => {
   assert.equal(safeNext("/portal?o=o_123&x=1#top"), "/portal?o=o_123&x=1#top");
   assert.equal(safeNext("/week/tuesday"), "/week/tuesday");
   assert.equal(safeNext("/play?next=%2Fportal"), "/play?next=%2Fportal");
+  // The MCP OAuth consent screen's return path (src/routes/connect.tsx).
+  assert.equal(safeNext("/connect?request=oar_3f2a9c1d7e"), "/connect?request=oar_3f2a9c1d7e");
+  assert.equal(safeNext(`/connect?request=${encodeURIComponent("req_a/b+c=")}`), "/connect?request=req_a%2Fb%2Bc%3D");
 });
 
 test("falls back on empty or non-path values", () => {

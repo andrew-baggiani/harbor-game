@@ -15,6 +15,7 @@ import fs from "node:fs";
 import http from "node:http";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { choicesFor, useSignInLink, wranglerArgs } from "./e2e-helpers.mjs";
 
 // A keep-alive connection the local Worker closed while a slow `wrangler d1 execute` ran: retry once on a fresh one.
 const rawFetch = globalThis.fetch;
@@ -38,7 +39,8 @@ function check(name, ok, detail = "") {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail && !ok ? `  -> ${String(detail).slice(0, 500)}` : ""}`);
 }
 function sql(command) {
-  const out = execFileSync("npx", ["wrangler", "d1", "execute", "dryrun-portal", "--local", "--persist-to", PERSIST, "-c", ".output/server/wrangler.json", "--json", "--command", command], {
+  const [bin, args] = wranglerArgs("d1", "execute", "dryrun-portal", "--local", "--persist-to", PERSIST, "-c", process.env.WRANGLER_CONFIG ?? ".output/server/wrangler.json", "--json", "--command", command);
+  const out = execFileSync(bin, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   });
@@ -50,8 +52,7 @@ function sql(command) {
 async function signIn(email, next) {
   const r = await fetch(`${BASE}/api/auth/request`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ email, ...(next ? { next } : {}) }) });
   const { devLink } = await r.json();
-  const v = await fetch(devLink.replace(/^http:\/\/localhost:\d+/, BASE), { redirect: "manual" });
-  return { cookie: v.headers.get("set-cookie").split(";")[0], location: v.headers.get("location") };
+  return useSignInLink(BASE, devLink);
 }
 async function portal(cookie, path, body) {
   const r = await fetch(`${BASE}${path}`, {
@@ -168,7 +169,7 @@ await learner("front.desk@harrowdental.example", harrow.id, "Harrow Front Desk",
 
 const unauth = await mcp(null, "tools/list");
 const challenge = unauth.headers.get("www-authenticate") ?? "";
-check("POST /mcp without a token -> 401 with WWW-Authenticate resource_metadata and scope", unauth.status === 401 && /resource_metadata="http:\/\/127\.0\.0\.1:8899\/\.well-known\/oauth-protected-resource\/mcp"/.test(challenge) && /scope="read"/.test(challenge), challenge);
+check("POST /mcp without a token -> 401 with WWW-Authenticate resource_metadata and scope", unauth.status === 401 && challenge.includes(`resource_metadata="${BASE}/.well-known/oauth-protected-resource/mcp"`) && /scope="read"/.test(challenge), challenge);
 const rmUrl = /resource_metadata="([^"]+)"/.exec(challenge)?.[1];
 const prm = await (await fetch(rmUrl)).json();
 const prmRoot = await (await fetch(`${BASE}/.well-known/oauth-protected-resource`)).json();
