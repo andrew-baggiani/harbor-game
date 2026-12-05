@@ -7,7 +7,7 @@ import { RoundedBox, useTexture } from "@react-three/drei";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import * as THREE from "three";
 import { BLOCKS, DOOR, OFFICE_Y, SKYLINE, TOWER, type Block } from "@/game/layout";
-import { markerNow, step, trafficCars } from "@/game/sim";
+import { markerNow, step, trafficCars, useSpot } from "@/game/sim";
 import { Beam } from "@/game/Beam";
 import { facadeMaterial, sidewalkMaterial } from "@/game/shade";
 import { useHarbor, world, fleet } from "@/game/state";
@@ -1917,6 +1917,16 @@ const _cabLook = new THREE.Vector3();
 const cabCam = { k: 0 };
 /** The camera's pivot, trailing the player by a few centimetres: takes the edge off starts, stops and steps. */
 const pivot = { x: 0, y: 0, z: 0, init: false };
+/**
+ * Decision framing: while a conversation or choice is up, the camera eases in a little (shorter boom, slightly longer
+ * lens) and turns a third of the way toward the thing you're deciding about; the vignette deepens. Out again when the
+ * choice is made. No cut, no new effect pass (the vignette's darkness is a uniform). Reduced motion: vignette only.
+ */
+export const cine = { k: 0, sx: 0, sy: 0, sz: 0, has: false };
+/** The live vignette effect, if the effect chain is on (Harbor passes a ref). */
+export const cineVignette: { current: { darkness: number } | null } = { current: null };
+const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+let calmCache: boolean | null = null;
 const _marker = new THREE.Vector3();
 
 /** Inside the cab for the ride: from stepping in until stepping back out. */
@@ -1964,9 +1974,23 @@ export function Rig() {
     const focusX = aerial ? 27 : pivot.x;
     const focusY = aerial ? 16 : pivot.y + 1.38;
     const focusZ = aerial ? 6 : pivot.z;
+    // Remember what you were about to use, then frame it while the choice is up.
+    const target = useSpot();
+    const talking = !!useHarbor.getState().talk && focus.phase === "off" && !world.driving && !aerial && world.ride === "idle";
+    if (target && !talking) {
+      cine.sx = target.x;
+      cine.sy = target.y;
+      cine.sz = target.z;
+      cine.has = Math.hypot(target.x - world.px, target.z - world.pz) < 6;
+    }
+    cine.k += ((talking ? 1 : 0) - cine.k) * (1 - Math.exp(-(talking ? 1.8 : 3.2) * dt));
+    if (cine.k < 1e-4) cine.k = 0;
+    calmCache ??= reducedMotion();
+    const ce = calmCache ? 0 : cine.k * cine.k * (3 - 2 * cine.k);
+    if (cineVignette.current) cineVignette.current.darkness = 0.28 + 0.22 * cine.k;
     const lookUp = Math.max(0, -pitch);
     const lookDown = Math.max(0, pitch);
-    const horiz = dist * (1 - lookDown * 0.32) * (1 - lookUp * 0.15);
+    const horiz = dist * (1 - lookDown * 0.32) * (1 - lookUp * 0.15) * (1 - 0.2 * ce);
     const shoulder = aerial || world.driving ? 0 : 0.42;
     const tx = focusX - Math.cos(yaw) * horiz + Math.sin(yaw) * shoulder;
     const tz = focusZ - Math.sin(yaw) * horiz - Math.cos(yaw) * shoulder;
@@ -1991,7 +2015,11 @@ export function Rig() {
     world.camY = focusY + (ty - focusY) * f;
     world.camZ = focusZ + (tz - focusZ) * f;
     camera.position.set(world.camX, world.camY + world.rideBob, world.camZ);
-    camera.lookAt(focusX, lookY, focusZ);
+    if (ce > 0 && cine.has) {
+      // Turn a third of the way toward the thing you're deciding about (kept a little above it: the panel sits low).
+      const w = 0.34 * ce;
+      camera.lookAt(focusX + (cine.sx - focusX) * w, lookY + (cine.sy + 0.25 - lookY) * w, focusZ + (cine.sz - focusZ) * w);
+    } else camera.lookAt(focusX, lookY, focusZ);
     // In the elevator the free camera has nothing to do: cut to the cab's corner, like its security camera,
     // framing you, the doors, the floor readout and the button panel. Ease back to following on the way out.
     cabCam.k += ((cabCamWanted() ? 1 : 0) - cabCam.k) * (1 - Math.exp(-3.2 * dt));
@@ -2022,7 +2050,7 @@ export function Rig() {
       world.markerOn = false;
     }
     // A wide lens in the elevator cab (it's a small box).
-    const fov = aerial ? 38 : world.driving ? 60 : 48 + 24 * cabCam.k;
+    const fov = aerial ? 38 : world.driving ? 60 : 48 + 24 * cabCam.k - 5 * ce;
     if (Math.abs(camera.fov - fov) > 0.08) {
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
       camera.updateProjectionMatrix();

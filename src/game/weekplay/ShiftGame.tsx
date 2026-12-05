@@ -41,6 +41,7 @@ import { screenFor } from "@/content/week/screens";
 import { PokeGlow, type GlowSpot } from "@/game/pokeglow";
 import { ShiftType } from "@/game/weekplay/ShiftType";
 import { foundCard, verdict } from "@/game/reactions";
+import { RewindOverlay, clearRewind, rewind } from "@/game/rewind";
 import { slotBusy } from "@/game/cards";
 import { compileForPlay, keepLights } from "@/game/perf";
 import {
@@ -328,6 +329,7 @@ export function ShiftGame({
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
       for (const t of timers.current) window.clearTimeout(t);
+      clearRewind();
       player.keys.clear();
     };
   }, [placePlayer, shift]);
@@ -620,6 +622,8 @@ export function ShiftGame({
       timers.current.push(
         window.setTimeout(() => {
           if (step.flip) setFlipped((f) => ({ ...f, [id]: true }));
+          // The first time the call comes back, the night winds back to it for a moment (rewind.tsx).
+          if (i === 0 && clearToShow()) rewind({ fromMinute: null, toMinute: null, line: choice.label, where: SETS[beat.set].spots[beat.spot]?.label ?? beat.scenario.prompt.who });
           pushBark(step.who, step.text, true);
           // The room shows it too: the prop jolts, and a flip sets off a red pulse where it happened.
           const kind = step.fx ?? (step.flip ? "alarm" : "buzz");
@@ -918,6 +922,7 @@ export function ShiftGame({
 
       <LookLayer active={phase === "play"} />
       {spot && !near && <Waypoint label={spot.label} />}
+      <RewindOverlay />
       <div
         className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-500 ${fade ? "opacity-100" : "opacity-0"}`}
       />

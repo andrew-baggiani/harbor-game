@@ -6,6 +6,7 @@ import { showCard, slotBusy, type CardAnchor } from "@/game/cards";
 import { focusActive } from "@/game/focus";
 import { applyFlag, barkFor, emptyFlags, nextBeat, objectiveFor, panelFor, scoreOf, talkFor, type Beat, type Flags, type Talk, type VoiceKind } from "@/game/story";
 import { recordDecision, resetRecord, sealShift, noteVariants } from "@/game/records";
+import { rewind, rewindBusy, clearRewind } from "@/game/rewind";
 import { choiceOf, currentVariants, fillText, mondayScenarios, pickVariants, variantOf } from "@/game/scenarios";
 import { say, sayLineNext } from "@/game/audio";
 import { resetFocus } from "@/game/focus";
@@ -199,12 +200,17 @@ export const useHarbor = create<HarborStore>((set, get) => ({
   choose: (id) => {
     const fallout = FALLOUT_FROM_CHOICE[id];
     if (fallout) addFallout(fallout);
+    // Remembered for the flashback, if this call comes back later (rewind.tsx).
+    const call = { minute: get().minute, text: "", where: "" };
     for (const sc of mondayScenarios) {
       const c = sc.choices.find((x) => x.id === id);
       if (!c) continue;
-      nightLog.push({ minute: get().minute, kind: "call", who: sc.location, text: fillText(c.report, sc), ok: c.ok });
+      call.text = fillText(c.report, sc);
+      call.where = sc.location.replace(/[-_]+/g, " ");
+      nightLog.push({ minute: call.minute, kind: "call", who: sc.location, text: call.text, ok: c.ok });
       break;
     }
+    let flashed = false;
     // Some mistakes come back later in the shift (docs/MONDAY_V2.md section 5).
     // Each one also raises a world-space callout at its source (the printer, your desk phone), or in front of you
     // when you're nowhere near it.
@@ -222,6 +228,11 @@ export const useHarbor = create<HarborStore>((set, get) => ({
         get().setBark({ who, text });
         sayLineNext(voice, text, kind, who);
         if (world.ending || get().report) return; // flushed at the end: the report tells it
+        // The first time a call comes back, wind the night back to it for a moment before the consequence lands.
+        if (!flashed && call.text && !get().talk && !focusActive()) {
+          flashed = true;
+          rewind({ fromMinute: get().minute, toMinute: call.minute, line: call.text, where: call.where });
+        }
         const near = world.py > 10 && Math.hypot(world.px - cue.at.x, world.pz - cue.at.z) < 20;
         const at: CardAnchor = near ? cue.at : { screenX: 0.28, screenY: 0.3, depth: 7 };
         showCard({
@@ -232,7 +243,7 @@ export const useHarbor = create<HarborStore>((set, get) => ({
           at,
           hold: 4.6,
           // Never on top of a title that is already up.
-          ready: () => !get().talk && !focusActive() && !slotBusy.main,
+          ready: () => !get().talk && !focusActive() && !slotBusy.main && !rewindBusy(),
           until: () => !!get().talk || focusActive() || !!get().report,
         });
       });
@@ -382,6 +393,7 @@ export const useHarbor = create<HarborStore>((set, get) => ({
     world.ending = true;
   },
   reset: () => {
+    clearRewind();
     resetRecord();
     newShiftRun();
     resetFocus();

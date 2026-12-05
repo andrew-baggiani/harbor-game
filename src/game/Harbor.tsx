@@ -24,7 +24,7 @@ import {
 } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
-import { Marker, People, Rain, Rig, Sky, Trail } from "@/game/draw";
+import { Marker, People, Rain, Rig, Sky, Trail, cineVignette } from "@/game/draw";
 import { HarborWorld } from "@/game/scenery";
 import { DeskScreen } from "@/game/mail/DeskScreen";
 import { missedSigns, nightLog } from "@/game/fallout";
@@ -35,6 +35,7 @@ import { nightPath, reportLines, scoreOf } from "@/game/story";
 import { exportRecord } from "@/game/records";
 import { cameraFollows, markerNow, skipTarget, skipWalk, toggleCameraFollow, useSpot } from "@/game/sim";
 import { PokeGlow } from "@/game/pokeglow";
+import { RewindOverlay } from "@/game/rewind";
 import { MondayType } from "@/game/mondaytype";
 import { slotBusy } from "@/game/cards";
 import { keys, useHarbor, world, fleet } from "@/game/state";
@@ -171,7 +172,7 @@ export function Harbor({
             <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
             <BrightnessContrast brightness={0.01} contrast={0.05} />
             <HueSaturation saturation={0} />
-            <Vignette offset={0.28} darkness={0.28} />
+            <Vignette ref={cineVignette as never} offset={0.28} darkness={0.28} />
             <SMAA />
           </EffectComposer>
         )}
@@ -608,6 +609,7 @@ function Hud({
       </div>
       <Waypoint beat={beat} />
       <RideFade />
+      <RewindOverlay />
       <canvas
         ref={map}
         width={180}

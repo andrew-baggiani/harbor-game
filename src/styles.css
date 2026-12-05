@@ -1217,3 +1217,9 @@ html.reveal-on .site .section-head {
 
 @media (max-width: 400px) { .site .btn-long { font-size: 14px !important; letter-spacing: 0.05em; padding-left: 1rem !important; padding-right: 1rem !important; } }
 @media (max-width: 1199px) { .site .scrub-ghost { display: none; } }
+/* The flashback (src/game/rewind.tsx): scanlines that roll upward like a tape winding back, and a tracking band. */
+.drc-rewind-lines { animation: drc-rewind-lines 0.35s linear infinite; }
+@keyframes drc-rewind-lines { from { background-position: 0 0; } to { background-position: 0 -8px; } }
+.drc-rewind-band { animation: drc-rewind-band 0.9s linear infinite; top: 0; }
+@keyframes drc-rewind-band { from { transform: translateY(110vh); } to { transform: translateY(-20vh); } }
+@media (prefers-reduced-motion: reduce) { .drc-rewind-lines, .drc-rewind-band { animation: none; } }

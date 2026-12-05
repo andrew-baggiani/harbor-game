@@ -145,6 +145,37 @@ export function chime(kind: "good" | "risky" | "find") {
   });
 }
 
+/** A quiet tape-rewind warble for the flashback (rewind.tsx): a filtered saw that winds down, wobbling. */
+export function tapeRewind(seconds = 0.9) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const wob = ctx.createOscillator();
+  const wobGain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(1100, t);
+  osc.frequency.exponentialRampToValueAtTime(160, t + seconds);
+  wob.frequency.setValueAtTime(14, t);
+  wobGain.gain.setValueAtTime(60, t);
+  wob.connect(wobGain);
+  wobGain.connect(osc.frequency);
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(1800, t);
+  filter.Q.setValueAtTime(2, t);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.03, t + 0.06);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t);
+  wob.start(t);
+  osc.stop(t + seconds + 0.05);
+  wob.stop(t + seconds + 0.05);
+}
+
 export function blip(freq = 520) {
   if (!ctx) return;
   const osc = ctx.createOscillator();
