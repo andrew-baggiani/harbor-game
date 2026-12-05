@@ -88,8 +88,8 @@ export async function handleMcp(request: Request): Promise<Response> {
     const out = await handleMessage(body.value, request.headers, TOOLS, async (name, args) => {
       const r = await runTool(data, name, args);
       if (typeof args.client === "string" && "data" in r) {
-        const c = (r.data as { client?: { id?: string } }).client;
-        client = c?.id;
+        const d = r.data as { client?: { id?: string }; scope?: { client?: { id?: string } } };
+        client = d.client?.id ?? d.scope?.client?.id;
       }
       return r;
     });
