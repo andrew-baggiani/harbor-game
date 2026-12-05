@@ -1428,3 +1428,18 @@ html.reveal-on .site .section-head {
   .site .legal-grid td:first-child { font-weight: 600; font-size: 15px; padding-bottom: 3px; }
   .site .legal-grid td:not(:first-child)::before { content: attr(data-label) ": "; color: var(--color-site-dim); }
 }
+
+/* AI security manual on phones: chapters fold to title and lede, so the page reads as its contents. */
+.site .chap-toggle { display: none; }
+@media (max-width: 767px) {
+  .site .chap { padding-top: 22px; }
+  .site .chap h2 { font-size: 25px; margin-top: 4px; }
+  .site .chap-lede { margin-top: 8px; font-size: 15.5px; color: var(--color-site-mist); }
+  .site .chap-toggle {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; padding: 0;
+    font-size: 14.5px; font-weight: 600; color: var(--color-site-violet-hi);
+  }
+  .site .chap-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .site .chap-body { display: none; margin-top: 12px; }
+  .site .chap[data-open] .chap-body { display: block; }
+}

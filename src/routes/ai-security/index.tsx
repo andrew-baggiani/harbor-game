@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Arrow, btn } from "@/portal/ui";
 import { ChatWidget } from "@/site/ChatWidget";
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
-import { SourceList, SourcesProvider, useChecks } from "@/site/guide/ui";
+import { FoldToggle, SourceList, SourcesProvider, useChecks, useFold } from "@/site/guide/ui";
 import { REVIEWED, SOURCES } from "@/site/guide/sources";
 import { CATEGORY_LABEL, TOOLS } from "@/site/guide/tools";
 import { KIT, KitRail, Stamp } from "@/site/guide/kit";
@@ -66,13 +66,13 @@ function Guide() {
       <SiteNav />
       <SourcesProvider sources={SOURCES}>
         <header className="hero-glow relative">
-          <div className="relative mx-auto grid max-w-[1320px] gap-10 px-6 pb-14 pt-10 md:px-10 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-end lg:gap-14 lg:pb-20 lg:pt-16">
+          <div className="relative mx-auto grid max-w-[1320px] gap-6 px-6 pb-9 pt-6 sm:gap-10 sm:pb-14 sm:pt-10 md:px-10 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-end lg:gap-14 lg:pb-20 lg:pt-16">
             <div>
               <div className="flex flex-wrap items-center gap-3">
                 <Stamp />
                 <span className="hud text-[13px] text-site-dim">Free · Vendor-neutral · No sign-up</span>
               </div>
-              <div className="mt-6 max-w-[640px]">
+              <div className="mt-4 max-w-[640px] sm:mt-6">
                 <FitType
                   as="h1"
                   id="guide-title"
@@ -84,12 +84,12 @@ function Guide() {
                   ]}
                 />
               </div>
-              <p className="mt-6 max-w-[44rem] text-[clamp(1.1rem,1.6vw,1.3rem)] leading-relaxed text-site-mist">
+              <p className="mt-4 max-w-[44rem] text-[16px] leading-relaxed text-site-mist sm:mt-6 sm:text-[clamp(1.1rem,1.6vw,1.3rem)]">
                 Your clients' staff will use AI you didn't pick. This is the practical playbook for what an MSP can still control: the tools and what they
                 do with data, the switches in each console, the threats AI brings, and the extra rules for regulated clients. With working tools, not just
                 advice.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
+              <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-8 sm:gap-3">
                 <a href="/ai-security/assessment" className={`${btn.primary} !px-6 !py-3.5 text-base`}>
                   Assess a client <Arrow size={17} />
                 </a>
@@ -101,7 +101,7 @@ function Guide() {
                 </a>
               </div>
             </div>
-            <aside aria-label="About this manual" className="fm-cover p-6 sm:p-7">
+            <aside aria-label="About this manual" className="fm-cover p-5 sm:p-7">
               <p className="hud text-[12.5px] fm-gold">Dry Run Cyber · Field manual AI-SEC</p>
               <p className="mt-2 text-[22px] font-extrabold leading-tight" style={{ fontStretch: "115%" }}>
                 Securing AI when you can't pick the tool
@@ -125,7 +125,7 @@ function Guide() {
           </div>
         </header>
 
-        <section aria-labelledby="kit-h" className="mx-auto max-w-[1320px] px-6 pb-16 md:px-10">
+        <section aria-labelledby="kit-h" className="mx-auto max-w-[1320px] px-6 pb-10 sm:pb-16 md:px-10">
           <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-16">
             <div>
               <h2 id="kit-h" className="hud text-[14px] fm-gold">
@@ -141,7 +141,7 @@ function Guide() {
 
         <MobileChapterBar active={active} idx={idx} />
 
-        <div className="mx-auto grid max-w-[1320px] gap-12 px-6 pb-28 md:px-10 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-16">
+        <div className="mx-auto grid max-w-[1320px] gap-6 px-6 pb-14 sm:gap-12 sm:pb-28 md:px-10 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-16">
           <nav aria-label="Chapters" className="hidden lg:block">
             <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto pb-6">
               <p className="hud text-[12.5px] text-site-dim">In this manual</p>
@@ -167,7 +167,7 @@ function Guide() {
             </div>
           </nav>
 
-          <main id="main" className="min-w-0 max-w-[780px] space-y-16">
+          <main id="main" className="min-w-0 max-w-[780px] space-y-0 md:space-y-16">
             <WhyNow />
             <ControlStack />
             <Landscape />
@@ -182,7 +182,7 @@ function Guide() {
             <Incidents />
             <People />
             <Rollout />
-            <section aria-labelledby="sources-h" className="border-t border-white/[0.06] pt-14">
+            <SourcesSection>
               <h2 id="sources-h" className="text-2xl font-bold">
                 Sources
               </h2>
@@ -191,10 +191,10 @@ function Guide() {
                 Admin consoles change monthly; when a click path has moved, the source page wins. Background for IT providers, not legal advice. We aren't
                 affiliated with any vendor named here.
               </p>
-              <div className="mt-6">
+              <div className="chap-body mt-6" id="sources-body">
                 <SourceList />
               </div>
-            </section>
+            </SourcesSection>
           </main>
         </div>
       </SourcesProvider>
@@ -209,7 +209,7 @@ function MobileChapterBar({ active, idx }: { active: string; idx: number }) {
   const [open, setOpen] = useState(false);
   const label = CHAPTERS[idx]?.[1] ?? "";
   return (
-    <div className="sticky top-[60px] z-20 border-y border-white/[0.06] bg-site-ink/92 backdrop-blur-xl md:top-[76px] lg:hidden">
+    <div className="sticky top-[64px] z-20 border-y border-white/[0.06] bg-site-ink/92 backdrop-blur-xl md:top-[76px] lg:hidden">
       <button type="button" aria-expanded={open} aria-controls="m-toc" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-6 py-2.5 text-left md:px-10">
         <span className="num fm-gold text-[13px]">{String(idx + 1).padStart(2, "0")}</span>
         <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{label}</span>
@@ -267,4 +267,15 @@ function useScrollProgress(ref: RefObject<HTMLDivElement | null>) {
       window.removeEventListener("scroll", on);
     };
   }, [ref]);
+}
+
+/** The sources list: folded on phones like the chapters, and opened by any footnote link into it. */
+function SourcesSection({ children }: { children: React.ReactNode }) {
+  const { ref, open, setOpen, shown } = useFold();
+  return (
+    <section ref={ref} aria-labelledby="sources-h" data-open={open ? "true" : undefined} className="chap border-t border-white/[0.06] pt-14">
+      {children}
+      <FoldToggle id="sources-body" open={open} shown={shown} onToggle={() => setOpen((o) => !o)} label="sources" />
+    </section>
+  );
 }
