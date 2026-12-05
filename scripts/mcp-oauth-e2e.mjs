@@ -16,6 +16,17 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
+// A keep-alive connection the local Worker closed while a slow `wrangler d1 execute` ran: retry once on a fresh one.
+const rawFetch = globalThis.fetch;
+globalThis.fetch = async (...args) => {
+  try {
+    return await rawFetch(...args);
+  } catch (err) {
+    if (err?.cause?.code === "UND_ERR_SOCKET") return rawFetch(...args);
+    throw err;
+  }
+};
+
 const BASE = process.env.BASE ?? "http://127.0.0.1:8899";
 const PERSIST = process.env.PERSIST ?? "/tmp/wst-oauth";
 const MCP = `${BASE}/mcp`;
