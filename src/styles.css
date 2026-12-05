@@ -1374,3 +1374,21 @@ html.reveal-on .site .section-head {
   .site .week-rail a > span:nth-child(3) { font-size: 14px; }
   .site .facade { height: 84px; }
 }
+
+/* Partners on phones: terms as a rail of spec cards, a tighter timeline. */
+@media (max-width: 639px) {
+  .site .terms { border: 0; border-radius: 0; background: none; overflow-x: auto; margin-inline: -1.5rem; padding-inline: 1.5rem; }
+  .site .terms .terms-cell { width: min(78%, 20rem); flex-shrink: 0; scroll-snap-align: start; padding: 18px 18px 20px; border: 1px solid var(--color-site-rule) !important; border-radius: 18px; background: #121620; }
+  .site .terms .terms-cell:first-child { background: radial-gradient(80% 60% at 0% 0%, rgb(139 44 245 / 0.16), transparent 70%), #121620; }
+  .site .terms .display { font-size: 32px; }
+  .site .step { padding-top: 26px; }
+  .site .step .step-num { font-size: 34px !important; }
+  .site .step > span.mt-3 { margin-top: 6px; }
+  .site .step > span.mt-4 { margin-top: 6px; }
+}
+@media (max-width: 639px) {
+  .site .pp-head { flex-wrap: nowrap; align-items: flex-start; gap: 10px; }
+  .site .pp-head > div:first-child { flex: 1 1 auto; }
+  .site .pp-head p.mt-2 { font-size: 14px; }
+  .site .pp-gauge { zoom: 0.62; flex-shrink: 0; }
+}
