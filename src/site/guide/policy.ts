@@ -6,7 +6,7 @@ export type Group = "assistants" | "specialized" | "builders" | "platforms";
 
 /** BAA: "yes" where the vendor offers one on the named plan, "some" where only some plans or a sales process, "no" where documented as excluded, "ask" where unknown. */
 export type Baa = "yes" | "some" | "no" | "ask";
-export type CatalogTool = { id: string; name: string; group: Group; plans: string[]; baa: Baa; note?: string };
+export type CatalogTool = { id: string; name: string; group: Group; plans: string[]; baa: Baa; note?: string; /** For "some": the plans a BAA can cover. */ baaPlans?: string[] };
 
 export const GROUP_LABEL: Record<Group, string> = {
   assistants: "General assistants",
@@ -16,19 +16,19 @@ export const GROUP_LABEL: Record<Group, string> = {
 };
 
 export const CATALOG: CatalogTool[] = [
-  { id: "copilot", name: "Microsoft Copilot (Microsoft 365)", group: "assistants", plans: ["Copilot Chat (work account)", "Microsoft 365 Copilot", "Microsoft 365 Copilot Business"], baa: "yes", note: "Covered under Microsoft's BAA; web search queries are not." },
-  { id: "chatgpt", name: "ChatGPT", group: "assistants", plans: ["ChatGPT Business", "ChatGPT Enterprise"], baa: "some", note: "BAA only on sales-managed Enterprise, not Business." },
-  { id: "claude", name: "Claude", group: "assistants", plans: ["Claude Team", "Claude Enterprise"], baa: "some", note: "BAA on Enterprise after the HIPAA setting is turned on." },
-  { id: "gemini", name: "Gemini in Google Workspace", group: "assistants", plans: ["Workspace Business or Enterprise"], baa: "yes", note: "Covered once a super admin accepts Google's BAA." },
+  { id: "copilot", name: "Microsoft Copilot (Microsoft 365)", group: "assistants", plans: ["Copilot Chat (work account)", "Microsoft 365 Copilot"], baa: "yes", note: "Supports HIPAA when properly configured; web search queries aren't covered by the BAA." },
+  { id: "chatgpt", name: "ChatGPT", group: "assistants", plans: ["ChatGPT Business", "ChatGPT Enterprise", "ChatGPT Enterprise (Regulated Workspace)", "ChatGPT for Healthcare"], baa: "some", baaPlans: ["ChatGPT Enterprise (Regulated Workspace)", "ChatGPT for Healthcare"], note: "BAA only on HIPAA-eligible offerings such as ChatGPT for Healthcare; not Business." },
+  { id: "claude", name: "Claude", group: "assistants", plans: ["Claude Team", "Claude Enterprise"], baa: "some", baaPlans: ["Claude Enterprise"], note: "BAA on Enterprise after the Primary Owner enables HIPAA; some features excluded." },
+  { id: "gemini", name: "Gemini in Google Workspace", group: "assistants", plans: ["Workspace Business or Enterprise"], baa: "yes", note: "Can support HIPAA under Google's BAA; Gemini Notebook and Gemini in Chrome aren't covered." },
   { id: "grok", name: "Grok", group: "assistants", plans: ["Grok Business", "Grok Enterprise"], baa: "ask" },
-  { id: "perplexity", name: "Perplexity", group: "assistants", plans: ["Enterprise Pro"], baa: "some", note: "BAA through sales on Enterprise plans." },
+  { id: "perplexity", name: "Perplexity", group: "assistants", plans: ["Enterprise Pro", "Enterprise Max"], baa: "ask" },
   { id: "meta", name: "Meta AI", group: "assistants", plans: ["Business account"], baa: "ask" },
-  { id: "github-copilot", name: "GitHub Copilot", group: "specialized", plans: ["Business", "Enterprise"], baa: "no", note: "Outside Microsoft's HIPAA BAA." },
+  { id: "github-copilot", name: "GitHub Copilot", group: "specialized", plans: ["Business", "Enterprise"], baa: "ask" },
   { id: "cursor", name: "Cursor", group: "specialized", plans: ["Teams", "Enterprise"], baa: "ask" },
   { id: "notebooklm", name: "NotebookLM", group: "specialized", plans: ["Workspace account"], baa: "ask" },
   { id: "firefly", name: "Adobe Firefly", group: "specialized", plans: ["Business / Enterprise"], baa: "ask" },
   { id: "midjourney", name: "Midjourney", group: "specialized", plans: ["Pro / Mega"], baa: "ask" },
-  { id: "otter", name: "Otter.ai", group: "specialized", plans: ["Business", "Enterprise"], baa: "ask" },
+  { id: "otter", name: "Otter.ai", group: "specialized", plans: ["Business", "Enterprise"], baa: "ask", note: "Announced HIPAA compliance in July 2025; confirm the plan and BAA." },
   { id: "zoom-ai", name: "Zoom AI Companion", group: "specialized", plans: ["Business account"], baa: "ask" },
   { id: "grammarly", name: "Grammarly", group: "specialized", plans: ["Business", "Enterprise"], baa: "ask" },
   { id: "canva", name: "Canva AI", group: "specialized", plans: ["Teams", "Enterprise"], baa: "ask" },
@@ -37,11 +37,11 @@ export const CATALOG: CatalogTool[] = [
   { id: "zapier", name: "Zapier Agents", group: "builders", plans: ["Team", "Enterprise"], baa: "ask" },
   { id: "make", name: "Make", group: "builders", plans: ["Teams", "Enterprise"], baa: "ask" },
   { id: "n8n", name: "n8n", group: "builders", plans: ["Self-hosted", "Cloud"], baa: "ask" },
-  { id: "azure-openai", name: "Azure OpenAI Service", group: "platforms", plans: ["Company Azure subscription"], baa: "yes" },
-  { id: "bedrock", name: "AWS Bedrock", group: "platforms", plans: ["Company AWS account"], baa: "yes" },
-  { id: "vertex", name: "Google Vertex AI", group: "platforms", plans: ["Company Google Cloud project"], baa: "yes" },
-  { id: "openai-api", name: "OpenAI API", group: "platforms", plans: ["Company organization"], baa: "some", note: "BAA available for approved customers." },
-  { id: "anthropic-api", name: "Anthropic API", group: "platforms", plans: ["Company organization"], baa: "some", note: "BAA covers HIPAA-ready API use." },
+  { id: "azure-openai", name: "Azure OpenAI Service", group: "platforms", plans: ["Company Azure subscription"], baa: "ask", note: "Check Microsoft's current HIPAA in-scope services list." },
+  { id: "bedrock", name: "AWS Bedrock", group: "platforms", plans: ["Company AWS account"], baa: "ask", note: "Check AWS's current HIPAA eligible services list." },
+  { id: "vertex", name: "Google Vertex AI", group: "platforms", plans: ["Company Google Cloud project"], baa: "ask", note: "Check Google Cloud's current HIPAA covered products list." },
+  { id: "openai-api", name: "OpenAI API", group: "platforms", plans: ["Company organization"], baa: "some", baaPlans: ["Company organization"], note: "BAA requires Modified Retention, unless OpenAI says otherwise." },
+  { id: "anthropic-api", name: "Anthropic API", group: "platforms", plans: ["Company organization"], baa: "some", baaPlans: ["Company organization"], note: "BAA after the Primary Owner signs; some API features aren't covered." },
 ];
 export const toolById = (id: string) => CATALOG.find((t) => t.id === id);
 
@@ -78,6 +78,8 @@ export type PolicyInput = {
   tools: Record<string, Approved>;
   custom: { name: string; max: DataClass }[];
   never: string[];
+  /** Tools that are not approved, by name. */
+  blocked: string[];
   highRisk: { use: string; owner: string }[];
   rules: { extensions: boolean; notetakers: boolean; agents: boolean; code: boolean; disclose: boolean; likeness: boolean };
 };
@@ -97,6 +99,7 @@ export const DEFAULT_POLICY: PolicyInput = {
   tools: Object.fromEntries(CATALOG.map((t) => [t.id, off(t.id, t.group === "assistants" || t.group === "platforms" ? "confidential" : "internal")])),
   custom: [],
   never: [],
+  blocked: [],
   highRisk: [],
   rules: { extensions: true, notetakers: true, agents: true, code: true, disclose: true, likeness: true },
 };
@@ -116,7 +119,7 @@ export const PRESETS: { id: string; label: string; apply: (p: PolicyInput) => Po
   {
     id: "accounting",
     label: "Accounting or finance firm",
-    apply: (p) => withTools({ ...p, industries: ["finance"], highRisk: [{ use: "Decisions about money: payments, pricing, credit", owner: "Managing partner" }] }, { copilot: ["Microsoft 365 Copilot Business", "confidential"], chatgpt: ["ChatGPT Business", "confidential"] }),
+    apply: (p) => withTools({ ...p, industries: ["finance"], highRisk: [{ use: "Decisions about money: payments, pricing, credit", owner: "Managing partner" }] }, { copilot: ["Microsoft 365 Copilot", "confidential"], chatgpt: ["ChatGPT Business", "confidential"] }),
   },
   {
     id: "law",
@@ -156,11 +159,12 @@ export function review(i: PolicyInput): { score: number; findings: Finding[] } {
   check(!!i.contact.trim(), "A reporting contact.", "Add a reporting contact so mistakes get reported fast.");
   check(i.review !== "yearly", `Reviewed ${i.review}.`, "Review at least twice a year; the AI platforms change monthly.");
   check(i.never.length > 0, `${i.never.length} specific “never share” item${i.never.length === 1 ? "" : "s"}.`, "Add a few “never share” items in the client's own words (their systems, their customers).");
+  check(i.blocked.length > 0, `${i.blocked.length} tool${i.blocked.length === 1 ? "" : "s"} named as not allowed.`, "Name the tools that aren't allowed, so “not on the list” isn't a guessing game.");
   check(i.highRisk.length > 0, `${i.highRisk.length} high-risk use${i.highRisk.length === 1 ? "" : "s"} with a human in the lead.`, "List the high-risk uses that always need a person to decide.");
   const builders = approved.some((t) => t.group === "builders");
   if (builders) check(i.rules.agents, "Agent builders are approved with an approval rule for agents.", "You approved an agent builder but turned off the agents rule.", "risk");
   if (has("healthcare")) {
-    const gaps = approved.filter((t) => i.tools[t.id].max === "regulated" && t.baa !== "yes" && !(t.baa === "some" && /Enterprise|API|organization/i.test(i.tools[t.id].plan)));
+    const gaps = approved.filter((t) => i.tools[t.id].max === "regulated" && t.baa !== "yes" && !(t.baa === "some" && t.baaPlans?.includes(i.tools[t.id].plan)));
     check(!gaps.length, "Patient data is only allowed in tools that offer a BAA on the chosen plan.", `Patient data is allowed in ${gaps.map((g) => g.name).join(", ")}, which ${gaps.length === 1 ? "has" : "have"} no confirmed BAA on that plan.`, "risk");
   }
   if (has("defense")) {
@@ -249,6 +253,9 @@ export function buildPolicy(i: PolicyInput): Block[] {
       { t: "table", head: ["Tool", "Account and plan", "Highest information allowed"], rows: tools.map((t) => [t.name, t.plan, CLASS_LABEL[t.max]]) },
     );
   } else b.push({ t: "p", text: "No AI tools are approved yet. Until one is, do not use AI tools with company information." });
+  const blocked = i.blocked.map((x) => x.trim()).filter(Boolean);
+  if (blocked.length)
+    b.push({ t: "p", text: "These AI tools are not approved. Don't use them for company work or with company information, on any account or device:" }, { t: "ul", items: blocked });
   b.push({ t: "p", text: `To request a new AI tool or feature, contact ${contact}. ${owner} decides with IT, after checking the vendor's data handling, security and contract terms. Requests are answered within one week.` });
 
   b.push(
@@ -386,6 +393,7 @@ export function buildQuickCard(i: PolicyInput): Block[] {
     { t: "title", text: "Using AI at work: the short version", sub: org },
     { t: "h", text: "Use these, signed in with your work account" },
     tools.length ? { t: "table", head: ["Tool", "Highest information allowed"], rows: tools.map((t) => [`${t.name}: ${t.plan}`, CLASS_LABEL[t.max]]) } : { t: "p", text: "No AI tools are approved yet. Ask before using one." },
+    ...(i.blocked.filter((x) => x.trim()).length ? ([{ t: "h", text: "Not these" }, { t: "ul", items: i.blocked.filter((x) => x.trim()) }] as Block[]) : []),
     { t: "h", text: "Never" },
     {
       t: "ul",
@@ -497,6 +505,7 @@ export function mergeConfig(saved: Partial<PolicyInput>): PolicyInput {
     rules: { ...DEFAULT_POLICY.rules, ...(saved.rules ?? {}) },
     custom: saved.custom ?? [],
     never: saved.never ?? [],
+    blocked: saved.blocked ?? [],
     highRisk: saved.highRisk ?? [],
     industries: saved.industries ?? [],
   };

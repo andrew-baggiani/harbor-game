@@ -4,7 +4,8 @@ import { Check } from "@/portal/ui";
 
 /* ------------------------------------------------------------------ sources (numbered footnotes) */
 
-export type Source = { id: string; title: string; url: string; publisher: string };
+import type { Source } from "@/site/guide/sources";
+export type { Source };
 const SourcesCtx = createContext<Source[]>([]);
 export const SourcesProvider = ({ sources, children }: { sources: Source[]; children: ReactNode }) => (
   <SourcesCtx.Provider value={sources}>{children}</SourcesCtx.Provider>

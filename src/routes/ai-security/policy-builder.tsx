@@ -26,6 +26,10 @@ import {
   type Industry,
   type PolicyInput,
 } from "@/site/guide/policy";
+import { ASSESS_KEY, approvedPolicyIds, blockedNames, policyIndustries, safeParse, type Assessment } from "@/site/guide/assessment";
+import { REVIEWED } from "@/site/guide/sources";
+import { TOOLS } from "@/site/guide/tools";
+import { copyText } from "@/site/guide/kit";
 
 export const Route = createFileRoute("/ai-security/policy-builder")({
   head: () => ({
@@ -34,7 +38,7 @@ export const Route = createFileRoute("/ai-security/policy-builder")({
       {
         name: "description",
         content:
-          "Build a branded AI acceptable use policy in minutes: 26-tool catalog with per-tool data limits, HIPAA BAA checks, high-risk uses, HIPAA, CMMC and EU clauses, plus a one-page staff summary. Word, PDF or Markdown. Free, no sign-up.",
+          "Build a branded AI acceptable use policy in minutes: approved and blocked tools with per-tool data limits, HIPAA BAA checks, high-risk uses, HIPAA, CMMC and EU clauses, plus a one-page staff summary. Imports your client risk assessment. Word, PDF or Markdown. Free, no sign-up.",
       },
       { name: "theme-color", content: "#101319" },
       { property: "og:title", content: "Free AI usage policy builder for MSPs" },
@@ -58,7 +62,29 @@ function Builder() {
   const [p, setP] = useState<PolicyInput>(DEFAULT_POLICY);
   const [doc, setDoc] = useState<Doc>("policy");
   const [done, setDone] = useState(false);
+  const [found, setFound] = useState<Assessment | null>(null);
   const toast = useToast();
+  useEffect(() => {
+    try {
+      setFound(safeParse(window.localStorage.getItem(ASSESS_KEY)));
+    } catch {
+      /* no storage */
+    }
+  }, []);
+  function importAssessment(a: Assessment) {
+    const ids = approvedPolicyIds(a);
+    setP((x) => ({
+      ...x,
+      audience: "client",
+      org: a.client.trim() || x.org,
+      preparedBy: a.msp.trim() || x.preparedBy,
+      industries: [...new Set([...x.industries.filter((k) => k === "eu"), ...policyIndustries(a)])],
+      tools: Object.fromEntries(CATALOG.map((t) => [t.id, ids.includes(t.id) ? { ...x.tools[t.id], on: true } : x.tools[t.id]])),
+      blocked: [...new Set([...x.blocked, ...blockedNames(a)])],
+    }));
+    setFound(null);
+    toast("Assessment imported: client, industry, approved and blocked tools.");
+  }
   useEffect(() => {
     const hash = new URLSearchParams(window.location.hash.slice(1)).get("c");
     const shared = hash ? decodeConfig(hash) : null;
@@ -109,6 +135,10 @@ function Builder() {
   function md() {
     save(new Blob([toMarkdown(blocks)], { type: "text/markdown" }), `${base}.md`);
     toast("Markdown downloaded.");
+  }
+  async function copyMd() {
+    const ok = await copyText(toMarkdown(blocks));
+    toast(ok ? "Copied as Markdown." : "Copy isn't available here.", ok ? "ok" : "err");
   }
   async function share() {
     const url = `${window.location.origin}/ai-security/policy-builder#c=${encodeConfig(p)}`;
@@ -166,11 +196,30 @@ function Builder() {
 
         <div className="mt-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
           <form className="no-print space-y-5" onSubmit={(e) => e.preventDefault()}>
+            {found ? (
+              <div className="rounded-2xl bg-site-violet/[0.1] p-5 ring-1 ring-inset ring-site-violet/40">
+                <p className="font-bold">Use your assessment{found.client.trim() ? ` for ${found.client.trim()}` : ""}?</p>
+                <p className="mt-1 text-sm text-site-mist">Fills the client, industry, approved tools and blocked tools. You can change anything after.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className={`${btn.primary} !py-2 text-sm`} onClick={() => importAssessment(found)}>
+                    Import assessment
+                  </button>
+                  <button type="button" className={`${btn.quiet}`} onClick={() => setFound(null)}>
+                    Not now
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <a href="/ai-security/assessment" className="block rounded-2xl px-5 py-3.5 text-sm text-site-mist ring-1 ring-inset ring-white/[0.08] transition hover:text-site-paper hover:ring-white/20">
+                <span className="hud mr-2 text-[#e3c48e]">RA</span> Start with the client risk assessment and import the results here →
+              </a>
+            )}
             <Basics p={p} set={set} />
             <Tools p={p} set={set} />
+            <Blocked p={p} set={set} />
             <Never p={p} set={set} />
             <HighRisk p={p} set={set} />
-            <Section n={5} title="Industry" hint="Adds the clauses each regime needs, and the BAA check for healthcare.">
+            <Section n={6} title="Industry" hint="Adds the clauses each regime needs, and the BAA check for healthcare.">
               <div className="grid gap-1">
                 {(Object.keys(INDUSTRY_LABEL) as Industry[]).map((k) => (
                   <Tick
@@ -182,7 +231,7 @@ function Builder() {
                 ))}
               </div>
             </Section>
-            <Section n={6} title="Rules">
+            <Section n={7} title="Rules">
               {(
                 [
                   ["agents", "Agents and connectors need IT approval, and a person approves actions"],
@@ -197,8 +246,8 @@ function Builder() {
               ))}
             </Section>
             <p className="px-1 text-sm leading-relaxed text-site-dim">
-              A starting template, not legal advice. Have it reviewed for the client's industry and location. BAA notes reflect vendor documentation as of
-              November 2026; confirm before relying on them.
+              A starting template, not legal advice. Have it reviewed for the client's industry and location. BAA notes reflect vendor documentation as of{" "}
+              {REVIEWED}; confirm before relying on them.
             </p>
           </form>
 
@@ -227,8 +276,11 @@ function Builder() {
                 <button type="button" className={`${btn.ghost} !py-2`} onClick={md}>
                   Markdown
                 </button>
+                <button type="button" className={`${btn.ghost} !py-2`} onClick={copyMd}>
+                  <Copy size={15} /> Copy
+                </button>
                 <button type="button" className={`${btn.ghost} !py-2`} onClick={share} title="Copy a link that reopens these settings">
-                  <Copy size={15} /> Share link
+                  Share link
                 </button>
               </div>
             </div>
@@ -378,7 +430,14 @@ function Tools({ p, set }: { p: PolicyInput; set: Setter }) {
                     <label className="flex cursor-pointer items-start gap-3">
                       <input type="checkbox" className="mt-1 h-4 w-4 accent-[#8b2cf5]" checked={v.on} onChange={(e) => set("tools", { ...p.tools, [t.id]: { ...v, on: e.target.checked } })} />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{t.name}</span>
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <span className="font-semibold">{t.name}</span>
+                          {DIR[t.id] ? (
+                            <a href={`/ai-security/tools#${DIR[t.id]}`} target="_blank" rel="noopener" className="text-[12.5px] font-semibold text-site-violet-hi hover:underline" onClick={(e) => e.stopPropagation()}>
+                              Directory ↗
+                            </a>
+                          ) : null}
+                        </span>
                         {health || v.on ? (
                           <span className="mt-1 flex flex-wrap items-center gap-2">
                             <Pill tone={baaTone}>{baaText}</Pill>
@@ -432,7 +491,70 @@ function Tools({ p, set }: { p: PolicyInput; set: Setter }) {
   );
 }
 
-/* ------------------------------------------------------------------ 3, 4 */
+/* ------------------------------------------------------------------ 3. blocked */
+
+const DIR: Record<string, string> = Object.fromEntries(TOOLS.filter((t) => t.policyId).map((t) => [t.policyId!, t.id]));
+const BLOCK_SUGGESTIONS = ["Personal AI accounts, free or paid", ...TOOLS.filter((t) => t.risk === "high").map((t) => t.name)];
+
+function Blocked({ p, set }: { p: PolicyInput; set: Setter }) {
+  const [draft, setDraft] = useState("");
+  const add = (x: string) => {
+    if (x.trim() && !p.blocked.includes(x.trim())) set("blocked", [...p.blocked, x.trim()]);
+  };
+  const unused = BLOCK_SUGGESTIONS.filter((s) => !p.blocked.includes(s));
+  return (
+    <Section n={3} title="Blocked tools" hint="Name what isn't allowed, so “it wasn't on the list” isn't a guessing game. See the directory for why each is high risk.">
+      {unused.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {unused.map((s) => (
+            <button key={s} type="button" onClick={() => add(s)} className="rounded-full px-3 py-1.5 text-left text-[13px] font-semibold text-site-mist ring-1 ring-inset ring-white/12 transition hover:text-site-paper hover:ring-site-alarm/50">
+              + {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex gap-2">
+        <input
+          aria-label="Add a blocked tool"
+          className={`${field} !py-2`}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add(draft);
+              setDraft("");
+            }
+          }}
+          placeholder="e.g. Unapproved AI browser extensions"
+        />
+        <button
+          type="button"
+          className={`${btn.ghost} !py-2`}
+          onClick={() => {
+            add(draft);
+            setDraft("");
+          }}
+        >
+          Add
+        </button>
+      </div>
+      {p.blocked.length ? (
+        <ul className="space-y-1.5">
+          {p.blocked.map((x, k) => (
+            <li key={k} className="flex items-start gap-2 rounded-xl bg-site-alarm/[0.06] px-3 py-2 text-[15px] ring-1 ring-inset ring-site-alarm/20">
+              <span aria-hidden="true" className="mt-0.5 text-[#ff8a8d]">⊘</span>
+              <span className="flex-1">{x}</span>
+              <RemoveBtn onClick={() => set("blocked", p.blocked.filter((_, j) => j !== k))} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Section>
+  );
+}
+
+/* ------------------------------------------------------------------ 4, 5 */
 
 function Never({ p, set }: { p: PolicyInput; set: Setter }) {
   const [draft, setDraft] = useState("");
@@ -441,7 +563,7 @@ function Never({ p, set }: { p: PolicyInput; set: Setter }) {
     setDraft("");
   };
   return (
-    <Section n={3} title="Never share" hint="In the client's own words: their systems, their customers, their secrets. Passwords and keys are always included.">
+    <Section n={4} title="Never share" hint="In the client's own words: their systems, their customers, their secrets. Passwords and keys are always included.">
       <div className="flex gap-2">
         <input
           aria-label="Add a never-share item"
@@ -477,7 +599,7 @@ function Never({ p, set }: { p: PolicyInput; set: Setter }) {
 function HighRisk({ p, set }: { p: PolicyInput; set: Setter }) {
   const unused = HIGH_RISK_SUGGESTIONS.filter((s) => !p.highRisk.some((h) => h.use === s));
   return (
-    <Section n={4} title="High-risk uses" hint="AI can help, but a named person decides. Pick from the suggestions or write your own.">
+    <Section n={5} title="High-risk uses" hint="AI can help, but a named person decides. Pick from the suggestions or write your own.">
       {unused.length ? (
         <div className="flex flex-wrap gap-1.5">
           {unused.map((s) => (
@@ -561,8 +683,11 @@ function NextSteps() {
         <a href="/week/ai" className={`${btn.primary} !py-2 text-sm`}>
           See the AI shift
         </a>
-        <a href="/ai-security#platforms" className={`${btn.ghost} !py-2 text-sm`}>
-          Open the platform playbooks
+        <a href="/ai-security/handout" className={`${btn.ghost} !py-2 text-sm`}>
+          Make the staff handout
+        </a>
+        <a href="/ai-security/tools" className={`${btn.ghost} !py-2 text-sm`}>
+          Configure each tool
         </a>
       </div>
     </div>
