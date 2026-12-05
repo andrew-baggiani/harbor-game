@@ -1669,3 +1669,21 @@ html.reveal-on .site .section-head {
 
 .site .qr-sign::after { content: ""; position: absolute; left: 50%; top: 100%; width: 5px; height: 34px; transform: translateX(-50%); background: linear-gradient(180deg, #59606e, #2a2f3a); }
 @media (max-width: 639px) { .site .qr-sign { margin-bottom: 22px; } .site .qr-sign::after { height: 22px; } }
+
+/* Sample record: a rubber stamp, and the night's decisions on a rail (gold for right calls, red for misses). */
+.site .rec-stamp {
+  position: absolute; top: -16px; right: 22px; z-index: 2; display: grid; justify-items: center; padding: 6px 14px 5px;
+  border: 2.5px solid rgb(196 165 116 / 0.85); border-radius: 8px; transform: rotate(-7deg);
+  font: 700 22px/1 var(--font-game); letter-spacing: 0.22em; text-transform: uppercase; color: #d9b77f;
+  background: rgb(16 19 25 / 0.92); box-shadow: 0 0 0 4px rgb(16 19 25 / 0.92), inset 0 0 0 2px rgb(196 165 116 / 0.25);
+}
+.site .rec-stamp small { font-size: 9.5px; letter-spacing: 0.18em; color: rgb(217 183 127 / 0.8); margin-top: 2px; }
+@media (min-width: 768px) {
+  .site .record ol { position: relative; }
+  .site .record ol::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: calc(5.5rem + 0.5rem - 0.5px); width: 1px; background: linear-gradient(180deg, transparent, var(--color-site-rule) 6%, var(--color-site-rule) 94%, transparent); }
+  .site .rec-row { position: relative; }
+  .site .rec-row::before { content: ""; position: absolute; left: calc(5.5rem + 0.5rem - 5px); top: 1.75rem; width: 10px; height: 10px; border-radius: 99px; background: var(--color-site-alarm); box-shadow: 0 0 0 4px var(--color-site-ink-2), 0 0 12px rgb(255 90 95 / 0.6); }
+  .site .rec-row[data-good]::before { background: #c4a574; box-shadow: 0 0 0 4px var(--color-site-ink-2), 0 0 10px rgb(196 165 116 / 0.5); }
+}
+@media (max-width: 639px) { .site .rec-stamp { top: -12px; right: 12px; font-size: 16px; padding: 4px 10px; } }
+@media print { .site .rec-stamp { box-shadow: none; background: #fff; } }

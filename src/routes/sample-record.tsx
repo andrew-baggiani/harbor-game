@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FitType } from "@/site/FitType";
 import { useState } from "react";
 import { mondayScenarios } from "@/game/scenarios";
 import { SiteFooter, SiteNav, SkipLink } from "@/site/SiteChrome";
@@ -104,7 +105,9 @@ function SampleRecord() {
       <main id="main" className="mx-auto max-w-[1040px] px-6 pb-14 pt-7 sm:pb-28 sm:pt-10 md:px-10 lg:pt-16">
         <div className="no-print flex flex-wrap items-end justify-between gap-4 sm:gap-6">
           <div>
-            <h1 className="display text-[34px] sm:text-[56px]">A sample record</h1>
+            <div className="max-w-[280px] sm:max-w-[460px]">
+              <FitType as="h1" id="record-title" label="A sample record" lines={[["A sample", 6.5031], ["record", 5.495]]} />
+            </div>
             <p className="mt-3 max-w-[36rem] text-[16px] leading-relaxed text-site-mist sm:mt-5 sm:text-lg">
               This is what an admin or auditor gets for one person who finished Monday. The learner and company are made up; the controls are the ones the shift
               really maps to.
@@ -121,7 +124,11 @@ function SampleRecord() {
           </div>
         </div>
 
-        <article className="record panel mt-6 !p-4 sm:mt-10 sm:!p-10" aria-label="Training record">
+        <article className="record panel relative mt-6 !p-4 sm:mt-10 sm:!p-10" aria-label="Training record">
+          <span className="rec-stamp" aria-hidden="true">
+            Sample
+            <small>Made-up learner</small>
+          </span>
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4 sm:gap-6 sm:pb-6">
             <div>
               <p className="text-sm text-site-dim">Security awareness training record</p>
@@ -148,7 +155,7 @@ function SampleRecord() {
 
           <ol className="divide-y divide-white/[0.06]">
             {ROWS.map((r) => (
-              <li key={r.id} className="grid gap-1.5 py-3.5 sm:gap-3 sm:py-5 md:grid-cols-[5.5rem_1fr_minmax(0,17rem)] md:gap-6">
+              <li key={r.id} data-good={r.good || undefined} className="rec-row grid gap-1.5 py-3.5 sm:gap-3 sm:py-5 md:grid-cols-[5.5rem_1fr_minmax(0,17rem)] md:gap-6">
                 <span className="num text-[13.5px] text-site-dim sm:text-[15px]">{time(r.ts)}</span>
                 <div>
                   <p className="font-semibold">{r.beat}</p>
