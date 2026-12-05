@@ -280,7 +280,7 @@ function Basics({ p, set }: { p: PolicyInput; set: Setter }) {
         ))}
       </div>
       <Field label="Organization name">
-        <input className={field} value={p.org} onChange={(e) => set("org", e.target.value)} placeholder={p.audience === "msp" ? "Copperline Networks" : "Acme Freight"} />
+        <input className={field} value={p.org} onChange={(e) => set("org", e.target.value)} placeholder={p.audience === "msp" ? "Copperline Networks" : "Kittredge Freight"} />
       </Field>
       {p.audience === "client" ? (
         <Field label="Prepared by" hint="Your MSP's name, shown on the policy.">
