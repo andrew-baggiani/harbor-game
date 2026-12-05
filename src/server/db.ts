@@ -96,6 +96,37 @@ export async function createMagicLink(
   return token;
 }
 
+/**
+ * A sign-in link for an email address. An existing user gets an ordinary magic link; an address with no account yet
+ * gets a sign-in request, and its user row is created only when the link is actually used (so requests for random
+ * addresses leave nothing behind). Returns the token and how many links for that address are still live.
+ */
+export async function createSignInLink(db: D1Database, email: string, next: string): Promise<{ token: string } | { tooMany: true }> {
+  const user = await findUser(db, email);
+  const live = user
+    ? await db.prepare("SELECT COUNT(*) AS n FROM magic_links WHERE user_id = ? AND expires_at > ?").bind(user.id, now()).first<{ n: number }>()
+    : await db.prepare("SELECT COUNT(*) AS n FROM signin_requests WHERE email = ? AND expires_at > ?").bind(email, now()).first<{ n: number }>();
+  if ((live?.n ?? 0) >= 5) return { tooMany: true };
+  if (user) return { token: await createMagicLink(db, user.id, next) };
+  const token = newToken();
+  await db
+    .prepare("INSERT INTO signin_requests (token_hash, email, next_path, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(await sha256(token), email, next, now() + MAGIC_TTL, now())
+    .run();
+  if (Math.random() < 0.05) await db.prepare("DELETE FROM signin_requests WHERE expires_at < ?").bind(now() - 86_400_000).run().catch(() => {});
+  return { token };
+}
+
+type RequestRow = { email: string; next_path: string | null; expires_at: number; used_at: number | null };
+
+async function peekSignInRequest(db: D1Database, token: string): Promise<RequestRow | null> {
+  const row = await db
+    .prepare("SELECT email, next_path, expires_at, used_at FROM signin_requests WHERE token_hash = ?")
+    .bind(await sha256(token))
+    .first<RequestRow>();
+  return row && !row.used_at && row.expires_at >= now() ? row : null;
+}
+
 type MagicRow = { user_id: string; next_path: string | null; expires_at: number; used_at: number | null; membership_id: string | null };
 
 /** The sign-in link behind a token, if still usable, without using it up (for the "Sign in as …?" page). */
@@ -106,8 +137,9 @@ export async function peekMagicLink(db: D1Database, token: string): Promise<{ us
     )
     .bind(await sha256(token))
     .first<MagicRow & { email: string }>();
-  if (!row || row.used_at || row.expires_at < now()) return null;
-  return { userId: row.user_id, email: row.email, next: row.next_path ?? "/portal" };
+  if (row && !row.used_at && row.expires_at >= now()) return { userId: row.user_id, email: row.email, next: row.next_path ?? "/portal" };
+  const req = await peekSignInRequest(db, token);
+  return req ? { userId: "", email: req.email, next: req.next_path ?? "/portal" } : null;
 }
 
 export async function consumeMagicLink(
@@ -119,7 +151,16 @@ export async function consumeMagicLink(
     .prepare("SELECT user_id, next_path, expires_at, used_at, membership_id FROM magic_links WHERE token_hash = ?")
     .bind(hash)
     .first<MagicRow>();
-  if (!row || row.used_at || row.expires_at < now()) return null;
+  if (!row) {
+    // A first sign-in: the account is created now that the link has been used.
+    const req = await peekSignInRequest(db, token);
+    if (!req) return null;
+    const used = await db.prepare("UPDATE signin_requests SET used_at = ? WHERE token_hash = ? AND used_at IS NULL").bind(now(), hash).run();
+    if (!used.meta?.changes) return null;
+    const user = await findOrCreateUser(db, req.email);
+    return { userId: user.id, next: req.next_path ?? "/portal", membershipId: null };
+  }
+  if (row.used_at || row.expires_at < now()) return null;
   const res = await db
     .prepare("UPDATE magic_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL")
     .bind(now(), hash)
