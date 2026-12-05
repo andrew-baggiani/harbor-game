@@ -104,7 +104,7 @@ function TeamCalc() {
   const shownList = useTween(list, 400);
   const pct = ((n - 5) / (QUOTE_FROM - 5)) * 100;
   return (
-    <section aria-labelledby="calc-title" className="mx-auto mt-16 max-w-[1240px] px-6 md:px-10">
+    <section aria-labelledby="calc-title" className="mx-auto mt-16 max-w-[1320px] px-6 md:px-10">
       <div className="calc grid gap-8 rounded-[22px] border border-white/[0.08] bg-[#121620] p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12 lg:p-10">
         <div>
           <h2 id="calc-title" className="text-2xl font-bold" style={{ fontStretch: "112%" }}>
@@ -246,7 +246,7 @@ function Pricing() {
       <SkipLink />
       <SiteNav />
       <main id="main">
-        <section className="mx-auto max-w-[1240px] px-6 pb-10 pt-14 sm:pt-20 md:px-10">
+        <section className="mx-auto max-w-[1320px] px-6 pb-10 pt-14 sm:pt-20 md:px-10">
           <div className="max-w-[640px]">
             <FitType
               as="h1"
@@ -266,7 +266,7 @@ function Pricing() {
           </p>
         </section>
 
-        <section aria-label="Plans" className="mx-auto max-w-[1240px] px-6 md:px-10">
+        <section aria-label="Plans" className="mx-auto max-w-[1320px] px-6 md:px-10">
           <div className="grid border-y border-site-rule lg:grid-cols-3">
             {PLANS.map((p, i) => (
               <div
@@ -319,7 +319,7 @@ function Pricing() {
         <section
           id="trial"
           aria-labelledby="trial-title"
-          className="mx-auto mt-20 max-w-[1240px] scroll-mt-24 px-6 md:px-10"
+          className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 md:px-10"
         >
           <span id="waitlist" className="block scroll-mt-24" aria-hidden="true" />
           <div className="grid gap-10 border-t border-site-rule pt-14 lg:grid-cols-[1fr_1.4fr]">
@@ -346,7 +346,7 @@ function Pricing() {
         <section
           id="demo"
           aria-labelledby="demo-title"
-          className="mx-auto mt-20 max-w-[1240px] scroll-mt-24 px-6 md:px-10"
+          className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 md:px-10"
         >
           <div className="grid gap-10 border-t border-site-rule pt-14 lg:grid-cols-[1fr_1.4fr]">
             <div>
@@ -370,7 +370,7 @@ function Pricing() {
 
         <section
           aria-labelledby="faq-title"
-          className="mx-auto mt-20 max-w-[1240px] px-6 pb-24 md:px-10"
+          className="mx-auto mt-20 max-w-[1320px] px-6 pb-24 md:px-10"
         >
           <div className="border-t border-site-rule pt-14">
             <h2

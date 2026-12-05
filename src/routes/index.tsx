@@ -236,6 +236,7 @@ function HeroFigure({
               />
             </picture>
           ))}
+          <div aria-hidden="true" className="reel-grade pointer-events-none absolute inset-0" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-3.5 pt-12 sm:px-6 sm:pb-5">
             <p key={now.label} className="reel-caption">
               <span className="font-game text-[11px] tracking-[0.2em] text-[#c4a574] sm:text-xs">
@@ -488,7 +489,7 @@ function TryOne() {
 
   return (
     <section aria-labelledby="try-title" className="border-t border-white/[0.06]">
-      <div className="mx-auto grid max-w-[1240px] items-center gap-14 px-6 py-14 sm:py-24 md:px-10 lg:grid-cols-[1fr_minmax(0,500px)] lg:gap-16 lg:py-32 xl:gap-24">
+      <div className="mx-auto grid max-w-[1320px] items-center gap-14 px-6 py-14 sm:py-24 md:px-10 lg:grid-cols-[1fr_minmax(0,500px)] lg:gap-16 lg:py-28 xl:gap-24">
         <div>
           <h2
             id="try-title"
@@ -695,7 +696,7 @@ const BEATS = [
 function Night() {
   return (
     <section id="night" aria-labelledby="night-title" className="border-t border-site-rule">
-      <div className="mx-auto grid max-w-[1240px] gap-12 px-6 py-14 sm:py-24 md:px-10 lg:gap-16 lg:py-32">
+      <div className="mx-auto grid max-w-[1320px] gap-12 px-6 py-16 sm:py-24 md:px-10 lg:gap-16 lg:py-28">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16">
           <h2
             id="night-title"
@@ -708,24 +709,49 @@ function Night() {
             and decide. About twenty minutes a night.
           </p>
         </div>
-        <ol
-          className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-3 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 xl:grid-cols-3"
-          aria-label="Monday's nine decisions"
-        >
-          {BEATS.map(([t, d], i) => (
-            <li key={t} className="panel lift w-[78%] shrink-0 snap-start !p-5 sm:w-auto">
-              <span className="num inline-grid h-8 w-8 place-items-center rounded-lg bg-site-violet/15 text-[13px] font-bold text-site-violet-hi">
-                {i + 1}
-              </span>
-              <p className="mt-4 text-xl font-bold" style={{ fontStretch: "118%" }}>
-                {t}
-              </p>
-              <p className="mt-1.5 leading-relaxed text-site-mist">{d}</p>
-            </li>
-          ))}
-        </ol>
+        <NightLog />
       </div>
     </section>
+  );
+}
+
+/** The night as a shift log: nine entries along a gold line that lights up, in order, as it scrolls into view. */
+function NightLog() {
+  const ref = useRef<HTMLOListElement>(null);
+  const seen = useInView(ref, { margin: "0px 0px -20% 0px" });
+  const [armed, setArmed] = useState(false);
+  useLayoutEffectSafe(() => {
+    if (!prefersReducedMotion()) setArmed(true);
+  }, []);
+  return (
+    <ol
+      ref={ref}
+      aria-label="Monday's nine decisions"
+      className={`night-log grid gap-x-10 gap-y-10 sm:grid-cols-2 xl:grid-cols-3 ${armed ? "is-armed" : ""} ${seen ? "is-on" : ""}`}
+    >
+      {BEATS.map(([t, d], i) => (
+        <li
+          key={t}
+          className="night-entry relative pt-6"
+          style={{ "--i": i } as React.CSSProperties}
+        >
+          <span className="night-tick" aria-hidden="true" />
+          <div className="flex items-baseline gap-4">
+            <span
+              className="display night-num text-[40px] !leading-none tabular-nums sm:text-[48px]"
+              aria-hidden="true"
+            >
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <p className="text-[21px] font-bold !leading-tight" style={{ fontStretch: "118%" }}>
+              <span className="sr-only">{i + 1}. </span>
+              {t}
+            </p>
+          </div>
+          <p className="mt-3 max-w-[30ch] text-[16px] leading-relaxed text-site-mist">{d}</p>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -760,7 +786,7 @@ const LATER = [
 function Later() {
   return (
     <section aria-labelledby="later-title" className="later-glow relative">
-      <div className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32">
+      <div className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28">
         <h2
           id="later-title"
           className="display section-head max-w-[18ch] text-[34px] sm:text-[46px] lg:text-[58px]"
@@ -832,7 +858,7 @@ function Evidence() {
   return (
     <section
       aria-labelledby="evidence-title"
-      className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32"
+      className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28"
     >
       <div className="grid gap-14 lg:grid-cols-[1fr_minmax(0,620px)] lg:gap-20">
         <div>
@@ -917,7 +943,7 @@ function HowItWorks() {
   ];
   return (
     <section id="how-it-works" aria-labelledby="how-title" className="border-t border-site-rule">
-      <div className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32">
+      <div className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28">
         <h2
           id="how-title"
           className="display section-head max-w-[20ch] text-[34px] sm:text-[46px] lg:text-[58px]"
@@ -939,7 +965,10 @@ function HowItWorks() {
                 Every choice, its outcome, the time, and the controls it maps to, in the client's
                 training record.
               </li>
-              <li>Finish the night and the shift counts as complete. The click-through version ends with a short knowledge check instead.</li>
+              <li>
+                Finish the night and the shift counts as complete. The click-through version ends
+                with a short knowledge check instead.
+              </li>
               <li>
                 Wrong answers play out in the room instead of ending the shift. People can replay
                 any shift.
@@ -1000,7 +1029,7 @@ function HowItWorks() {
 function ForMsps() {
   return (
     <section id="msps" aria-labelledby="msps-title" className="border-t border-site-rule">
-      <div className="mx-auto max-w-[1240px] px-6 py-14 sm:py-24 md:px-10 lg:py-32">
+      <div className="mx-auto max-w-[1320px] px-6 py-16 sm:py-24 md:px-10 lg:py-28">
         <h2
           id="msps-title"
           className="display section-head max-w-[20ch] text-[34px] sm:text-[46px] lg:text-[58px]"
@@ -1031,7 +1060,9 @@ function ForMsps() {
           <a href="/partners#numbers" className={`${btn.primary} !px-6 !py-3`}>
             See what you'd keep <Arrow size={16} />
           </a>
-          <p className="text-[15px] text-site-mist">$1.25 per active learner to you. You set your clients' price.</p>
+          <p className="text-[15px] text-site-mist">
+            $1.25 per active learner to you. You set your clients' price.
+          </p>
         </div>
 
         <h3 className="display mt-16 text-[30px] sm:mt-24 lg:text-[40px]">The whole week</h3>

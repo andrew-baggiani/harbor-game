@@ -88,7 +88,7 @@ function CoveragePage() {
     <div className="site min-h-dvh overflow-x-clip">
       <SkipLink />
       <SiteNav />
-      <main id="main" className="mx-auto max-w-[1240px] px-6 pb-28 pt-10 md:px-10 lg:pt-16">
+      <main id="main" className="mx-auto max-w-[1320px] px-6 pb-28 pt-10 md:px-10 lg:pt-16">
         <div className="grid gap-10 lg:grid-cols-[1fr_minmax(0,420px)] lg:items-end lg:gap-16">
           <div>
             <h1 className="display text-[40px] sm:text-[56px] lg:text-[68px]">Control coverage</h1>

@@ -124,7 +124,7 @@ function Partners() {
       <SkipLink />
       <SiteNav />
       <main id="main">
-        <section className="mx-auto max-w-[1240px] px-6 pb-12 pt-14 sm:pt-20 md:px-10">
+        <section className="mx-auto max-w-[1320px] px-6 pb-12 pt-14 sm:pt-20 md:px-10">
           <div className="max-w-[720px]">
             <FitType
               as="h1"
@@ -160,7 +160,7 @@ function Partners() {
           <Spots className="mt-7" />
         </section>
 
-        <section aria-label="The partner portal" className="mx-auto max-w-[1240px] px-6 md:px-10">
+        <section aria-label="The partner portal" className="mx-auto max-w-[1320px] px-6 md:px-10">
           <PortalPreview className="mt-2" caption={false} />
           <p className="mt-5 text-sm text-site-dim">
             Your portal, with sample data: every client's readiness, live decisions, one-click
@@ -168,7 +168,7 @@ function Partners() {
           </p>
         </section>
 
-        <section aria-label="Partner terms" className="mx-auto max-w-[1240px] px-6 md:px-10">
+        <section aria-label="Partner terms" className="mx-auto max-w-[1320px] px-6 md:px-10">
           <dl className="grid gap-10 border-t border-site-rule pt-12 sm:grid-cols-2 xl:grid-cols-4">
             {TERMS.map(([big, small, body]) => (
               <div key={big}>
@@ -185,7 +185,7 @@ function Partners() {
         <section
           id="numbers"
           aria-labelledby="numbers-title"
-          className="mx-auto mt-20 max-w-[1240px] scroll-mt-24 px-6 md:px-10"
+          className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 md:px-10"
         >
           <div className="border-t border-site-rule pt-12">
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end lg:gap-12">
@@ -206,7 +206,7 @@ function Partners() {
           </div>
         </section>
 
-        <section aria-labelledby="get-title" className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10">
+        <section aria-labelledby="get-title" className="mx-auto mt-20 max-w-[1320px] px-6 md:px-10">
           <div className="border-t border-site-rule pt-12">
             <h2
               id="get-title"
@@ -289,7 +289,7 @@ function Partners() {
 
         <section
           aria-labelledby="pilot-title"
-          className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10"
+          className="mx-auto mt-20 max-w-[1320px] px-6 md:px-10"
         >
           <div className="grid gap-10 border-t border-site-rule pt-12 lg:grid-cols-[1fr_1.4fr]">
             <div>
@@ -327,7 +327,7 @@ function Partners() {
           </div>
         </section>
 
-        <section aria-labelledby="how-title" className="mx-auto mt-20 max-w-[1240px] px-6 md:px-10">
+        <section aria-labelledby="how-title" className="mx-auto mt-20 max-w-[1320px] px-6 md:px-10">
           <div className="border-t border-site-rule pt-12">
             <h2
               id="how-title"
@@ -349,7 +349,7 @@ function Partners() {
         <section
           id="apply"
           aria-labelledby="apply-title"
-          className="mx-auto mt-20 max-w-[1240px] scroll-mt-24 px-6 pb-24 md:px-10"
+          className="mx-auto mt-20 max-w-[1320px] scroll-mt-24 px-6 pb-24 md:px-10"
         >
           <div className="grid gap-10 border-t border-site-rule pt-14 lg:grid-cols-[1fr_1.4fr]">
             <div>

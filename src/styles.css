@@ -525,3 +525,25 @@ html.reveal-on .site .section-head {
   50% { box-shadow: 0 0 0 1px rgba(255, 220, 160, 1), 0 0 28px 6px rgba(232, 196, 138, 0.55); }
 }
 @media (prefers-reduced-motion: reduce) { .drc-poke { animation: none; box-shadow: 0 0 0 1px rgba(255, 220, 160, 1), 0 0 22px 4px rgba(232, 196, 138, 0.5); } }
+
+/* Monday's shift log: a hairline over each entry fills gold, one after another, like the night passing. */
+.night-tick { position: absolute; inset: 0 0 auto 0; height: 2px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
+.night-tick::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #c4a574, #f0d9a8); transform-origin: left; }
+.night-num { color: transparent; -webkit-text-stroke: 1.5px rgba(196,165,116,0.75); }
+.night-log.is-armed .night-tick::after { transform: scaleX(0); transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: calc(var(--i) * 110ms); }
+.night-log.is-armed .night-num { -webkit-text-stroke-color: rgba(255,255,255,0.18); transition: -webkit-text-stroke-color 0.5s ease; transition-delay: calc(var(--i) * 110ms + 0.25s); }
+.night-log.is-armed.is-on .night-tick::after { transform: scaleX(1); }
+.night-log.is-armed.is-on .night-num { -webkit-text-stroke-color: rgba(196,165,116,0.85); }
+.night-entry:hover .night-num { color: rgba(196,165,116,0.16); }
+@media (prefers-reduced-motion: reduce) {
+  .night-log.is-armed .night-tick::after, .night-log.is-armed .night-num { transition: none; }
+}
+
+/* Hero reel: a night-time grade over the stills (vignette, slight cool tint, fine scanlines), so they read as one film. */
+.reel-grade {
+  background:
+    radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(4, 6, 12, 0.55) 100%),
+    linear-gradient(180deg, rgba(40, 20, 90, 0.12), rgba(0, 0, 0, 0) 40%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+  mix-blend-mode: normal;
+}
