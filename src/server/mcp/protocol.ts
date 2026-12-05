@@ -80,14 +80,17 @@ export type CallTool = (name: string, args: Record<string, unknown>) => Promise<
 
 /** Mcp-Name and Mcp-Param-* may carry "=?base64?...?=" for values that aren't plain ASCII. */
 export function decodeHeaderValue(v: string): string | null {
-  const m = /^=\?base64\?([A-Za-z0-9+/=]*)\?=$/.exec(v);
-  if (!m) return /^[\x20-\x7e\t]*$/.test(v) ? v : null;
-  try {
-    const bin = atob(m[1]);
-    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-  } catch {
-    return null;
+  if (v.startsWith("=?base64?") && v.endsWith("?=") && v.length >= 11) {
+    const inner = v.slice(9, -2);
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(inner)) return null;
+    try {
+      const bin = atob(inner);
+      return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    } catch {
+      return null;
+    }
   }
+  return /^[\x20-\x7e\t]*$/.test(v) ? v : null;
 }
 
 type Headers = { get(name: string): string | null };
