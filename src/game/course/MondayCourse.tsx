@@ -11,6 +11,7 @@ import misdirectJson from "@/content/scenarios/mon-08-misdirect-v2.json";
 import { unlockAudio } from "@/game/audio";
 import { Frame, KnowledgeCheck, Result } from "@/game/course/CourseRunner";
 import { Scene } from "@/game/course/Scenes";
+import { PlaybookNote } from "@/game/PlaybookNote";
 import { addFallout, FALLOUT_FROM_CHOICE, hasFallout, resetFallout } from "@/game/fallout";
 import { ComposeApp, type ComposeContent } from "@/game/mail/ComposeApp";
 import { MailClient } from "@/game/mail/MailClient";
@@ -280,6 +281,7 @@ function After({ scenario, ids, n, total, onNext }: { scenario: string; ids: str
           <p className="mt-1 text-[15px] text-[#cfe9db]">{fillText(best.bark, sc)}</p>
         </div>
       )}
+      <PlaybookNote scenarioId={sc.id} className="mt-4" />
       <button type="button" onClick={onNext} className="mt-6 w-full rounded-full bg-[#c4a574] px-6 py-3 font-game tracking-[0.12em] text-[#14110c]">
         {n >= total ? "ON TO THE CHECK" : "NEXT DECISION"}
       </button>

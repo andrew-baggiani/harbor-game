@@ -1,6 +1,7 @@
 // Partner (MSP) workspace: overview, client list, evidence.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, type Activity, type Brand, type PartnerOrg } from "@/site/portal-api";
+import { PlaybookEditor } from "@/portal/Playbook";
 import type { OrgTab } from "@/portal/Org";
 import { ProgramEditor } from "@/portal/ProgramEditor";
 import { DEFAULT_PROGRAM, type Program } from "@/content/week/program";
@@ -675,8 +676,17 @@ function Evidence({ orgs, openOrg }: Props) {
 function PartnerSettings({ partnerId }: { partnerId: string }) {
   return (
     <div className="space-y-6">
-      <PageHead title="Brand and billing" lede="How your clients see you, and how you pay for their seats." />
+      <PageHead title="Brand, playbook and billing" lede="How your clients see you, the procedures their people practice, and how you pay for their seats." />
       <BrandCard partnerId={partnerId} />
+      <section id="playbook" aria-labelledby="pb-default-h" className="space-y-3 pt-2">
+        <h2 id="pb-default-h" className="text-xl font-bold">
+          Playbook defaults
+        </h2>
+        <p className="max-w-2xl text-[15px] text-site-mist">
+          Set your helpdesk and the usual procedures once. Every client inherits them and overrides only what differs, on that client's Settings tab.
+        </p>
+        <PlaybookEditor level="partner" id={partnerId} />
+      </section>
       <BillingCard partnerId={partnerId} />
     </div>
   );

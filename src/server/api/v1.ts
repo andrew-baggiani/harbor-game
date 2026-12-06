@@ -6,6 +6,7 @@ import { getDb, getEnv, type D1Database, type Env } from "@/server/env";
 import { newId } from "@/server/crypto";
 import { Forbidden, exportEvents } from "@/server/db";
 import { decisionLogCsv, evidencePack } from "@/server/evidence";
+import { playbookTimeline } from "@/server/playbook";
 import { packageDef } from "@/content/week/packages";
 import { programMinutes } from "@/content/week/program";
 import { orgProgram } from "@/server/program";
@@ -138,6 +139,19 @@ function phishingJson(pack: Pack) {
   };
 }
 
+/** "Staff practiced <Company>'s own reporting procedure", with the playbook as it stood on the training date. */
+function ownProcedureJson(pack: Pack) {
+  return {
+    statement: pack.playbook.statement || null,
+    as_of: iso(pack.playbook.asOf),
+    company_name: pack.playbook.companyName,
+    decisions_practiced: pack.playbook.practiced,
+    covers: pack.playbook.topics,
+    summary: pack.playbook.rows,
+    changed_since: pack.playbook.changedSince,
+  };
+}
+
 async function evidence(ctx: Ctx, id: string) {
   const org = await client(ctx, id);
   const pack = await evidencePack(ctx.db, keyAccess(ctx.key.owner, ctx.key.id), id);
@@ -159,6 +173,7 @@ async function evidence(ctx: Ctx, id: string) {
     package: packageJson(pack),
     phishing_and_email_fraud: phishingJson(pack),
     frameworks: [...new Set(pack.controls.map((c) => c.framework))],
+    own_procedure: ownProcedureJson(pack),
     evidence_pack: { format: "json", url: `${base}/pack`, portal_url: `${ctx.url.origin}/evidence?org=${org.id}`, note: "The portal page needs a signed-in admin; print it to PDF from there." },
     decision_log: { format: "csv", url: `${base}/decisions.csv`, rows: pack.totals.decisions + pack.totals.shiftsCompleted },
   };
@@ -179,13 +194,14 @@ async function evidenceJson(ctx: Ctx, id: string) {
     people: (await hideRows(hiderFor(ctx.key), pack.people)).map((p) => ({ ...p, last_activity_at: iso(p.lastActive), lastActive: undefined, shift_decisions: p.shiftDecisions, shiftDecisions: undefined })),
     scenarios: pack.scenarios,
     controls: pack.controls,
+    own_procedure: ownProcedureJson(pack),
   };
 }
 
 async function decisionsCsv(ctx: Ctx, id: string): Promise<{ csv: string; filename: string }> {
   await client(ctx, id);
   const rows = await hideRows(hiderFor(ctx.key), await exportEvents(ctx.db, keyAccess(ctx.key.owner, ctx.key.id), id));
-  return { csv: decisionLogCsv(rows, (await orgProgram(ctx.db, id)).package), filename: `dryrun-decisions-${id}.csv` };
+  return { csv: decisionLogCsv(rows, (await orgProgram(ctx.db, id)).package, await playbookTimeline(ctx.db, id)), filename: `dryrun-decisions-${id}.csv` };
 }
 
 async function usage(ctx: Ctx) {

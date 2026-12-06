@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Me } from "@/site/portal-api";
 import { shiftName } from "@/content/week/order";
 import { programLock } from "@/content/week/program";
+import { PlaybookGate } from "@/site/PlaybookGate";
 
 const dateOf = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
@@ -50,7 +51,7 @@ export function AccessGate({ shift, children }: { shift: string; children: React
     };
   }, [shift]);
 
-  if (state === "allowed") return <>{children}</>;
+  if (state === "allowed") return <PlaybookGate>{children}</PlaybookGate>;
   if (state === "checking") return <div className="h-dvh w-full bg-[#07090e]" aria-busy="true" />;
   if (typeof state === "object" && state.opensAt) {
     return (
