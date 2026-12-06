@@ -5,6 +5,7 @@ import { homeOrg } from "@/server/db";
 import { bad, json, readJson } from "@/server/http";
 import { editorForOrg, editorForPartner, playbookForLearner, savePlaybook } from "@/server/playbook";
 import { EMPTY_PLAYBOOK, PlaybookError } from "@/content/playbook";
+import { afterHoursEnabled } from "@/server/afterhours";
 
 // "Your playbook" (src/content/playbook.ts, src/server/playbook.ts).
 //   GET                 → the signed-in learner's merged playbook (for the game and their home page). Anonymous: empty.
@@ -23,8 +24,10 @@ export const Route = createFileRoute("/api/playbook")({
             const ctx = await context(request);
             if (ctx instanceof Response || !ctx.access) return json({ playbook: EMPTY_PLAYBOOK });
             const pb = await playbookForLearner(ctx.db, ctx.access, homeOrg(ctx.access));
+            // The game also learns here whether the client offers the After Hours bonus (src/server/afterhours.ts).
+            const afterHours = await afterHoursEnabled(ctx.db, homeOrg(ctx.access));
             // The logo is for the portal card; the game doesn't need it, and it's the bulk of the payload.
-            return json({ playbook: q.get("logo") ? pb : { ...pb, logo: pb.logo ? "set" : "" } });
+            return json({ playbook: q.get("logo") ? pb : { ...pb, logo: pb.logo ? "set" : "" }, afterHours });
           }
           const ctx = await requireAccess(request);
           if (ctx instanceof Response) return ctx;

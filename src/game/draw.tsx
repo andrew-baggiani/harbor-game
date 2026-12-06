@@ -13,6 +13,7 @@ import { insideTower, markerNow, step, trafficCars, useSpot as spotInReach } fro
 import { Beam } from "@/game/Beam";
 import { facadeMaterial, sidewalkMaterial } from "@/game/shade";
 import { useHarbor, world, fleet } from "@/game/state";
+import { useAfterHours } from "@/game/afterhours/store";
 import { HarborDetail } from "@/game/detail";
 import { cameraReach } from "@/game/scenery";
 import { makeBoom, stepBoom } from "@/game/camboom";
@@ -1281,6 +1282,8 @@ function CourierBadge() {
 }
 
 export function People() {
+  // After Hours (bonus, after the report): Maya has gone home; the elevator bank is the badge audit's.
+  const afterHours = useAfterHours((st) => st.active);
   // Leaving Monday (the menu, the portal) unmounts the world but not the audio graph: the room tone and music loops
   // kept playing on the next page, and a running car engine kept humming. Hush them on the way out.
   useEffect(
@@ -1364,7 +1367,7 @@ export function People() {
           fallback={<Human gait="idle" tint="#2f6a4a" hair="#e0c07a" scale={0.92} phase={0.8} />}
         />
       </group>
-      <group position={[3.35, OFFICE_Y, -14.55]} rotation={[0, Math.PI, 0]}>
+      <group position={[3.35, OFFICE_Y, -14.55]} rotation={[0, Math.PI, 0]} visible={!afterHours}>
         <GenChar
           url="/assets/models/cast/maya.glb"
           height={1.66}

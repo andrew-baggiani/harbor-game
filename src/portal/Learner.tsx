@@ -8,6 +8,7 @@ import { minutesFor, shiftName } from "@/content/week/order";
 import { programLock, schedule } from "@/content/week/program";
 import { api, type Brand, type Me, type Membership } from "@/site/portal-api";
 import { Podium, useBoard } from "@/portal/Org";
+import { NightShiftBadge } from "@/game/afterhours/Badge";
 import { CompanyRulesCard } from "@/portal/Playbook";
 import type { View } from "@/routes/portal";
 import { Building, Check, Gauge, Hud, LiveDot, Lock, Panel, PanelHead, Play, SCENARIOS, Users, btn, field, shortDate, useToast } from "@/portal/ui";
@@ -184,6 +185,20 @@ export function LearnerHome({ orgId, membership, brand, me: meAll }: { orgId: st
         </div>
         <div className="space-y-6">
           {own ? <CompanyRulesCard /> : null}
+          {own && me?.nightShift?.tier ? (
+            <Panel>
+              <div className="flex items-center gap-4">
+                <NightShiftBadge tier={me.nightShift.tier} size={64} />
+                <div className="min-w-0">
+                  <Hud>After Hours · bonus</Hud>
+                  <div className="mt-1 text-lg font-bold">Night shift: {me.nightShift.tier}</div>
+                  <p className="mt-1 text-[13.5px] leading-snug text-site-mist">
+                    {me.nightShift.missions} of 4 missions, {me.nightShift.files} of 5 Dry Run files. Just for fun: it doesn't change your training record.
+                  </p>
+                </div>
+              </div>
+            </Panel>
+          ) : null}
           <Panel>
             <PanelHead title="Your name on the board" hint="Leave it blank to stay anonymous as “Teammate N”." />
             <form

@@ -5,6 +5,7 @@ import { canPlay, isOwner } from "@/server/billing";
 import { cookieHeaders, json } from "@/server/http";
 import { brandForOrg } from "@/server/brand";
 import { learnerProgram } from "@/server/program";
+import { afterHoursEnabled, nightShiftFor } from "@/server/afterhours";
 
 // Who is signed in, and where they belong. { user: null } for anonymous visitors.
 export const Route = createFileRoute("/api/me")({
@@ -33,6 +34,8 @@ export const Route = createFileRoute("/api/me")({
           learnerOrgs,
           // The MSP's own name and logo, for the learner's screens.
           brand: await brandForOrg(ctx.db, learnerOrg),
+          // The After Hours bonus: the cosmetic "Night shift" badge, only where the client offers it.
+          nightShift: learnerOrg && (await afterHoursEnabled(ctx.db, learnerOrg)) ? await nightShiftFor(ctx.db, user.id, learnerOrg).catch(() => null) : null,
           memberships: memberships.map((m) => ({
             role: m.role,
             orgId: m.org_id,

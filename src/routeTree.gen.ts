@@ -47,6 +47,7 @@ import { Route as AiSecurityIncidentRouteImport } from './routes/ai-security/inc
 import { Route as AiSecurityPolicyBuilderRouteImport } from './routes/ai-security/policy-builder'
 import { Route as AiSecurityToolsRouteImport } from './routes/ai-security/tools'
 import { Route as ApiActivityRouteImport } from './routes/api/activity'
+import { Route as ApiAfterhoursRouteImport } from './routes/api/afterhours'
 import { Route as ApiBillingRouteImport } from './routes/api/billing'
 import { Route as ApiBrandRouteImport } from './routes/api/brand'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -286,6 +287,11 @@ const AiSecurityToolsRoute = AiSecurityToolsRouteImport.update({
 const ApiActivityRoute = ApiActivityRouteImport.update({
   id: '/api/activity',
   path: '/api/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAfterhoursRoute = ApiAfterhoursRouteImport.update({
+  id: '/api/afterhours',
+  path: '/api/afterhours',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBillingRoute = ApiBillingRouteImport.update({
@@ -568,6 +574,7 @@ export interface FileRoutesByFullPath {
   '/ai-security/policy-builder': typeof AiSecurityPolicyBuilderRoute
   '/ai-security/tools': typeof AiSecurityToolsRoute
   '/api/activity': typeof ApiActivityRoute
+  '/api/afterhours': typeof ApiAfterhoursRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
@@ -654,6 +661,7 @@ export interface FileRoutesByTo {
   '/ai-security/policy-builder': typeof AiSecurityPolicyBuilderRoute
   '/ai-security/tools': typeof AiSecurityToolsRoute
   '/api/activity': typeof ApiActivityRoute
+  '/api/afterhours': typeof ApiAfterhoursRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
@@ -743,6 +751,7 @@ export interface FileRoutesById {
   '/ai-security/policy-builder': typeof AiSecurityPolicyBuilderRoute
   '/ai-security/tools': typeof AiSecurityToolsRoute
   '/api/activity': typeof ApiActivityRoute
+  '/api/afterhours': typeof ApiAfterhoursRoute
   '/api/billing': typeof ApiBillingRoute
   '/api/brand': typeof ApiBrandRoute
   '/api/chat': typeof ApiChatRoute
@@ -833,6 +842,7 @@ export interface FileRouteTypes {
     | '/ai-security/policy-builder'
     | '/ai-security/tools'
     | '/api/activity'
+    | '/api/afterhours'
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
@@ -919,6 +929,7 @@ export interface FileRouteTypes {
     | '/ai-security/policy-builder'
     | '/ai-security/tools'
     | '/api/activity'
+    | '/api/afterhours'
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
@@ -1007,6 +1018,7 @@ export interface FileRouteTypes {
     | '/ai-security/policy-builder'
     | '/ai-security/tools'
     | '/api/activity'
+    | '/api/afterhours'
     | '/api/billing'
     | '/api/brand'
     | '/api/chat'
@@ -1096,6 +1108,7 @@ export interface RootRouteChildren {
   AiSecurityPolicyBuilderRoute: typeof AiSecurityPolicyBuilderRoute
   AiSecurityToolsRoute: typeof AiSecurityToolsRoute
   ApiActivityRoute: typeof ApiActivityRoute
+  ApiAfterhoursRoute: typeof ApiAfterhoursRoute
   ApiBillingRoute: typeof ApiBillingRoute
   ApiBrandRoute: typeof ApiBrandRoute
   ApiChatRoute: typeof ApiChatRoute
@@ -1408,6 +1421,13 @@ declare module '@tanstack/react-router' {
       path: '/api/activity'
       fullPath: '/api/activity'
       preLoaderRoute: typeof ApiActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/afterhours': {
+      id: '/api/afterhours'
+      path: '/api/afterhours'
+      fullPath: '/api/afterhours'
+      preLoaderRoute: typeof ApiAfterhoursRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/billing': {
@@ -1829,6 +1849,7 @@ const rootRouteChildren: RootRouteChildren = {
   AiSecurityPolicyBuilderRoute: AiSecurityPolicyBuilderRoute,
   AiSecurityToolsRoute: AiSecurityToolsRoute,
   ApiActivityRoute: ApiActivityRoute,
+  ApiAfterhoursRoute: ApiAfterhoursRoute,
   ApiBillingRoute: ApiBillingRoute,
   ApiBrandRoute: ApiBrandRoute,
   ApiChatRoute: ApiChatRoute,

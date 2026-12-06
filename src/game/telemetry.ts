@@ -79,3 +79,8 @@ export function currentRun() {
 export function resumeRun(id: string) {
   if (/^[0-9a-f]{24}$/.test(id)) runId = id;
 }
+
+/** The org a signed-in learner's play is filed under, or null (anonymous, or not a learner). */
+export function learnerOrg(): Promise<string | null> {
+  return checkLearner().then((ok) => (ok ? orgId : null));
+}
