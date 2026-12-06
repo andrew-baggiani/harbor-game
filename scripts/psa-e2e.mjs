@@ -10,6 +10,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { rmSync, openSync, readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { startMocks, CREDS } from "./psa-mocks.mjs";
+import { choicesFor, useSignInLink as postSignInLink } from "./e2e-helpers.mjs";
 
 const PORT = Number(process.env.PORT ?? 8866);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -86,8 +87,10 @@ async function stopWorker() {
 async function signIn(email) {
   const r = await send(`${BASE}/api/auth/request`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ email }) });
   const { devLink } = await r.json();
-  const v = await send(devLink.replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+/, BASE), { redirect: "manual" });
-  return v.headers.get("set-cookie").split(";")[0];
+  // A link's GET only asks "Sign in as …?"; the POST from that page signs in (#86).
+  const { cookie } = await postSignInLink(BASE, devLink.replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+/, BASE));
+  if (!cookie) throw new Error(`sign-in failed for ${email}`);
+  return cookie;
 }
 // A keep-alive socket the Worker closed while we were busy (slow wrangler d1 calls) fails before the request is sent:
 // retry that once.
@@ -191,12 +194,18 @@ await invite(adminA, pinecrest.id, ["teller1@pinecrest.example", "teller2@pinecr
 await invite(adminB, summitB.id, ["front.desk@summitortho.example", "billing@summitortho.example"]);
 await invite(adminC, kittC.id, ["dock1@kittredge-east.example", "dock2@kittredge-east.example", "dock3@kittredge-east.example"]);
 
+/** A real finished shift: a decision for every beat, then the completion (a bare completion no longer counts, #86). */
+async function finish(session, runId, shift) {
+  for (const choiceId of choicesFor(shift)) await portal(session, "/api/events", { runId, choiceId });
+  return portal(session, "/api/events", { runId, complete: true, shift });
+}
+
 /* ------------------------------------------------------------------ remove learner */
 
 const people = (orgId) => sql(`SELECT u.id, u.email, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id = '${orgId}'`);
 const ari = people(kittredge.id).find((p) => p.email === "ari.cole@kittredge.example");
 const ariSession = await signIn("ari.cole@kittredge.example");
-await portal(ariSession, "/api/events", { runId: "run-ari-mon-00001", complete: true, shift: "monday" });
+await finish(ariSession, "run-ari-mon-00001", "monday");
 await sleep(500);
 const ariEvents = sql(`SELECT COUNT(*) AS n FROM events WHERE user_id = '${ari.id}'`)[0].n;
 check("partner B can't remove partner A's learner", (await portal(adminB, "/api/people", { action: "remove", orgId: kittredge.id, userIds: [ari.id] })).status === 403);
@@ -318,7 +327,7 @@ await invite(adminA, kittredge.id, ["lee.hart@kittredge.example"]);
 await psa(adminA, pA.id, "settings", { tickets: { enabled: true, boardId: "4", boardName: "Account Management", priorityId: "8", priorityName: "Priority 3", closeOnComplete: true } });
 // Dana finishes the week; the rest of Kittredge is behind.
 const dana = await signIn("dana.ruiz@kittredge.example");
-for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await portal(dana, "/api/events", { runId: `run-dana-${shift}-01`, complete: true, shift });
+for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await finish(dana, `run-dana-${shift}-01`, shift);
 check("scheduled tick runs", (await tick()) < 500);
 st = await mock(CW, "state");
 const tk = st.tickets[0];
@@ -328,7 +337,7 @@ await tick();
 check("no duplicate ticket on the next scan", (await mock(CW, "state")).tickets.length === 1);
 // Someone else finishes; a day later the scan adds a note instead of a ticket.
 const sam = await signIn("sam.okafor@kittredge.example");
-for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await portal(sam, "/api/events", { runId: `run-sam-${shift}-01`, complete: true, shift });
+for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await finish(sam, `run-sam-${shift}-01`, shift);
 sql("UPDATE psa_tickets SET created_at = created_at - 90000000");
 await tick();
 st = await mock(CW, "state");
@@ -337,7 +346,11 @@ const daniel = people(kittredge.id).find((p) => p.email === "dana.ruiz@kittredge
 check("the ticket is recorded once per client per due date", sql(`SELECT COUNT(*) AS n FROM psa_tickets WHERE org_id = '${kittredge.id}'`)[0].n === 1 && !!daniel);
 // The last one finishes: final note and the ticket closes.
 const lastOne = await signIn("lee.hart@kittredge.example");
-for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await portal(lastOne, "/api/events", { runId: `run-last-${shift}-01`, complete: true, shift });
+// Lee already has an account, so the re-invite waits for Lee's consent (#86): accept it in the portal.
+const leeInvite = (await portal(lastOne, "/api/memberships")).json.orgs.find((o) => o.status === "pending" && o.orgId === kittredge.id);
+check("a re-invite waits for the person to accept", !!leeInvite);
+check("accepting the invite activates it", (await portal(lastOne, "/api/memberships", { action: "accept", membershipId: leeInvite?.membershipId })).status === 200);
+for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await finish(lastOne, `run-last-${shift}-01`, shift);
 await sleep(2500);
 st = await mock(CW, "state");
 check("client completes: final note and the ticket closes", st.notes.some((n) => /All 3 people have finished/.test(n.text)) && st.tickets[0].closedFlag === true && sql(`SELECT state FROM psa_tickets WHERE org_id = '${kittredge.id}'`)[0].state === "closed", JSON.stringify(st));
@@ -371,7 +384,7 @@ check("Autotask: no duplicate", (await mock(AT, "state")).tickets.length === 1);
 // Close-on-complete off: the final note only.
 for (const e of ["dock1@kittredge-east.example", "dock2@kittredge-east.example", "dock3@kittredge-east.example"]) {
   const c = await signIn(e);
-  for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await portal(c, "/api/events", { runId: `run-${e.slice(0, 5)}-${shift}-01`, complete: true, shift });
+  for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await finish(c, `run-${e.slice(0, 5)}-${shift}-01`, shift);
 }
 await sleep(2500);
 ast = await mock(AT, "state");
@@ -400,7 +413,7 @@ hst = await mock(HALO, "state");
 check("Halo overdue ticket: client, team, priority", hst.tickets.length === 1 && hst.tickets[0].client_id === 2019 && hst.tickets[0].team_id === 4 && hst.tickets[0].priority_id === 3, JSON.stringify(hst.tickets));
 for (const e of ["front.desk@summitortho.example", "billing@summitortho.example"]) {
   const c = await signIn(e);
-  for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await portal(c, "/api/events", { runId: `run-${e.slice(0, 5)}-${shift}-01`, complete: true, shift });
+  for (const shift of ["monday", "tuesday", "wednesday", "thursday", "friday"]) await finish(c, `run-${e.slice(0, 5)}-${shift}-01`, shift);
 }
 await sleep(2500);
 hst = await mock(HALO, "state");
